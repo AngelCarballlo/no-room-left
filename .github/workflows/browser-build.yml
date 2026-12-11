@@ -1,0 +1,70 @@
+name: Publish browser build
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    env:
+      GODOT_VERSION: 4.7.2
+    steps:
+      - uses: actions/checkout@v4
+      - name: Export a clean browser build
+        shell: bash
+        run: |
+          set -euo pipefail
+          version="$GODOT_VERSION-stable"
+          base="https://github.com/godotengine/godot-builds/releases/download/$version"
+          engine="Godot_v${version}_linux.x86_64"
+          curl -fsSL --retry 3 "$base/$engine.zip" -o "$RUNNER_TEMP/godot.zip"
+          unzip -q "$RUNNER_TEMP/godot.zip" -d "$RUNNER_TEMP"
+          curl -fsSL --retry 3 "$base/Godot_v${version}_export_templates.tpz" -o "$RUNNER_TEMP/templates.tpz"
+          templates="$HOME/.local/share/godot/export_templates/$GODOT_VERSION.stable"
+          mkdir -p "$templates" "$RUNNER_TEMP/web"
+          unzip -jo "$RUNNER_TEMP/templates.tpz" 'templates/web*.zip' -d "$templates"
+          cat > export_presets.cfg <<'PRESET'
+          [preset.0]
+          name="Web Arcade"
+          platform="Web"
+          runnable=true
+          export_filter="all_resources"
+          exclude_filter="docs/*,design/*,tests/*,tools/*"
+
+          [preset.0.options]
+          variant/thread_support=false
+          variant/extensions_support=false
+          progressive_web_app/enabled=false
+          PRESET
+          "$RUNNER_TEMP/$engine" --headless --editor --import
+          "$RUNNER_TEMP/$engine" --headless --export-release "Web Arcade" "$RUNNER_TEMP/web/index.html"
+          test -s "$RUNNER_TEMP/web/index.pck"
+          test -s "$RUNNER_TEMP/web/index.wasm"
+          python3 - "$RUNNER_TEMP/web/index.html" <<'PY'
+          import pathlib, sys
+          path = pathlib.Path(sys.argv[1])
+          html = path.read_text()
+          anchor = 'const engine = new Engine(GODOT_CONFIG);'
+          if html.count(anchor) != 1:
+              raise SystemExit('Godot HTML changed; cannot verify transient storage')
+          path.write_text(html.replace(anchor, 'GODOT_CONFIG.persistentPaths = [];\n\t' + anchor))
+          PY
+      - name: Publish files under an immutable source-commit tag
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag="arcade-$GITHUB_SHA"
+          if git ls-remote --exit-code origin "refs/tags/$tag"; then
+            exit 0
+          else
+            test "$?" -eq 2
+          fi
+          git switch --orphan arcade-build
+          git --git-dir="$GITHUB_WORKSPACE/.git" --work-tree="$RUNNER_TEMP/web" add -f --all
+          git -c user.name='Gherkin Games' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m "Browser build for $GITHUB_SHA"
+          git push origin "HEAD:refs/tags/$tag"
