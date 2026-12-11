@@ -3,6 +3,7 @@ extends Control
 const Route = preload("res://scripts/route.gd")
 const Carriage = preload("res://scripts/carriage.gd")
 const RailMap = preload("res://scripts/rail_map.gd")
+const TrainScore = preload("res://scripts/train_score.gd")
 const INK := Color("#282f29")
 const MUTED := Color("#606553")
 const GREEN := Color("#566741")
@@ -32,6 +33,10 @@ var records := {}
 var pause_layer: Panel
 var undo: Button
 var reduce_button: Button
+var music_button: Button
+var train_score: Node
+var music_on := true
+var play_score := true
 var selected := -1
 var selected_queue := -1
 var reduced := false
@@ -44,11 +49,16 @@ var moved := false
 var testing := false
 
 func _ready() -> void:
-	testing = "--capture" in OS.get_cmdline_user_args() or "--scene-test" in OS.get_cmdline_user_args()
+	var flags:=OS.get_cmdline_user_args()
+	testing = "--capture" in flags or "--scene-test" in flags
+	play_score=DisplayServer.get_name().to_lower()!="headless" and (not testing or "--score-test" in flags)
 	route.restart()
 	if not testing:
 		_load()
 	_build_ui()
+	train_score=TrainScore.new()
+	train_score.name="TrainScore"
+	add_child(train_score)
 	carriage.setup(route.cells)
 	selected_queue = 0 if route.waiting.size() else -1
 	_refresh()
@@ -107,8 +117,8 @@ func _build_ui() -> void:
 	undo.tooltip_text="Deshacer la última jugada"
 	undo.pressed.connect(_undo)
 	pause_layer=Panel.new()
-	pause_layer.position=Vector2(26,262)
-	pause_layer.size=Vector2(338,306)
+	pause_layer.position=Vector2(26,238)
+	pause_layer.size=Vector2(338,345)
 	pause_layer.add_theme_stylebox_override("panel",_style(Color("#fffae9"),Color("#b7ad88"),14))
 	add_child(pause_layer)
 	_label(Vector2(21,27),Vector2(286,45),"Pausa",32,INK,false,pause_layer)
@@ -119,7 +129,12 @@ func _build_ui() -> void:
 		reduced=not reduced
 		_refresh()
 		_save())
-	var restart_button:=_button("Empezar otra ronda",Vector2(20,200),Vector2(297,45),Color("#efe7cb"),INK,15,pause_layer)
+	music_button=_button("Música",Vector2(20,200),Vector2(297,45),Color("#efe7cb"),INK,15,pause_layer)
+	music_button.pressed.connect(func():
+		music_on=not music_on
+		_refresh()
+		_save())
+	var restart_button:=_button("Empezar otra ronda",Vector2(20,257),Vector2(297,45),Color("#efe7cb"),INK,15,pause_layer)
 	restart_button.pressed.connect(_replay)
 	pause_layer.hide()
 	route_layer=Panel.new()
@@ -181,6 +196,7 @@ func _refresh(message: String = "") -> void:
 	var scheme := Carriage.variant(stop)
 	backdrop.color=PALETTES[scheme]
 	carriage.weather(stop,reduced)
+	train_score.update_score(scheme,Route.ROUTE_ORDER.find(route.line_id),play_score and music_on)
 	var line: Dictionary=route.spec()
 	var name_: String=line["stops"][stop]
 	var lcol:=Color(line["color"])
@@ -217,6 +233,7 @@ func _refresh(message: String = "") -> void:
 	carriage.highlight(route.cells,selected,selected_queue>=0 and selected<0,at)
 	carriage.show_flow(paths,route.blocking_cells(at),allowed,peek)
 	reduce_button.text="Movimiento reducido: %s" % ("Sí" if reduced else "No")
+	music_button.text="Música: %s" % ("Sí" if music_on else "No")
 	if route.finished:
 		status.text=["Fin de línea","Trayecto cumplido","Vagón completo","Línea dominada"][route.medal()]
 		var moves_text: String="1 cambio" if route.moves==1 else "%d cambios" % route.moves
@@ -309,6 +326,11 @@ func _cancel_drag() -> void:
 func _notification(what: int) -> void:
 	if what==NOTIFICATION_APPLICATION_FOCUS_OUT and grabbed>=0 and is_instance_valid(carriage):
 		_cancel_drag()
+	if is_instance_valid(train_score):
+		if what==NOTIFICATION_APPLICATION_PAUSED:
+			train_score.set_suspended(true)
+		elif what==NOTIFICATION_APPLICATION_RESUMED:
+			train_score.set_suspended(false)
 
 func _choose_waiting(index: int) -> void:
 	if busy or pause_layer.visible or route_layer.visible or route.finished:
@@ -408,7 +430,7 @@ func _save() -> void:
 	var file := FileAccess.open(temp, FileAccess.WRITE)
 	if file==null:
 		return
-	file.store_string(JSON.stringify({"format":2,"route":route.snapshot(),"best":best,"records":records,"checkpoints":checks,"reduced":reduced}))
+	file.store_string(JSON.stringify({"format":2,"route":route.snapshot(),"best":best,"records":records,"checkpoints":checks,"reduced":reduced,"music":music_on}))
 	file.close()
 	DirAccess.rename_absolute(ProjectSettings.globalize_path(temp),ProjectSettings.globalize_path(SAVE_FILE))
 
@@ -442,6 +464,7 @@ func _load() -> void:
 				if checkpoint is Dictionary and trial.restore(checkpoint) and trial.line_id==id:
 					checks[id]=trial.snapshot()
 		reduced=json.get("reduced")==true
+		music_on=json.get("music",true)!=false
 
 func _label(pos: Vector2, dimensions: Vector2, content: String, size_: int, ink: Color, centered := false, where: Node = self) -> Label:
 	var item := Label.new()

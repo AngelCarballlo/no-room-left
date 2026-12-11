@@ -1,10 +1,10 @@
-; Godot 4.7 game project.
+; Godot 4.8 game project.
 config_version=5
 
 [application]
 config/name="No Room Left"
 config/description="Offline 3D subway puzzle."
-config/features=PackedStringArray("4.7", "GL Compatibility")
+config/features=PackedStringArray("4.8", "GL Compatibility")
 run/main_scene="res://main.tscn"
 
 [display]

@@ -15,6 +15,7 @@ func _roundtrip() -> void:
 	var game: Control = scene.instantiate()
 	root.add_child(game)
 	game.reduced=true
+	game.music_on=false
 	game.best=500
 	game._tap(4)
 	await process_frame
@@ -25,7 +26,7 @@ func _roundtrip() -> void:
 	await process_frame
 	var recovered: Control = scene.instantiate()
 	root.add_child(recovered)
-	expect(recovered.route.snapshot()==checkpoint and recovered.best==500 and recovered.reduced, "Reload restores the exact local board, personal best, and motion setting")
+	expect(recovered.route.snapshot()==checkpoint and recovered.best==500 and recovered.reduced and not recovered.music_on, "Reload restores the exact local board, personal best, motion and music settings")
 	var legacy := {"format":1,"route":{"v":1,"stop":0,"cells":[-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1],"waiting":[2,4,5],"score":0,"delivered":0,"finished":false},"best":700,"reduced":true}
 	var old_file:=FileAccess.open(recovered.SAVE_FILE,FileAccess.WRITE)
 	old_file.store_string(JSON.stringify(legacy))
@@ -34,7 +35,7 @@ func _roundtrip() -> void:
 	await process_frame
 	var migrated: Control=scene.instantiate()
 	root.add_child(migrated)
-	expect(migrated.best==700 and migrated.records.get("paseo",{}).get("score")==700, "Phase-one marks migrate to the original line")
+	expect(migrated.best==700 and migrated.records.get("paseo",{}).get("score")==700 and migrated.music_on, "Phase-one marks migrate to the original line; no old music flag is required")
 	migrated._tap(4)
 	var paseo_state: Dictionary=migrated.route.snapshot()
 	migrated._choose_line("ribera")

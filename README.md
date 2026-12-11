@@ -30,18 +30,22 @@ No hay reloj. Recolocar un pasajero aumenta el contador de cambios; subirlo por 
 | :---: | :---: | :---: | :---: |
 | <img src="media/01-sol.png" width="180" alt="Partida de Ribera: embarque al sol junto a un quiosco"> | <img src="media/02-lluvia.png" width="180" alt="En Mercado llueve y dos viajeros quedan bloqueados por el lado cerrado"> | <img src="media/03-nieve.png" width="180" alt="Vagón nevado y previsualización del andén siguiente"> | <img src="media/04-terminal.png" width="180" alt="Resumen de Cumbre con todos los pasajeros y marca personal"> |
 
-Imágenes y GIF capturados de partidas en Godot. No son capturas de iPhone. El sol, la lluvia y la nieve solo cambian la escena. El ajuste de movimiento reducido desactiva precipitación y desplazamientos, sin perder las marcas de decisión.
+Imágenes y GIF capturados de partidas en Godot. No son capturas de iPhone. Sol, lluvia y nieve cambian el paisaje y la música, nunca las reglas. El ajuste de movimiento reducido desactiva precipitación y desplazamientos, sin perder las marcas de decisión.
 
 ## Ejecutar y probar
 
-1. Abre `project.godot` con **Godot 4.7**, usa Compatibility y pulsa **F5**. Desde terminal, importa una vez con `godot --headless --path . --editor --import --quit` y luego ejecuta `godot --path .`
+1. Abre `project.godot` con **Godot 4.8 estable**, usa Compatibility y pulsa **F5**. Desde terminal, importa una vez con `godot --headless --path . --editor --import --quit` y luego ejecuta `godot --path .`
 2. Pruebas: `godot --headless --path . --script tests/route_test.gd`, `tests/depth_test.gd` y `tests/mastery_test.gd` con el mismo prefijo. Los recorridos de prueba demuestran que los objetivos de las tres líneas son alcanzables.
 3. Guardado real aislado (Linux): `XDG_DATA_HOME="$(mktemp -d)" godot --headless --path . --script tests/save_test.gd`
 4. Capturas con escritorio gráfico: `godot --path . --fixed-fps 30 --script tools/capture.gd -- --capture`.
 
-**Stack:** Godot 4.7, GDScript y vagón original de Blender convertido a glTF. Partidas y marcas en JSON local. Sin cuentas, base de datos, servidor ni conexión.
+**Stack:** Godot 4.8 estable, GDScript y vagón original de Blender convertido a glTF. Partidas y marcas en JSON local. Sin cuentas, base de datos, servidor ni conexión.
 
 **Estado:** jugable en escritorio. La exportación a iPhone sigue pendiente de prueba, firma y revisión; requiere macOS/Xcode y Apple Developer. El modelo previsto es gratis con anuncios entre partidas; el SDK no está integrado.
+
+### Ventanas y andenes
+
+Banda sonora original sin conexión. Sol usa un piano de fieltro con escobillas; lluvia baja el pulso y oscurece la armonía; nieve deja espacio entre acordes y campanas. Las líneas tienen señales melódicas propias. La música se cruza entre biomas y se puede apagar en Pausa. Los archivos Ogg están incluidos y se regeneran con `python tools/render_score.py` (NumPy y ffmpeg solo para regenerarlos).
 
 ## In English
 
