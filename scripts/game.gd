@@ -358,7 +358,7 @@ func _refresh(message: String = "") -> void:
 	trip.text=platform
 	if peek:
 		trip.text="PRÓX.  " + platform
-	trip.add_theme_color_override("font_color",SIGNAL if peek else BOARD_TEXT)
+	trip.add_theme_color_override("font_color",Color("#784710") if peek else INK)
 	track.refresh(stop,peek,lcol,route.finished)
 	track.visible=not service
 	service_track.visible=service
@@ -371,7 +371,7 @@ func _refresh(message: String = "") -> void:
 		service_track.text="%s → %s" % [line["short"][turn.first()],line["short"][turn.first()+1]]
 		tickets.text="✓" if turn.finished else "◆ %d/%d" % [turn.remaining(),turn.job()[3]]
 		tickets.tooltip_text="Cambios restantes"
-		tickets.add_theme_color_override("font_color",Color("#bad6ae") if turn.finished else (Color("#ffa497") if turn.remaining()==0 else SIGNAL))
+		tickets.add_theme_color_override("font_color",GREEN if turn.finished else (RUST if turn.remaining()==0 else INK))
 	peek_button.text="‹ Actual" if peek else "Siguiente ›"
 	_decoration(peek_button,SIGNAL if peek else BOARD,INK if peek else BOARD_TEXT,13)
 	peek_button.visible=can_peek and not route.finished
@@ -775,8 +775,9 @@ func _label(pos: Vector2, dimensions: Vector2, content: String, size_: int, ink:
 		item.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	item.add_theme_color_override("font_color",ink)
 	if where==self:
-		item.add_theme_color_override("font_outline_color",BOARD)
-		item.add_theme_constant_override("outline_size",6 if size_>=20 else 5)
+		item.add_theme_color_override("font_outline_color",Color("#f8f2de"))
+		item.add_theme_constant_override("outline_size",3)
+		item.add_theme_color_override("font_color",INK)
 	item.add_theme_font_override("font",FONT_SIGN)
 	item.add_theme_font_size_override("font_size",size_)
 	where.add_child(item)
