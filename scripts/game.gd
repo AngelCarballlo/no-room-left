@@ -41,6 +41,8 @@ var carriage: Node3D
 var backdrop: ColorRect
 var view: SubViewportContainer
 var title_label: Label
+var rail_legend: Label
+var queue_caption: Label
 var meta: Label
 var status: Label
 var hint: Label
@@ -92,40 +94,47 @@ func _build_ui() -> void:
 	backdrop = ColorRect.new()
 	backdrop.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(backdrop)
-	meta = _label(Vector2(76,46), Vector2(212,24), "Parada", 13, MUTED)
-	route_button=_button("1",Vector2(23,39),Vector2(41,39),GREEN,Color("#fff9e9"),17)
+	backdrop.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	_plate(Rect2(0,0,390,183),BOARD)
+	_engrave(Rect2(16,44,355,1),EDGE)
+	meta = _label(Vector2(17,48), Vector2(189,22), "",12,BOARD_MUTED)
+	meta.add_theme_font_override("font",FONT_CODE)
+	title_label = _label(Vector2(16,70),Vector2(314,42),"Cocheras",32,BOARD_TEXT)
+	title_label.text_overrun_behavior=TextServer.OVERRUN_TRIM_CHAR
+	route_button=_button("1",Vector2(284,45),Vector2(46,45),GREEN,BOARD_TEXT,17)
 	route_button.tooltip_text="Cambiar de línea"
 	route_button.pressed.connect(_open_lines)
-	dispatch_button=_button("Despacho",Vector2(220,43),Vector2(92,36),Color("#394e54"),Color("#fff9e9"),14)
+	dispatch_button=_button("Turnos",Vector2(188,45),Vector2(91,45),BOARD,BOARD_TEXT,15)
 	dispatch_button.tooltip_text="Abrir los turnos de despacho"
 	dispatch_button.pressed.connect(_open_dispatch)
-	title_label = _label(Vector2(22,80),Vector2(347,43),"Cocheras",34,INK)
-	var pause := _button("Ⅱ",Vector2(324,50),Vector2(43,43),Color("#fff8e4"),INK,21)
+	var pause := _button("Ⅱ",Vector2(331,45),Vector2(47,45),BOARD,BOARD_TEXT,20)
 	pause.tooltip_text = "Pausa y ajustes"
 	pause.pressed.connect(func():
 		if busy or route_layer.visible or dispatch_layer.visible: return
 		_cancel_drag()
-		pause_layer.visible = true)
+		pause_layer.show())
 	track=RailMap.new()
-	track.position=Vector2(28,125)
-	track.size=Vector2(334,34)
+	track.position=Vector2(17,112)
+	track.size=Vector2(252,26)
 	track.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	add_child(track)
-	service_track=_label(Vector2(24,127),Vector2(231,28),"",13,INK)
-	tickets=_label(Vector2(256,126),Vector2(110,31),"",23,Color("#394e54"),true)
-	express_badge=_label(Vector2(186,126),Vector2(65,30),"",14,EXPRESS_INK,true)
+	service_track=_label(Vector2(17,113),Vector2(220,24),"",13,BOARD_TEXT)
+	tickets=_label(Vector2(263,109),Vector2(108,30),"",16,SIGNAL,true)
+	tickets.add_theme_font_override("font",FONT_CODE)
+	express_badge=_label(Vector2(233,114),Vector2(63,21),"",13,Color("#efc8fb"),true)
 	service_track.hide()
 	tickets.hide()
 	express_badge.hide()
-	trip=_label(Vector2(25,168),Vector2(196,24),"",12,INK)
-	peek_button=_button("Ver siguiente",Vector2(221,162),Vector2(97,33),Color("#fff8e4"),INK,11)
+	_engrave(Rect2(16,138,355,1),EDGE)
+	trip=_label(Vector2(17,145),Vector2(202,31),"",13,BOARD_TEXT)
+	peek_button=_button("Siguiente ›",Vector2(220,138),Vector2(104,45),BOARD,BOARD_TEXT,13)
 	peek_button.pressed.connect(func():
 		if busy or route.finished or pause_layer.visible or route_layer.visible or dispatch_layer.visible: return
 		peek=not peek
 		_refresh())
 	view=SubViewportContainer.new()
-	view.position = Vector2(0,194)
-	view.size=Vector2(390,431)
+	view.position = Vector2(0,183)
+	view.size=Vector2(390,463)
 	view.stretch=true
 	view.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
 	add_child(view)
@@ -138,17 +147,20 @@ func _build_ui() -> void:
 	carriage=Carriage.new()
 	sub.add_child(carriage)
 	view.gui_input.connect(_hit)
+	_plate(Rect2(0,646,390,198),BOARD)
+	queue_caption=_label(Vector2(17,651),Vector2(120,21),"ANDÉN",11,BOARD_MUTED)
+	queue_caption.add_theme_font_override("font",FONT_CODE)
 	pending=HBoxContainer.new()
-	pending.position=Vector2(22,627)
-	pending.size=Vector2(346,43)
-	pending.add_theme_constant_override("separation",5)
+	pending.position=Vector2(17,674)
+	pending.size=Vector2(355,44)
+	pending.add_theme_constant_override("separation",7)
 	add_child(pending)
-	status=_label(Vector2(22,684),Vector2(346,28),"",20,INK,true)
-	hint=_label(Vector2(22,716),Vector2(346,34),"",12,MUTED,true)
-	hint.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
-	ready_button=_button("Cerrar puertas",Vector2(24,766),Vector2(342,52),GREEN,Color("#fff9e9"),17)
+	status=_label(Vector2(17,727),Vector2(358,28),"",21,BOARD_TEXT)
+	hint=_label(Vector2(17,753),Vector2(358,21),"",12,BOARD_MUTED)
+	hint.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+	ready_button=_button("Cerrar puertas",Vector2(16,778),Vector2(357,44),SIGNAL,INK,16)
 	ready_button.pressed.connect(_depart)
-	undo=_button("↶",Vector2(324,166),Vector2(43,38),Color("#fff8e4"),INK,20)
+	undo=_button("↶",Vector2(329,138),Vector2(48,45),BOARD,BOARD_TEXT,20)
 	undo.tooltip_text="Deshacer la última jugada"
 	undo.pressed.connect(_undo)
 	pause_layer=Panel.new()
@@ -333,7 +345,7 @@ func _refresh(message: String = "") -> void:
 	var name_: String=line["stops"][stop]
 	var lcol:=Color(line["color"])
 	meta.text="%s %d  ·  Andén %d/2" % ["Exprés" if turn.express else "Turno",turn.job_id+1,stop-turn.first()+1] if service else "Línea %s  /  %s" % [line["badge"],"Terminal" if route.finished else "%d de 8" % (stop+1)]
-	dispatch_button.text="Turnos" if service else "Despacho"
+	dispatch_button.text="Turnos"
 	route_button.text=line["badge"]
 	_decoration(route_button,lcol,Color("#fff9e9"),17)
 	title_label.text=name_
@@ -346,7 +358,7 @@ func _refresh(message: String = "") -> void:
 		if paths[k].is_empty(): blocked+=1
 	var allowed: Array=route.allowed_doors(at)
 	var platform: String="Dos puertas" if allowed.size()==4 else ("Andén derecho" if allowed.has(5) else "Andén izquierdo")
-	trip.text=platform+" · "+("%d sin salida" % blocked if blocked else ("%d bajan" % paths.size() if not paths.is_empty() else "paso libre"))
+	trip.text=platform+" · "+("%d bloqueados" % blocked if blocked else ("%d bajan" % paths.size() if not paths.is_empty() else "libre"))
 	track.refresh(stop,peek,lcol,route.finished)
 	track.visible=not service
 	service_track.visible=service
@@ -358,8 +370,10 @@ func _refresh(message: String = "") -> void:
 		service_track.size.x=158 if turn.express else 231
 		service_track.text="%s → %s" % [line["short"][turn.first()],line["short"][turn.first()+1]]
 		tickets.text="✓" if turn.finished else "◆ %d/%d" % [turn.remaining(),turn.job()[3]]
-		tickets.add_theme_color_override("font_color",GREEN if turn.finished else (RUST if turn.remaining()==0 else Color("#394e54")))
-	peek_button.text="Ver actual" if peek else "Ver siguiente"
+		tickets.tooltip_text="Cambios restantes"
+		tickets.add_theme_color_override("font_color",Color("#bad6ae") if turn.finished else (Color("#ffa497") if turn.remaining()==0 else SIGNAL))
+	peek_button.text="‹ Actual" if peek else "Siguiente ›"
+	_decoration(peek_button,SIGNAL if peek else BOARD,INK if peek else BOARD_TEXT,13)
 	peek_button.visible=can_peek and not route.finished
 	undo.visible=not history.is_empty() and not route.finished
 	undo.tooltip_text="Deshacer (también vuelve a la parada anterior)" if service else "Deshacer la última jugada"
@@ -731,6 +745,18 @@ func _load_dispatch_marks(raw: Variant, target: Dictionary) -> void:
 		var mark: Variant=raw.get(str(id))
 		if Route._integer(mark,0,Dispatch.JOBS[id][3]):
 			target[str(id)]=int(mark)
+
+func _plate(bounds: Rect2, tone: Color) -> ColorRect:
+	var rect := ColorRect.new()
+	rect.position=bounds.position
+	rect.size=bounds.size
+	rect.color=tone
+	rect.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	add_child(rect)
+	return rect
+
+func _engrave(bounds: Rect2, tone: Color) -> void:
+	_plate(bounds,tone)
 
 func _label(pos: Vector2, dimensions: Vector2, content: String, size_: int, ink: Color, centered := false, where: Node = self) -> Label:
 	var item := Label.new()
