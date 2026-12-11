@@ -57,6 +57,7 @@ var peek_button: Button
 var peek := false
 var checks := {}
 var records := {}
+var modal_shade: ColorRect
 var pause_layer: Panel
 var undo: Button
 var reduce_button: Button
@@ -159,42 +160,50 @@ func _build_ui() -> void:
 	undo=_button("↶",Vector2(329,146),Vector2(48,45),BOARD,BOARD_TEXT,20)
 	undo.tooltip_text="Deshacer la última jugada"
 	undo.pressed.connect(_undo)
+	modal_shade=_plate(Rect2(0,0,390,844),Color(0.06,0.10,0.08,.67))
+	modal_shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	modal_shade.mouse_filter=Control.MOUSE_FILTER_STOP
+	modal_shade.gui_input.connect(func(event: InputEvent):
+		if (event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_LEFT) or (event is InputEventScreenTouch and event.pressed):
+			_close_sheets())
+	modal_shade.hide()
 	pause_layer=Panel.new()
-	pause_layer.position=Vector2(26,238)
-	pause_layer.size=Vector2(338,345)
-	pause_layer.add_theme_stylebox_override("panel",_style(Color("#fffae9"),Color("#b7ad88"),14))
+	pause_layer.position=Vector2(18,239)
+	pause_layer.size=Vector2(354,326)
+	pause_layer.add_theme_stylebox_override("panel",_style(PAPER,Color.TRANSPARENT,2))
 	add_child(pause_layer)
 	_label(Vector2(21,27),Vector2(286,45),"Pausa",32,INK,false,pause_layer)
-	var resume:=_button("Continuar",Vector2(20,86),Vector2(297,45),GREEN,Color("#fff9e9"),16,pause_layer)
+	var resume:=_button("Continuar",Vector2(20,86),Vector2(314,45),GREEN,Color("#fff9e9"),16,pause_layer)
 	resume.pressed.connect(func(): pause_layer.visible=false)
-	reduce_button=_button("Reducir movimiento",Vector2(20,143),Vector2(297,45),Color("#efe7cb"),INK,15,pause_layer)
+	reduce_button=_button("Reducir movimiento",Vector2(20,143),Vector2(314,45),Color("#efe7cb"),INK,15,pause_layer)
 	reduce_button.pressed.connect(func():
 		reduced=not reduced
 		_refresh()
 		_save())
-	music_button=_button("Música",Vector2(20,200),Vector2(297,45),Color("#efe7cb"),INK,15,pause_layer)
+	music_button=_button("Música",Vector2(20,200),Vector2(314,45),Color("#efe7cb"),INK,15,pause_layer)
 	music_button.pressed.connect(func():
 		music_on=not music_on
 		_refresh()
 		_save())
-	var restart_button:=_button("Empezar otra ronda",Vector2(20,257),Vector2(297,45),Color("#efe7cb"),INK,15,pause_layer)
+	var restart_button:=_button("Empezar otra ronda",Vector2(20,257),Vector2(314,45),Color("#efe7cb"),INK,15,pause_layer)
 	restart_button.pressed.connect(_replay)
 	pause_layer.hide()
+	pause_layer.visibility_changed.connect(_refresh_shade)
 	route_layer=Panel.new()
-	route_layer.position=Vector2(22,210)
-	route_layer.size=Vector2(346,431)
-	route_layer.add_theme_stylebox_override("panel",_style(Color("#fff8e4"),Color("#bcac86"),13))
+	route_layer.position=Vector2(18,218)
+	route_layer.size=Vector2(354,385)
+	route_layer.add_theme_stylebox_override("panel",_style(PAPER,Color.TRANSPARENT,2))
 	add_child(route_layer)
-	_label(Vector2(21,21),Vector2(280,40),"Elige línea",28,INK,false,route_layer)
-	_label(Vector2(21,63),Vector2(300,25),"Retoma cada recorrido donde lo dejaste.",12,MUTED,false,route_layer)
+	_label(Vector2(21,21),Vector2(280,40),"Líneas",28,INK,false,route_layer)
 	route_list=VBoxContainer.new()
-	route_list.position=Vector2(20,103)
-	route_list.size=Vector2(306,244)
+	route_list.position=Vector2(20,77)
+	route_list.size=Vector2(314,235)
 	route_list.add_theme_constant_override("separation",10)
 	route_layer.add_child(route_list)
-	var back:=_button("Volver al vagón",Vector2(20,361),Vector2(306,45),GREEN,Color("#fff9e9"),15,route_layer)
+	var back:=_button("Volver al vagón",Vector2(20,320),Vector2(314,45),GREEN,Color("#fff9e9"),15,route_layer)
 	back.pressed.connect(func(): route_layer.hide())
 	route_layer.hide()
+	route_layer.visibility_changed.connect(_refresh_shade)
 
 	_build_dispatch_menu()
 
@@ -202,7 +211,7 @@ func _build_dispatch_menu() -> void:
 	dispatch_layer=Panel.new()
 	dispatch_layer.position=Vector2(22,166)
 	dispatch_layer.size=Vector2(346,522)
-	dispatch_layer.add_theme_stylebox_override("panel",_style(Color("#fff8e4"),Color("#8c9fa1"),13))
+	dispatch_layer.add_theme_stylebox_override("panel",_style(PAPER,Color.TRANSPARENT,2))
 	add_child(dispatch_layer)
 	_label(Vector2(21,17),Vector2(216,43),"Turnos de despacho",22,INK,false,dispatch_layer)
 	express_toggle=_button("Exprés",Vector2(240,26),Vector2(86,35),Color("#e9dfea"),EXPRESS_INK,14,dispatch_layer)
@@ -223,6 +232,20 @@ func _build_dispatch_menu() -> void:
 		dispatch_layer.hide()
 		_leave_dispatch())
 	dispatch_layer.hide()
+	dispatch_layer.visibility_changed.connect(_refresh_shade)
+
+func _refresh_shade() -> void:
+	modal_shade.visible=pause_layer.visible or route_layer.visible or dispatch_layer.visible
+
+func _close_sheets() -> void:
+	pause_layer.hide()
+	route_layer.hide()
+	dispatch_layer.hide()
+
+func _unhandled_key_input(event: InputEvent) -> void:
+	if event.is_action_pressed("ui_cancel") and modal_shade.visible:
+		_close_sheets()
+		get_viewport().set_input_as_handled()
 
 func _open_dispatch() -> void:
 	if busy or pause_layer.visible: return
@@ -300,11 +323,10 @@ func _open_lines() -> void:
 		var line: Dictionary = Route.LINES[id]
 		var stats: Dictionary = records.get(id,{})
 		var points:=int(stats.get("score",0))
-		var note:= "   ·   %d pts" % points if points>0 else ""
+		var note:= "  ·  %d pts" % points if points>0 else ""
 		var b:=Button.new()
 		b.text="%s   %s%s
-%s
-Dominio: todos · ≤%d cambios" % [line["badge"],line["name"],note,line["tag"],line["par"]]
+       %s" % [line["badge"],line["name"],note,line["tag"]]
 		b.alignment=HORIZONTAL_ALIGNMENT_LEFT
 		b.custom_minimum_size=Vector2(305,71)
 		_decoration(b,Color(line["color"]).lightened(.65),INK,13)
