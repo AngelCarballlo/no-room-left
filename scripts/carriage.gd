@@ -430,17 +430,18 @@ func _rain() -> void:
 	_precipitation(false)
 
 func _river_walk() -> void:
-	_box(exterior,Vector3(8.65,-.325,0),Vector3(8.38,.038,31),Color("#587d87"))
-	_box(exterior,Vector3(4.44,-.300,0),Vector3(.72,.15,31),Color("#746f65"))
-	_box(exterior,Vector3(4.25,-.205,0),Vector3(.38,.095,31),Color("#a3a293"))
-	_box(exterior,Vector3(4.74,-.255,0),Vector3(.17,.082,31),Color("#6b716b"))
+	var river:=_box(exterior,Vector3(11.18,-.325,0),Vector3(13.44,.038,43),Color("#587d87"))
+	river.name="RiverToHorizon"
+	_box(exterior,Vector3(4.44,-.300,0),Vector3(.72,.15,43),Color("#746f65"))
+	_box(exterior,Vector3(4.25,-.205,0),Vector3(.38,.095,43),Color("#a3a293"))
+	_box(exterior,Vector3(4.74,-.255,0),Vector3(.17,.082,43),Color("#6b716b"))
 	var wet_steps: Array[Vector3]=[]
 	var posts: Array[Vector3]=[]
 	var marks_: Array[Vector3]=[]
-	for i in range(35):
-		var z:=float(i-17)*.78
+	for i in range(53):
+		var z:=float(i-26)*.78
 		wet_steps.append(Vector3(4.60,-.20,z))
-		if i not in [14,15,16,17]: posts.append(Vector3(4.27,.25,z))
+		if i not in [23,24,25,26]: posts.append(Vector3(4.27,.25,z))
 		if i%2==0:
 			marks_.append(Vector3(4.93+float(i%5)*.51,-.293,z+.24))
 			marks_.append(Vector3(6.6+float(i%4)*.35,-.293,z-.22))
@@ -448,7 +449,7 @@ func _river_walk() -> void:
 	_batch_boxes(exterior,posts,Vector3(.065,.65,.065),Color("#495956"))
 	_batch_boxes(exterior,marks_,Vector3(.54,.010,.030),Color("#8b9b97"))
 	for side: float in [-1,1]:
-		_box(exterior,Vector3(4.28,.53,signf(side)*7.7+1.6),Vector3(.05,.06,13.2),Color("#526562"))
+		_box(exterior,Vector3(4.28,.53,signf(side)*11.5+1.13),Vector3(.05,.06,20.0),Color("#526562"))
 	_river_bridge(Vector3(6.45,.02,-.92))
 	var crate:=Vector3(-4.18,-.116,1.34)
 	_box(exterior,crate,Vector3(.46,.29,.45),Color("#82705b"))

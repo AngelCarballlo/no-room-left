@@ -63,6 +63,8 @@ func exercise() -> void:
 	if failures>0:
 		quit(1)
 		return
+	var water: MeshInstance3D=scene.exterior.get_node_or_null("RiverToHorizon")
+	expect(water!=null and water.mesh.size.z>=40.0,"The river does not end inside the tall mobile field of view")
 	var rain: Array=scene.weather_regions()
 	expect(rain.size()==2 and rain[0].position.x+rain[0].emission_box_extents.x<-2.0 and rain[1].position.x-rain[1].emission_box_extents.x>2.0,"Rain falls on the railside, not across the seats")
 	scene.weather(3,true)
