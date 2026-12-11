@@ -49,7 +49,33 @@ func snapshot() -> Dictionary:
 	return state
 
 func restore(data: Dictionary) -> bool:
-	return data.get("service")==true and super.restore(data)
+	if data.get("service")!=true or not _integer(data.get("stop"),first(),final_stop()) or not _integer(data.get("delivered"),0,total_passengers()):
+		return false
+	var at:=int(data["stop"])
+	var board_data: Variant=data.get("cells")
+	var wait_data: Variant=data.get("waiting")
+	if not board_data is Array or not wait_data is Array or board_data.size()!=12 or wait_data.size()>queue_at(at).size():
+		return false
+	var manifest := [0,0,0,0,0,0,0,0]
+	for rider: int in job()[4]:
+		if rider>=0: manifest[rider]+=1
+	for platform in range(first(),at+1):
+		for rider: int in queue_at(platform):
+			manifest[rider]+=1
+	var present := [0,0,0,0,0,0,0,0]
+	for value: Variant in board_data+wait_data:
+		if not _integer(value,-1,7): return false
+		if int(value)>=0: present[int(value)]+=1
+	var arrived:=0
+	for i in range(at):
+		arrived+=manifest[i]
+		manifest[i]=0
+	if present[at]==0:
+		arrived+=manifest[at]
+		manifest[at]=0
+	if present!=manifest or arrived!=int(data["delivered"]):
+		return false
+	return super.restore(data)
 
 # Same forecast coordinates as a relocation: blocked riders on this and the next platform.
 # Both previews operate on a copy; they never consume a queue place or a ticket.

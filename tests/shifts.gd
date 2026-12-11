@@ -50,6 +50,17 @@ func _initialize() -> void:
 	else:
 		expect(false, "HUD cannot show service outcomes yet")
 
+	var pristine: Dictionary=model.snapshot()
+	var bad_board: Dictionary=transfer.duplicate(true)
+	bad_board["cells"][11]=7
+	expect(not model.restore(bad_board) and model.snapshot()==pristine, "A foreign itinerary cannot smuggle a rider into the wrong service")
+	var bad_delivered: Dictionary=transfer.duplicate(true)
+	bad_delivered["delivered"]-=1
+	bad_delivered["score"]-=100
+	expect(not model.restore(bad_delivered) and model.snapshot()==pristine, "A wrong issued ticket cannot alter service records")
+	var classic:=preload("res://scripts/route.gd").new()
+	classic.restart()
+	expect(not model.restore(classic.snapshot()) and model.snapshot()==pristine, "Classic checkpoints cannot be read as through services")
 	if failures==0:
 		print("Through service: staged demand at three real platforms, mandatory boarding and cross-station undo PASS")
 	quit(1 if failures else 0)
