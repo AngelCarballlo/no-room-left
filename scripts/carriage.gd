@@ -80,6 +80,7 @@ func _ready() -> void:
 	key.light_color = Color("#fff1d0")
 	key.light_energy = 1.14
 	key.shadow_enabled = true
+	key.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
 	key.directional_shadow_max_distance = 28.0
 	add_child(key)
 	var fill := DirectionalLight3D.new()
@@ -87,6 +88,10 @@ func _ready() -> void:
 	fill.light_color = Color("#cddcf0")
 	fill.light_energy = .13
 	add_child(fill)
+	var view:=get_viewport() as SubViewport
+	if view!=null:
+		view.size_changed.connect(_redraw_scene)
+	_redraw_scene()
 	set_process(false)
 
 func _process(dt: float) -> void:
@@ -161,6 +166,16 @@ static func variant(stop: int) -> int:
 	if stop < 5: return 1
 	return 2
 
+# Static frames stay on the viewport texture. The 2D game can keep drawing at its own rate.
+func _redraw_scene() -> void:
+	var buffer:=get_viewport() as SubViewport
+	if buffer==null:
+		return
+	var translating:=station_pose!=null and station_pose.is_running()
+	var precipitation:=not motion_reduced and not fields.is_empty()
+	var busy:=translating or precipitation or not slides.is_empty() or not gate_motion.is_empty()
+	buffer.render_target_update_mode=SubViewport.UPDATE_ALWAYS if busy else SubViewport.UPDATE_ONCE
+
 func _update_ticks() -> void:
 	set_process(not gait.is_empty() or (not motion_reduced and not bank_ripples.is_empty()))
 
@@ -196,6 +211,7 @@ func weather(stop: int, quiet: bool) -> void:
 	for ring: MeshInstance3D in bank_ripples:
 		ring.visible=not quiet
 	_update_ticks()
+	_redraw_scene()
 
 # Track, sleepers and platform paving belong to the scenery, not the moving shell.
 func _anchor_rail(piece: Node) -> void:
@@ -265,7 +281,10 @@ func _gate(side: int, opened: bool) -> void:
 	gate_motion[side]=movement
 	for i in range(2):
 		movement.tween_property(leaves[i],"position:z",(-pull if i==0 else pull),.23).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	movement.chain().tween_callback(func(): gate_motion.erase(side))
+	movement.chain().tween_callback(func():
+		gate_motion.erase(side)
+		_redraw_scene())
+	_redraw_scene()
 
 func station_phase() -> String:
 	return train_phase
@@ -301,6 +320,7 @@ func departure(after: float) -> float:
 		_gate(1,false))
 	sequence.tween_interval(.08)
 	sequence.tween_property(tram,"position:z",1.24,duration-.08).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+	_redraw_scene()
 	return maxf(after,0.0)+duration
 
 func _arrive(direction: float) -> void:
@@ -317,7 +337,9 @@ func _arrive(direction: float) -> void:
 	brake.parallel().tween_property(tram,"rotation:x",0.0,.085)
 	brake.chain().tween_callback(func():
 		station_pose=null
-		train_phase="docked")
+		train_phase="docked"
+		_redraw_scene())
+	_redraw_scene()
 
 func _finish_shell(piece: Node) -> void:
 	if piece is MeshInstance3D:
@@ -649,6 +671,7 @@ func setup(cells: Array) -> void:
 			var p := _figure(cells[i], i)
 			p.position = spot(i)
 			pawns[i] = p
+	_redraw_scene()
 
 func highlight(cells: Array, selected: int, queue_selected: bool, current: int) -> void:
 	for item: Node3D in marks.get_children():
@@ -661,6 +684,7 @@ func highlight(cells: Array, selected: int, queue_selected: bool, current: int) 
 			_cylinder(marks,p+Vector3(0,.03,0),.095,.035,Color("#7fa35c"),14)
 		elif cells[i] == current:
 			_cylinder(marks,p-Vector3(0,.02,0),.50,.064,Color("#dc785c"),28)
+	_redraw_scene()
 
 func preview_drop(index: int, consequence:=0) -> void:
 	drag_target=index
@@ -668,6 +692,7 @@ func preview_drop(index: int, consequence:=0) -> void:
 	if index>=0:
 		drop_marker.position=spot(index)+Vector3(0,.067,0)
 		drop_marker.material_override=_mat(Color("#c85240") if consequence<0 else Color("#246d4e") if consequence>0 else Color("#398457"))
+	_redraw_scene()
 
 # Two logical door cells per side share the center opening in the 3D carriage.
 func _threshold(door: int) -> Array[Vector3]:
@@ -697,12 +722,14 @@ func show_long_paths(late: Array[int]) -> void:
 		_cylinder(marks,position_,.44,.044,Color("#876399"),24)
 		var pin := _box(marks,position_+Vector3(.32,.08,.28),Vector3(.15,.16,.15),Color("#633c7d"))
 		pin.rotation.y=PI*.25
+	_redraw_scene()
 
 func place(index: int, dest: int, door: int, quiet: bool) -> void:
 	var p:=_figure(dest,index)
 	pawns[index]=p
 	if quiet:
 		p.position=spot(index)
+		_redraw_scene()
 		return
 	var path:=arrival_points(index,door)
 	p.position=path[0]
@@ -717,6 +744,7 @@ func relocate(old: int, index: int, quiet: bool) -> void:
 	_stop_slide(p)
 	if quiet:
 		p.position=spot(index)
+		_redraw_scene()
 	elif absf(p.position.x)>1.48 and absf(p.position.z)<.12:
 		# A quick second move can retarget a traveler still on the steps. Do not cut through the wall.
 		var path:=arrival_points(index,3 if p.position.x<0.0 else 5)
@@ -736,6 +764,7 @@ func exit_route(cells: Array, quiet: bool, delay: float) -> float:
 	_stop_slide(p)
 	if quiet:
 		p.queue_free()
+		_redraw_scene()
 		return 0.0
 	var duration:=.31+minf(.15,.024*(cells.size()-1))
 	_travel(p,exit_points(cells),duration,delay,true)
@@ -765,7 +794,9 @@ func _travel(p: Node3D, path: Array[Vector3], duration: float, delay:=0.0, leave
 		slides.erase(p)
 		_rest(p)
 		if leaves:
-			p.queue_free())
+			p.queue_free()
+		_redraw_scene())
+	_redraw_scene()
 
 func _stop_slide(p: Node3D) -> void:
 	if slides.has(p):
@@ -942,3 +973,4 @@ func show_flow(paths: Dictionary, obstructions: Array, doors: Array, next: bool)
 			for n in range(1,5):
 				var t:=float(n)/5
 				_cylinder(marks,points[q].lerp(points[q+1],t),.047,.042,jade,10)
+	_redraw_scene()
