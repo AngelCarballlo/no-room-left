@@ -143,14 +143,15 @@ func _anchor_rail(piece: Node) -> void:
 			_anchor_rail(child)
 
 func _extend_rail() -> void:
+	var ties: Array[Vector3]=[]
 	for sign_: float in [-1,1]:
-		_box(landscape,Vector3(0,-.165,sign_*5.52),Vector3(2.94,.18,1.66),Color("#827268"))
-		for i in range(3):
-			var z:=sign_*(5.03+float(i)*.45)
-			_box(landscape,Vector3(0,-.032,z),Vector3(2.95,.11,.14),Color("#604d41"))
+		_box(landscape,Vector3(0,-.165,sign_*9.92),Vector3(2.94,.18,9.95),Color("#827268"))
+		for i in range(22):
+			ties.append(Vector3(0,-.032,sign_*(5.03+float(i)*.45)))
 		for rail_x: float in [-1,1]:
-			var rail:=_box(landscape,Vector3(rail_x,.031,sign_*5.56),Vector3(.108,.105,1.60),Color("#697c80"))
+			var rail:=_box(landscape,Vector3(rail_x,.031,sign_*9.93),Vector3(.108,.105,9.94),Color("#697c80"))
 			rail.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_batch_boxes(landscape,ties,Vector3(2.95,.11,.14),Color("#604d41"))
 
 func _finish_shell(piece: Node) -> void:
 	if piece is MeshInstance3D:
@@ -163,9 +164,27 @@ func _finish_shell(piece: Node) -> void:
 		_finish_shell(child)
 
 func _plinth(surface: Color, edge: Color) -> void:
-	_box(exterior,Vector3(0,-.565,0),Vector3(7.78,.41,11.86),edge)
-	_box(exterior,Vector3(0,-.352,0),Vector3(7.72,.085,11.80),surface)
-	_box(exterior,Vector3(0,-.754,0),Vector3(7.81,.06,11.89),edge.darkened(.16))
+	# Continuous terrain: it must run behind the interface at both ends, not frame the puzzle.
+	var countryside:=_box(exterior,Vector3(0,-.585,0),Vector3(34,.41,43),surface)
+	countryside.name="RailwayGround"
+	_box(exterior,Vector3(0,-.357,0),Vector3(4.78,.086,33),edge)
+
+func _batch_boxes(where: Node3D, points: Array[Vector3], dims: Vector3, color: Color) -> void:
+	if points.is_empty():
+		return
+	var piece:=BoxMesh.new()
+	piece.size=dims
+	piece.material=_mat(color)
+	var batch:=MultiMesh.new()
+	batch.transform_format=MultiMesh.TRANSFORM_3D
+	batch.mesh=piece
+	batch.instance_count=points.size()
+	for i in range(points.size()):
+		batch.set_instance_transform(i,Transform3D(Basis.IDENTITY,points[i]))
+	var result:=MultiMeshInstance3D.new()
+	result.multimesh=batch
+	result.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	where.add_child(result)
 
 func _platform(tone: Color, mortar: Color) -> void:
 	_box(exterior,Vector3(-2.95,-.16,.33),Vector3(1.38,.35,9.7),tone)
@@ -174,25 +193,59 @@ func _platform(tone: Color, mortar: Color) -> void:
 	_box(exterior,Vector3(-3.56,.022,.33),Vector3(.028,.014,9.66),mortar)
 
 func _sun() -> void:
-	key.light_color=Color("#ffe5c7")
-	key.light_energy=.78
+	key.light_color=Color("#ffe6c1")
+	key.light_energy=.77
 	ambient.ambient_light_color=Color("#eadcc4")
-	_plinth(Color("#b08e67"),Color("#7e6451"))
+	_plinth(Color("#b49b77"),Color("#7e6451"))
 	_platform(Color("#c5ab86"),Color("#a98968"))
-	var kiosk:=Vector3(-2.98,0,-4.13)
-	_box(exterior,kiosk+Vector3(0,.60,0),Vector3(1.18,1.14,1.72),Color("#c79b75"))
-	_box(exterior,kiosk+Vector3(0,1.18,0),Vector3(1.38,.16,1.91),Color("#883f39"))
-	_box(exterior,kiosk+Vector3(.604,.68,0),Vector3(.024,.47,1.24),Color("#435862"))
-	for z: float in [-.5,0.0,.5]:
-		_box(exterior,kiosk+Vector3(.624,.67,z),Vector3(.03,.54,.035),Color("#c6ae83"))
-	_box(exterior,kiosk+Vector3(.67,.44,0),Vector3(.18,.065,1.29),Color("#735746"))
-	for i in range(5):
-		var canopy:=_box(exterior,kiosk+Vector3(.78,1.05,-.62+i*.31),Vector3(.51,.053,.31),Color("#a55749") if i%2==0 else Color("#d7b78d"))
+	_town_promenade()
+	var kiosk:=Vector3(-3.29,0,-4.04)
+	_box(exterior,kiosk+Vector3(0,.62,0),Vector3(1.47,1.22,2.24),Color("#bc8d66"))
+	_box(exterior,kiosk+Vector3(0,1.28,0),Vector3(1.65,.18,2.46),Color("#873f37"))
+	_box(exterior,kiosk+Vector3(.746,.72,0),Vector3(.025,.50,1.60),Color("#485b61"))
+	for z: float in [-.66,0.0,.66]:
+		_box(exterior,kiosk+Vector3(.762,.72,z),Vector3(.028,.55,.047),Color("#d4b68c"))
+	_box(exterior,kiosk+Vector3(.792,.43,0),Vector3(.20,.08,1.70),Color("#735746"))
+	for i in range(7):
+		var canopy:=_box(exterior,kiosk+Vector3(.95,1.10,-.78+i*.26),Vector3(.56,.051,.26),Color("#a65e49") if i%2==0 else Color("#dcbb8b"))
 		canopy.rotation.z=-.12
-	_tree(Vector3(3.12,0,3.25),false,Color("#8e914f"))
-	_tree(Vector3(3.17,0,-4.03),false,Color("#a39552"))
-	_bench(Vector3(-2.89,0,2.77),Color("#886650"))
-	_planter(Vector3(3.26,0,2.00),Color("#a57053"),Color("#797d51"))
+	_box(exterior,kiosk+Vector3(.65,1.45,-.58),Vector3(.065,.17,.58),Color("#caae84"))
+	_tree(Vector3(3.47,0,3.8),false,Color("#8e914f"))
+	_tree(Vector3(3.88,0,-4.71),false,Color("#a39552"))
+	_tree(Vector3(4.68,0,6.70),false,Color("#787e47"))
+	_bench(Vector3(-3.17,0,2.83),Color("#886650"))
+	_planter(Vector3(3.37,0,2.00),Color("#a57053"),Color("#797d51"))
+	_town_lantern(Vector3(-3.42,0,-1.62))
+	_town_lantern(Vector3(3.90,0,1.94))
+	_town_lantern(Vector3(3.88,0,-2.62))
+
+func _town_promenade() -> void:
+	var clay:=Color("#957b64")
+	_box(exterior,Vector3(4.16,-.325,0),Vector3(3.57,.14,27),Color("#b5997b"))
+	_box(exterior,Vector3(-4.09,-.322,0),Vector3(3.31,.14,27),Color("#c0a682"))
+	var pavers: Array[Vector3]=[]
+	var highlights: Array[Vector3]=[]
+	for line in range(52):
+		for step in range(7):
+			var z:=float(line-26)*.5
+			var x:=2.46+float(step)*.45+(.21 if line%2==0 else 0.0)
+			var set_: Array[Vector3]=pavers if (line*5+step*7)%7!=0 else highlights
+			set_.append(Vector3(x,-.238,z))
+			set_.append(Vector3(-x,-.238,z))
+	_batch_boxes(exterior,pavers,Vector3(.423,.04,.47),Color("#b29b7a"))
+	_batch_boxes(exterior,highlights,Vector3(.423,.04,.47),Color("#baa685"))
+	for side: float in [-1,1]:
+		_box(exterior,Vector3(side*5.77,-.155,0),Vector3(.10,.19,27),clay)
+		_box(exterior,Vector3(side*5.86,-.22,0),Vector3(.14,.10,27),clay.lightened(.12))
+		for z: float in [-7.8,5.78]:
+			for i in range(5):
+				_box(exterior,Vector3(side*(4.15+float(i)*.26),-.203,z),Vector3(.16,.015,1.04),Color("#d2b88b"))
+
+func _town_lantern(pos: Vector3) -> void:
+	_cylinder(exterior,pos+Vector3(0,.72,0),.043,1.45,Color("#55564b"),12)
+	_cylinder(exterior,pos+Vector3(0,.077,0),.082,.16,Color("#6b6454"),12)
+	_box(exterior,pos+Vector3(0,1.45,0),Vector3(.20,.15,.20),Color("#c6ae77"))
+	_cylinder(exterior,pos+Vector3(0,1.55,0),.17,.085,Color("#615b4e"),6,.085)
 
 func _rain() -> void:
 	key.light_color=Color("#d2dedc")
