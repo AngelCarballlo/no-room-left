@@ -80,6 +80,8 @@ var history: Array[Dictionary] = []
 var busy := false
 var grabbed := -1
 var held_ticket := -1
+var second_seat_marker: MeshInstance3D
+var second_seat_ink: StandardMaterial3D
 var pointer := -2
 var moved := false
 var testing := false
@@ -496,14 +498,20 @@ func _refresh(message: String = "") -> void:
 	# When the platform is empty the status also uses the space reserved for paper tickets.
 	status.position.y=(727 if queue_size>0 else 680)+lower_shift
 	hint.position.y=(753 if queue_size>0 else 712)+lower_shift
-	for i in range(route.waiting.size() if show_queue else 0):
-		var dest: int = route.waiting[i]
+	var previous_in_party:=false
+	for i in range(queue_size):
+		var together:=_is_paired(i)
+		if together and previous_in_party:
+			previous_in_party=false
+			continue
+		previous_in_party=together
+		var dest: int=route.waiting[i]
 		var b := BoardingTicket.new()
 		b.tooltip_text="Viaja hasta %s" % line["stops"][dest]
 		b.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		var sel: bool = i==selected_queue and selected<0
 		_decoration(b,Carriage.COLORS[dest].lightened(.58),INK,13)
-		b.configure(Carriage.MARKS[dest],line["short"][dest],Carriage.COLORS[dest].lightened(.57 if sel else .74),sel)
+		b.configure(Carriage.MARKS[dest],line["short"][dest],Carriage.COLORS[dest].lightened(.57 if sel else .74),sel,2 if together else 1)
 		b.pressed.connect(_choose_waiting.bind(i))
 		pending.add_child(b)
 	carriage.highlight(route.cells,-1 if service and turn.remaining()==0 else selected,show_queue and selected_queue>=0 and selected<0,at)
@@ -581,8 +589,11 @@ func _refresh_dispatch(turn: Dispatch, actual_blocked: int, shown_blocked: int, 
 	if not forecast_hint.is_empty():
 		hint.text=forecast_hint
 
+func _is_paired(index: int) -> bool:
+	return route is Shift and route.has_method("is_paired") and route.is_paired(index)
+
 func _show_boarding() -> void:
-	status.text="Elige un asiento"
+	status.text="Elige dos plazas juntas" if _is_paired(selected_queue) else "Elige un asiento"
 	if route is Shift:
 		hint.text="Mantén el asiento para ver la próxima salida."
 	else:
@@ -676,21 +687,48 @@ func _aim_drag(at: Vector2) -> void:
 		hint.text=forecast_hint
 		carriage.preview_drop(free,tilt)
 
+func _show_second_seat(index: int, bad: bool = false) -> void:
+	if index<0:
+		if second_seat_marker!=null:
+			second_seat_marker.hide()
+		return
+	if second_seat_marker==null:
+		second_seat_marker=MeshInstance3D.new()
+		var puck := CylinderMesh.new()
+		puck.top_radius=.23
+		puck.bottom_radius=.23
+		puck.height=.065
+		puck.radial_segments=24
+		second_seat_marker.mesh=puck
+		second_seat_ink=StandardMaterial3D.new()
+		second_seat_ink.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+		second_seat_marker.material_override=second_seat_ink
+		carriage.add_child(second_seat_marker)
+	second_seat_ink.albedo_color=Color("#c85240") if bad else Color("#246d4e")
+	second_seat_marker.position=carriage.spot(index)+Vector3(0,.068,0)
+	second_seat_marker.show()
+
 func _preview_boarding(index: int) -> void:
 	if index==forecast_cell:
 		return
 	forecast_cell=index
 	var result: Vector2i=route.forecast_board(held_ticket,index)
+	var paired:=_is_paired(held_ticket)
+	var partner: int=route.pair_partner(held_ticket,index) if paired else -1
 	if result.x<0:
-		forecast_hint=""
-		carriage.preview_drop(-1)
+		forecast_hint="Necesitan 2 plazas juntas." if paired and index>=0 else ""
+		_show_second_seat(-1)
+		carriage.preview_drop(index if paired else -1,-1)
 		_show_boarding()
+		if not forecast_hint.is_empty():
+			hint.text=forecast_hint
 		return
 	var worse: bool=result.y>route.blocked_on(route.stop+1) if result.y>=0 else false
 	var upcoming: String=route.spec()["short"][route.stop+1] if result.y>=0 else ""
 	forecast_hint=("Si sueltas: %s · %d sin salida" % [upcoming,result.y]) if result.y>0 else (("Si sueltas: salida libre en %s" % upcoming) if result.y==0 else "Suelta para ocupar este asiento.")
 	hint.text=forecast_hint
 	carriage.preview_drop(index,-1 if worse else 1)
+	_show_second_seat(partner,worse)
 
 func _drop(at: Vector2, id: int) -> void:
 	if pointer!=id:
@@ -719,6 +757,7 @@ func _cancel_drag() -> void:
 	var restore_hint:=not forecast_hint.is_empty()
 	forecast_hint=""
 	forecast_cell=-2
+	_show_second_seat(-1)
 	carriage.preview_drop(-1)
 	if restore_hint and route is Dispatch:
 		_refresh()
@@ -756,7 +795,9 @@ func _tap(index: int) -> void:
 	if selected>=0 and route.move(selected,index):
 		carriage.relocate(selected,index,reduced)
 	elif selected_queue>=0 and route.board(index,selected_queue):
-		carriage.place(index,route.cells[index],route.boarding_door(index),reduced)
+		for i in range(route.cells.size()):
+			if before["cells"][i]<0 and route.cells[i]>=0:
+				carriage.place(i,route.cells[i],route.boarding_door(i),reduced)
 	else:
 		if selected>=0 or selected_queue>=0:
 			train_score.cue_event(&"blocked")

@@ -5,7 +5,7 @@ const SELECTED := Color("#e6bc62")
 var ticket_tone := Color("#f1e8cd")
 var _caption := Label.new()
 
-func configure(mark: String, destination: String, color: Color, selected: bool) -> void:
+func configure(mark: String, destination: String, color: Color, selected: bool, party_size:=1) -> void:
 	text = ""
 	if _caption.get_parent()==null:
 		add_child(_caption)
@@ -14,8 +14,8 @@ func configure(mark: String, destination: String, color: Color, selected: bool) 
 		_caption.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 		_caption.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
 		_caption.text_overrun_behavior=TextServer.OVERRUN_TRIM_CHAR
-	_caption.text="%s  %s" % [mark,destination]
-	accessibility_name="Billete a %s" % destination
+	_caption.text="%s  %s%s" % [mark,destination,"  ×2" if party_size==2 else ""]
+	accessibility_name=("Billete a %s, 2 plazas juntas" if party_size==2 else "Billete a %s") % destination
 	accessibility_description="Seleccionado" if selected else "Toca para elegir este viajero"
 	_caption.add_theme_font_override("font",get_theme_font("font"))
 	_caption.add_theme_font_size_override("font_size",get_theme_font_size("font_size"))
