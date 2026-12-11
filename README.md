@@ -20,7 +20,8 @@ No hay reloj. Recolocar un pasajero aumenta el contador de cambios; subirlo por 
 
 ## Antes de cerrar
 
-- El **símbolo** de cada pasajero coincide con su parada. Toca un viajero del andén y toca un hueco para subirlo.
+- El **símbolo** de cada pasajero coincide con su parada. Toca un viajero del andén y un hueco para subirlo.
+- Arrastra a un viajero del vagón hasta otro hueco: el hueco se [resalta antes de soltar](media/arrastre.png). También puedes tocar primero al viajero y luego el hueco.
 - Las **rayas** marcan la puerta cerrada. La **cruz** señala al pasajero sin salida; los **aros ocres**, a quienes le cortan el paso. La línea punteada indica un camino libre.
 - **Ver siguiente** calcula el andén y las salidas de la próxima parada para quienes ya van a bordo. Si subes a otra persona, vuelve a mirar.
 - **Deshacer** revierte movimientos y embarques de la parada actual hasta que cierres las puertas. Puedes dejar gente en el andén, pero no contará como entregada.

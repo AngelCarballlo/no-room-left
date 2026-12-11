@@ -94,6 +94,8 @@ func _tap_input(index: int) -> void:
 	event.button_index=MOUSE_BUTTON_LEFT
 	event.pressed=true
 	game._hit(event)
+	event.pressed=false
+	game._hit(event)
 
 func tap(index: int) -> void:
 	_tap_input(index)

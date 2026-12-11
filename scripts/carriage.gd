@@ -16,12 +16,17 @@ var ambient: Environment
 var clouds: CPUParticles3D
 var material_cache := {}
 var biome := -1
+var slides: Dictionary = {}
+var drop_marker: MeshInstance3D
+var drag_target := -1
 
 func _ready() -> void:
 	car = CAB.instantiate()
 	add_child(car)
 	marks = Node3D.new()
 	add_child(marks)
+	drop_marker=_cylinder(self,Vector3.ZERO,.29,.038,Color("#398457"),28)
+	drop_marker.hide()
 	camera = Camera3D.new()
 	add_child(camera)
 	camera.position = Vector3(6.1, 21.0, 8.5)
@@ -177,7 +182,9 @@ func hit(point: Vector2) -> int:
 	return result
 
 func setup(cells: Array) -> void:
+	preview_drop(-1)
 	for p: Node3D in pawns.values():
+		_stop_slide(p)
 		p.queue_free()
 	pawns.clear()
 	for i in range(cells.size()):
@@ -198,6 +205,12 @@ func highlight(cells: Array, selected: int, queue_selected: bool, current: int) 
 		elif cells[i] == current:
 			_cylinder(marks,p-Vector3(0,.02,0),.50,.064,Color("#dc785c"),28)
 
+func preview_drop(index: int) -> void:
+	drag_target=index
+	drop_marker.visible=index>=0
+	if index>=0:
+		drop_marker.position=spot(index)+Vector3(0,.067,0)
+
 func place(index: int, dest: int, quiet: bool) -> void:
 	var p := _figure(dest,index)
 	pawns[index] = p
@@ -206,7 +219,7 @@ func place(index: int, dest: int, quiet: bool) -> void:
 		p.position = end
 		return
 	p.position = Vector3(2.8,.49,0)
-	_slide(p,end,.28)
+	_slide(p,end,.21)
 
 func relocate(old: int, index: int, quiet: bool) -> void:
 	if not pawns.has(old):
@@ -214,16 +227,18 @@ func relocate(old: int, index: int, quiet: bool) -> void:
 	var p: Node3D = pawns[old]
 	pawns.erase(old)
 	pawns[index] = p
+	_stop_slide(p)
 	if quiet:
 		p.position = spot(index)
 	else:
-		_slide(p,spot(index),.22)
+		_slide(p,spot(index),.18)
 
 func exit_pair(index: int, door: int, quiet: bool) -> void:
 	if not pawns.has(index):
 		return
 	var p: Node3D = pawns[index]
 	pawns.erase(index)
+	_stop_slide(p)
 	if quiet:
 		p.queue_free()
 	else:
@@ -232,11 +247,18 @@ func exit_pair(index: int, door: int, quiet: bool) -> void:
 		t.parallel().tween_property(p,"scale",Vector3.ONE*.65,.28)
 		t.tween_callback(p.queue_free)
 
+func _stop_slide(p: Node3D) -> void:
+	if slides.has(p):
+		slides[p].kill()
+		slides.erase(p)
+
 func _slide(p: Node3D, at: Vector3, duration: float) -> void:
 	var t := p.create_tween()
-	var mid := p.position.lerp(at,.53)+Vector3(0,.23,0)
+	slides[p]=t
+	var mid := p.position.lerp(at,.53)+Vector3(0,.18,0)
 	t.tween_property(p,"position",mid,duration*.43).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	t.tween_property(p,"position",at,duration*.57).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	t.tween_callback(func(): slides.erase(p))
 
 func _figure(destination: int, index: int) -> Node3D:
 	var p := Node3D.new()

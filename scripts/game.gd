@@ -38,6 +38,9 @@ var reduced := false
 var best := 0
 var history: Array[Dictionary] = []
 var busy := false
+var grabbed := -1
+var pointer := -2
+var moved := false
 var testing := false
 
 func _ready() -> void:
@@ -61,7 +64,9 @@ func _build_ui() -> void:
 	title_label = _label(Vector2(22,80),Vector2(347,43),"Cocheras",34,INK)
 	var pause := _button("Ⅱ",Vector2(324,50),Vector2(43,43),Color("#fff8e4"),INK,21)
 	pause.tooltip_text = "Pausa y ajustes"
-	pause.pressed.connect(func(): pause_layer.visible = true)
+	pause.pressed.connect(func():
+		_cancel_drag()
+		pause_layer.visible = true)
 	track=RailMap.new()
 	track.position=Vector2(28,125)
 	track.size=Vector2(334,34)
@@ -135,6 +140,7 @@ func _build_ui() -> void:
 
 func _open_lines() -> void:
 	if busy or pause_layer.visible: return
+	_cancel_drag()
 	for child: Node in route_list.get_children():
 		route_list.remove_child(child)
 		child.queue_free()
@@ -230,7 +236,7 @@ func _refresh(message: String = "") -> void:
 		hint.text="Marca roja: no sale. Aro ocre: alguien le corta el paso."
 	elif selected>=0:
 		status.text="Mueve a este viajero"
-		hint.text="Toca un hueco marcado en verde."
+		hint.text="Arrastra hasta un hueco verde o tócalo."
 	elif selected_queue>=0:
 		status.text="Sube 1" if route.waiting.size()==1 else "Suben %d" % route.waiting.size()
 		hint.text="Toca un hueco del vagón. El símbolo indica su destino."
@@ -244,13 +250,70 @@ func backlog_color() -> Color:
 func _hit(event: InputEvent) -> void:
 	if busy or pause_layer.visible or route_layer.visible or route.finished:
 		return
-	if event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_LEFT:
-		_tap(carriage.hit(event.position))
+	if event is InputEventScreenTouch:
+		if event.canceled:
+			if pointer==event.index:
+				_cancel_drag()
+		elif event.pressed:
+			_grab(event.position,event.index)
+		else:
+			_drop(event.position,event.index)
 		view.accept_event()
+	elif event is InputEventScreenDrag and event.index==pointer:
+		_aim_drag(event.position)
+		view.accept_event()
+	elif event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT and event.device!=InputEvent.DEVICE_ID_EMULATION:
+		if event.pressed:
+			_grab(event.position,-1)
+		else:
+			_drop(event.position,-1)
+		view.accept_event()
+	elif event is InputEventMouseMotion and pointer==-1:
+		_aim_drag(event.position)
+		view.accept_event()
+
+func _grab(at: Vector2, id: int) -> void:
+	if pointer!=-2:
+		return
+	var index: int=carriage.hit(at)
+	if index<0:
+		return
+	if route.cells[index]>=0:
+		pointer=id
+		grabbed=index
+	_tap(index)
+
+func _aim_drag(at: Vector2) -> void:
+	var dest: int=carriage.hit(at)
+	moved=moved or (dest>=0 and dest!=grabbed)
+	carriage.preview_drop(dest if dest>=0 and route.cells[dest]<0 else -1)
+
+func _drop(at: Vector2, id: int) -> void:
+	if pointer!=id:
+		return
+	var source:=grabbed
+	var dest: int=carriage.hit(at)
+	var valid: bool=moved and dest>=0 and route.cells[dest]<0
+	_cancel_drag()
+	if valid:
+		selected=source
+		selected_queue=-1
+		_tap(dest)
+
+func _cancel_drag() -> void:
+	grabbed=-1
+	pointer=-2
+	moved=false
+	carriage.preview_drop(-1)
+
+func _notification(what: int) -> void:
+	if what==NOTIFICATION_APPLICATION_FOCUS_OUT and grabbed>=0 and is_instance_valid(carriage):
+		_cancel_drag()
 
 func _choose_waiting(index: int) -> void:
 	if busy or pause_layer.visible or route_layer.visible or route.finished:
 		return
+	_cancel_drag()
 	selected=-1
 	selected_queue=index
 	_refresh()
@@ -276,7 +339,6 @@ func _tap(index: int) -> void:
 	selected_queue=0 if route.waiting.size() else -1
 	_save()
 	_refresh()
-	_lock(.30)
 
 func _depart() -> void:
 	if busy or pause_layer.visible or route_layer.visible:
@@ -284,6 +346,7 @@ func _depart() -> void:
 	if route.finished:
 		_replay()
 		return
+	_cancel_drag()
 	var doors: Array = route.exits()
 	if not route.depart():
 		_refresh("Hay viajeros atrapados")
@@ -308,6 +371,7 @@ func _lock(duration: float) -> void:
 func _undo() -> void:
 	if busy or history.is_empty() or pause_layer.visible or route_layer.visible:
 		return
+	_cancel_drag()
 	if not route.restore(history.pop_back()):
 		return
 	carriage.setup(route.cells)
@@ -325,6 +389,7 @@ func _record_run() -> void:
 	best=maxi(best,route.score)
 
 func _replay() -> void:
+	_cancel_drag()
 	route.restart()
 	carriage.setup(route.cells)
 	history=[]
