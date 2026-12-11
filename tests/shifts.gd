@@ -1,0 +1,32 @@
+extends SceneTree
+
+var failures := 0
+
+func expect(ok: bool, why: String) -> void:
+	if not ok:
+		failures += 1
+		printerr(why)
+
+func _initialize() -> void:
+	const PATH := "res://scripts/shift.gd"
+	if not ResourceLoader.exists(PATH):
+		printerr("No through service available")
+		quit(1)
+		return
+	var model = load(PATH).new()
+	expect(model.configure(0), "First service starts")
+	expect(model.phase()=="unload" and model.stop==2 and model.final_stop()==4, "Three actual stations from Mercado through Muelle to Ribera")
+	expect(model.depart() and model.phase()=="load", "Unload while staying at the initial station")
+	var loaded: Dictionary = model.snapshot()
+	expect(not model.depart() and model.snapshot()==loaded, "Cannot leave waiting riders at initial platform")
+	expect(model.board(3) and model.board(8) and model.depart(), "Board planned passengers and travel to Muelle")
+	expect(model.phase()=="unload" and model.depart() and model.stop==3 and model.phase()=="load", "Unload then accept the authored transfer queue")
+	var transfer: Dictionary=model.snapshot()
+	expect(not model.depart() and model.snapshot()==transfer, "Intermediate queue is mandatory too")
+	expect(model.board(5) and model.board(7) and model.depart() and model.stop==4 and model.phase()=="unload", "The whole intermediate queue goes to Ribera")
+	expect(model.depart() and model.finished and model.delivered==model.total_passengers(), "Terminal unload completes the whole service")
+	expect(model.restore(transfer) and model.snapshot()==transfer and not model.finished, "Undo can restore a non-initial station")
+	expect(model.restore(loaded) and model.snapshot()==loaded, "Undo can cross multiple station boundaries")
+	if failures==0:
+		print("Through service: staged demand at three real platforms, mandatory boarding and cross-station undo PASS")
+	quit(1 if failures else 0)

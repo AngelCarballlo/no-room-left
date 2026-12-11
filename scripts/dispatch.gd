@@ -27,6 +27,12 @@ func job() -> Array:
 func first() -> int:
 	return int(job()[2])
 
+func final_stop() -> int:
+	return first()+1
+
+func queue_at(at: int) -> Array:
+	return boarding_party() if at==first() else []
+
 func remaining() -> int:
 	return int(job()[3])-moves
 
@@ -68,7 +74,7 @@ func restart() -> void:
 	line_id=job()[1]
 	stop=first()
 	cells=job()[4].duplicate()
-	waiting=boarding_party()
+	waiting=queue_at(stop)
 	delivered=0
 	moves=0
 	skipped=0
@@ -94,20 +100,21 @@ func depart() -> bool:
 	match phase():
 		"unload":
 			var leaving:=exits()
-			if leaving.size()!=cells.count(stop) or (express and stop>first() and connection_late_count()>0):
+			if leaving.size()!=cells.count(stop) or (express and stop==final_stop() and connection_late_count()>0):
 				return false
 			for rider: Array in leaving:
 				cells[rider[0]]=EMPTY
 			delivered+=leaving.size()
 			score=100*delivered
-			if stop>first():
+			if stop==final_stop():
 				finished=true
 			return true
 		"advance":
-			if stop>first():
+			if stop==final_stop():
 				finished=true
 			else:
 				stop+=1
+				waiting=queue_at(stop)
 			return true
 	return false
 
@@ -127,7 +134,7 @@ func forecast(from: int, to: int) -> Vector2i:
 	var changed:=_prospective_board(from,to)
 	if changed.is_empty():
 		return Vector2i(-1,-1)
-	return Vector2i(blocked_on(stop,changed),blocked_on(stop+1,changed) if stop==first() else -1)
+	return Vector2i(blocked_on(stop,changed),blocked_on(stop+1,changed) if stop<final_stop() else -1)
 
 func blocked_on(at: int, board_after: Array=[]) -> int:
 	var count:=0
@@ -145,19 +152,24 @@ func snapshot() -> Dictionary:
 
 func restore(data: Dictionary) -> bool:
 	# Active jobs aren't written to disk; this validates local undo snapshots.
-	if data.get("job")!=job_id or data.get("express",false)!=express or data.get("line")!=line_id or not _integer(data.get("stop"),first(),first()+1):
+	if data.get("job")!=job_id or data.get("express",false)!=express or data.get("line")!=line_id or not _integer(data.get("stop"),first(),final_stop()):
 		return false
 	var queue: Variant=data.get("waiting")
 	if not queue is Array or not _integer(data.get("moves"),0,job()[3]):
 		return false
-	var authored: Array=boarding_party() if int(data["stop"])==first() else []
+	var authored:=queue_at(int(data["stop"]))
 	for rider: Variant in queue:
 		if not authored.has(rider):
 			return false
 		authored.erase(rider)
 	var regular:=data.duplicate()
 	regular["waiting"]=[]
+	var done: Variant=regular.get("finished")
+	if not done is bool or (done and (int(data["stop"])!=final_stop() or not queue.is_empty() or not data.get("cells") is Array or data["cells"].has(final_stop()))):
+		return false
+	regular["finished"]=false
 	if not super.restore(regular):
 		return false
 	waiting.assign(queue)
+	finished=done
 	return true

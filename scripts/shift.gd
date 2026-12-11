@@ -1,0 +1,48 @@
+extends "res://scripts/dispatch.gd"
+
+# Nombre, línea, primera parada, cambios, viajeros en el vagón, cola por parada.
+# Los índices de los destinos son los de la línea; un tren puede seguir tras el relevo.
+const SERVICES := [
+	["Primer relevo","ribera",2,1,[-1,4,3,-1,-1,2,-1,-1,-1,-1,4,5],[[3,4],[4,4],[]]],
+]
+
+func configure(id: int, with_connection := false) -> bool:
+	if id<0 or id>=SERVICES.size() or with_connection:
+		return false
+	job_id=id
+	express=false
+	restart()
+	return true
+
+func job() -> Array:
+	return SERVICES[job_id]
+
+func final_stop() -> int:
+	return first()+job()[5].size()-1
+
+func queue_at(at: int) -> Array:
+	if at<first() or at>final_stop():
+		return []
+	return job()[5][at-first()].duplicate()
+
+func boarding_party() -> Array:
+	return queue_at(first())
+
+func total_passengers() -> int:
+	var total := 0
+	for rider: int in job()[4]:
+		if rider>=first() and rider<=final_stop():
+			total+=1
+	for group: Array in job()[5]:
+		for rider: int in group:
+			if rider<=final_stop():
+				total+=1
+	return total
+
+func snapshot() -> Dictionary:
+	var state:=super.snapshot()
+	state["service"]=true
+	return state
+
+func restore(data: Dictionary) -> bool:
+	return data.get("service")==true and super.restore(data)
