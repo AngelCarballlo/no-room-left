@@ -205,11 +205,12 @@ func highlight(cells: Array, selected: int, queue_selected: bool, current: int) 
 		elif cells[i] == current:
 			_cylinder(marks,p-Vector3(0,.02,0),.50,.064,Color("#dc785c"),28)
 
-func preview_drop(index: int) -> void:
+func preview_drop(index: int, consequence:=0) -> void:
 	drag_target=index
 	drop_marker.visible=index>=0
 	if index>=0:
 		drop_marker.position=spot(index)+Vector3(0,.067,0)
+		drop_marker.material_override=_mat(Color("#c85240") if consequence<0 else Color("#246d4e") if consequence>0 else Color("#398457"))
 
 # Two logical door cells per side share the center opening in the 3D carriage.
 func _threshold(door: int) -> Array[Vector3]:

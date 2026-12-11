@@ -87,13 +87,14 @@ func boarding_door(target: int) -> int:
 			best=distance
 	return closest
 
-func preview(at: int) -> Dictionary:
+func preview(at: int, board_after: Array=[]) -> Dictionary:
 	var result := {}
 	if at<stop or at>=STOPS.size():
 		return result
 	var open := allowed_doors(at)
-	for i in range(cells.size()):
-		if cells[i]!=at:
+	var board_view:=cells if board_after.is_empty() else board_after
+	for i in range(board_view.size()):
+		if board_view[i]!=at:
 			continue
 		var queue := [i]
 		var parent := {i: -1}
@@ -113,7 +114,7 @@ func preview(at: int) -> Dictionary:
 			if x<2: neighbors.append(here+1)
 			for next: int in neighbors:
 				# At later stops assume earlier destinations got off; later ones must move.
-				if _valid_cell(next) and not parent.has(next) and cells[next]<=at:
+				if _valid_cell(next) and not parent.has(next) and board_view[next]<=at:
 					parent[next]=here
 					queue.append(next)
 	return result

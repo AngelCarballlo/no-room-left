@@ -49,6 +49,18 @@ func _roundtrip() -> void:
 	expect(restored.route.snapshot()==river_state and restored.best==0, "Ribera reloads with its own progress")
 	restored._choose_line("paseo")
 	expect(restored.route.snapshot()==paseo_state and restored.best==700, "Paseo resumes its original seats, queue and record")
+	restored._choose_dispatch(0)
+	var certificates:Array=JSON.parse_string(FileAccess.get_file_as_string("res://tests/dispatch-routes.json"))
+	for action:Array in certificates[0]:
+		if action[0]=="m": restored.route.move(action[1],action[2])
+		elif action[0]=="b": restored.route.board(action[2],action[1])
+		else: restored._depart()
+	expect(restored.route.finished and restored.dispatch_marks.get("0",-1)==1,"Completing a dispatch writes its independent record")
+	restored.queue_free()
+	await process_frame
+	restored=scene.instantiate()
+	root.add_child(restored)
+	expect(restored.route.snapshot()==paseo_state and restored.best==700 and restored.dispatch_marks.get("0",-1)==1,"Reopening preserves classic journey and the dispatch mark")
 	var corrupt := FileAccess.open(restored.SAVE_FILE,FileAccess.WRITE)
 	corrupt.store_string("{invalid")
 	corrupt.close()
