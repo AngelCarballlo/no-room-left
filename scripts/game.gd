@@ -524,7 +524,8 @@ func _refresh(message: String = "") -> void:
 		b.configure(Carriage.MARKS[dest],line["short"][dest],Carriage.COLORS[dest].lightened(.57 if sel else .74),sel,2 if together else 1)
 		b.pressed.connect(_choose_waiting.bind(i))
 		pending.add_child(b)
-	carriage.highlight(route.cells,-1 if service and turn.remaining()==0 else selected,show_queue and selected_queue>=0 and selected<0,at)
+	carriage.highlight(route.cells,-1 if service and turn.remaining()==0 else selected,show_queue and selected_queue>=0 and selected<0,at,_boarding_guidance())
+	carriage.show_waiters(route.waiting if show_queue else [],selected_queue,route.allowed_doors(stop))
 	carriage.show_flow(paths,route.blocking_cells(at),allowed,peek)
 	if service and turn.express:
 		carriage.show_long_paths(turn.connection_late_cells(at,[],true))
@@ -579,7 +580,8 @@ func _refresh_dispatch(turn: Dispatch, actual_blocked: int, shown_blocked: int, 
 			return
 		"unload":
 			ready_button.text="Salida bloqueada" if actual_blocked>0 or late>0 else "Abrir puertas  ›"
-			status.text="Bajan %d" % turn.cells.count(turn.stop)
+			var people:=turn.cells.count(turn.stop)
+			status.text="Deja bajar a %d" % people if turn is Shift and turn.job_id==0 else "Bajan %d" % people
 			hint.text=""
 			if actual_blocked>0:
 				_show_obstruction(actual_blocked)
@@ -590,9 +592,9 @@ func _refresh_dispatch(turn: Dispatch, actual_blocked: int, shown_blocked: int, 
 			ready_button.text="Embarcando"
 			_show_boarding()
 		"advance":
-			ready_button.text="Siguiente parada  ›"
+			ready_button.text="Cierra y sal  ›" if turn is Shift else "Siguiente parada  ›"
 			status.text="Todos a bordo"
-			hint.text=""
+			hint.text="El tren sigue a "+turn.spec()["short"][turn.stop+1]+"." if turn is Shift and turn.stop<turn.final_stop() and turn.job_id==0 else ""
 	if phase!="advance" and turn.remaining()==0 and not history.is_empty() and (actual_blocked>0 or late>0):
 		hint.text="Deshaz ↶ para recuperar un cambio."
 	if not message.is_empty():
@@ -605,7 +607,22 @@ func _refresh_dispatch(turn: Dispatch, actual_blocked: int, shown_blocked: int, 
 func _is_paired(index: int) -> bool:
 	return route is Shift and route.has_method("is_paired") and route.is_paired(index)
 
+func _boarding_guidance() -> Dictionary:
+	if not (route is Shift) or route.job_id!=0 or route.phase()!="load" or selected>=0 or selected_queue<0:
+		return {}
+	var guidance: Dictionary={}
+	var before: int=route.blocked_on(route.stop+1) if route.stop<route.final_stop() else 0
+	for i in range(route.cells.size()):
+		var forecast: Vector2i=route.forecast_board(selected_queue,i)
+		if forecast.x>=0:
+			guidance[i]=-1 if forecast.y>before else 1
+	return guidance
+
 func _show_boarding() -> void:
+	if route is Shift and route.job_id==0 and selected_queue>=0 and selected_queue<route.waiting.size():
+		status.text="Sube: "+str(route.spec()["short"][route.waiting[selected_queue]])
+		hint.text="Toca un asiento. El triángulo avisa de un atasco."
+		return
 	status.text="Elige dos plazas juntas" if _is_paired(selected_queue) else "Elige un asiento"
 	if route is Shift:
 		hint.text="Mantén el asiento para ver la próxima salida."
@@ -650,6 +667,10 @@ func _hit(event: InputEvent) -> void:
 
 func _grab(at: Vector2, id: int) -> void:
 	if pointer!=-2:
+		return
+	var waiting: int=carriage.waiting_at(at)
+	if waiting>=0:
+		_choose_waiting(waiting)
 		return
 	var index: int=carriage.hit(at)
 	if index<0:
@@ -789,7 +810,7 @@ func _choose_waiting(index: int) -> void:
 		return
 	_cancel_drag()
 	selected=-1
-	selected_queue=index
+	selected_queue=index-1 if index>0 and _is_paired(index) and _is_paired(index-1) else index
 	_refresh()
 
 func _tap(index: int) -> void:

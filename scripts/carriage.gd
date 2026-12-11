@@ -27,6 +27,8 @@ var train_phase:="docked"
 var car: Node3D
 var exterior: Node3D
 var pawns := {}
+var queue_vis: Node3D
+var queue_stamp: Array = []
 var marks: Node3D
 var key: DirectionalLight3D
 var ambient: Environment
@@ -45,6 +47,9 @@ func _ready() -> void:
 	landscape=Node3D.new()
 	landscape.name="RailLandscape"
 	add_child(landscape)
+	queue_vis=Node3D.new()
+	queue_vis.name="PlatformWaiters"
+	add_child(queue_vis)
 	tram=Node3D.new()
 	tram.name="TramRig"
 	add_child(tram)
@@ -673,7 +678,51 @@ func setup(cells: Array) -> void:
 			pawns[i] = p
 	_redraw_scene()
 
-func highlight(cells: Array, selected: int, queue_selected: bool, current: int) -> void:
+func waiting_visual_count() -> int:
+	return queue_vis.get_child_count()
+
+func waiting_at(point: Vector2) -> int:
+	var found := -1
+	var radius := 20.0
+	for i in range(queue_vis.get_child_count()):
+		var passenger: Node3D=queue_vis.get_child(i)
+		var pin := camera.unproject_position(passenger.global_position+Vector3(0,.45,0))
+		var distance := pin.distance_to(point)
+		if distance<radius:
+			found=i
+			radius=distance
+	return found
+
+func show_waiters(waiting: Array, selected: int, allowed: Array) -> void:
+	var side := signf(spot(int(allowed[0])).x) if not allowed.is_empty() else 1.0
+	var stamp := [waiting.duplicate(), selected, side]
+	if queue_stamp==stamp:
+		return
+	queue_stamp=stamp
+	for child: Node in queue_vis.get_children():
+		queue_vis.remove_child(child)
+		child.queue_free()
+	for i in range(mini(4,waiting.size())):
+		var destination:=int(waiting[i])
+		var passenger:=Node3D.new()
+		queue_vis.add_child(passenger)
+		passenger.position=Vector3(side*3.23,.27,-.67+i*.57)
+		var coat: Color=COLORS[destination].darkened(.10)
+		_cylinder(passenger,Vector3(0,.024,0),.21,.04,Color("#dcedbb") if i==selected else Color("#646459"),12)
+		_cylinder(passenger,Vector3(0,.23,0),.13,.37,coat,9,.14)
+		_sphere(passenger,Vector3(0,.52,0),.105,Color("#e6bc98"))
+		var token:=Label3D.new()
+		token.text=MARKS[destination]
+		token.position=Vector3(0,.77,0)
+		token.pixel_size=.011
+		token.font_size=28
+		token.outline_size=8
+		token.outline_modulate=coat.darkened(.5)
+		token.billboard=BaseMaterial3D.BILLBOARD_ENABLED
+		passenger.add_child(token)
+	_redraw_scene()
+
+func highlight(cells: Array, selected: int, queue_selected: bool, current: int, guidance: Dictionary = {}) -> void:
 	for item: Node3D in marks.get_children():
 		item.queue_free()
 	for i in range(cells.size()):
@@ -681,7 +730,11 @@ func highlight(cells: Array, selected: int, queue_selected: bool, current: int) 
 		if i == selected:
 			_cylinder(marks,p - Vector3(0,.02,0),.55,.085,Color("#7fa35c"),28)
 		elif cells[i] == -1 and (selected >= 0 or queue_selected):
-			_cylinder(marks,p+Vector3(0,.03,0),.095,.035,Color("#7fa35c"),14)
+			if guidance.has(i):
+				var safe: bool=guidance[i]>0
+				_cylinder(marks,p+Vector3(0,.048,0),.19 if safe else .15,.045,Color("#edf3ae") if safe else Color("#cb622e"),12 if safe else 3)
+			elif guidance.is_empty():
+				_cylinder(marks,p+Vector3(0,.03,0),.095,.035,Color("#7fa35c"),14)
 		elif cells[i] == current:
 			_cylinder(marks,p-Vector3(0,.02,0),.50,.064,Color("#dc785c"),28)
 	_redraw_scene()
