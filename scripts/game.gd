@@ -327,6 +327,7 @@ func _refresh(message: String = "") -> void:
 	peek_button.text="Ver actual" if peek else "Ver siguiente"
 	peek_button.visible=can_peek and not route.finished
 	undo.visible=not history.is_empty() and not route.finished
+	undo.tooltip_text="Deshacer (también vuelve a la parada anterior)" if service else "Deshacer la última jugada"
 	for child: Node in pending.get_children():
 		pending.remove_child(child)
 		child.queue_free()
@@ -401,6 +402,8 @@ func _refresh_dispatch(turn: Dispatch, blocked: int, at: int, message: String) -
 	elif peek:
 		status.text="Siguiente: %s" % String(turn.spec()["short"][at])
 		hint.text="%d viajeros sin salida en el siguiente andén." % blocked
+	if turn.remaining()==0 and not history.is_empty() and (blocked>0 or (phase=="advance" and turn.stop==turn.first() and turn.blocked_on(turn.stop+1)>0)):
+		hint.text="Queda gente atrapada. Deshaz ↶ para recuperar el cambio."
 	if not forecast_hint.is_empty():
 		hint.text=forecast_hint
 
@@ -530,12 +533,16 @@ func _tap(index: int) -> void:
 		if selected>=0 and route is Dispatch and route.remaining()==0:
 			_refresh("Sin cambios disponibles")
 		return
-	history.push_back(before)
-	if history.size()>16: history.pop_front()
+	_remember(before)
 	selected=-1
 	selected_queue=0 if route.waiting.size() else -1
 	_save()
 	_refresh()
+
+func _remember(before: Dictionary) -> void:
+	history.push_back(before)
+	if history.size()>16:
+		history.pop_front()
 
 func _depart() -> void:
 	if busy or pause_layer.visible or route_layer.visible or dispatch_layer.visible:
@@ -546,10 +553,14 @@ func _depart() -> void:
 		return
 	_cancel_drag()
 	var paths: Dictionary=route.preview(route.stop)
+	var before:=route.snapshot() if route is Dispatch else {}
 	if not route.depart():
 		_refresh("Nadie se queda en el andén" if route is Dispatch and route.phase()=="load" else "Hay viajeros atrapados")
 		return
-	history=[]
+	if route is Dispatch:
+		_remember(before)
+	else:
+		history=[]
 	peek=false
 	selected=-1
 	selected_queue=0 if route.waiting.size() else -1
@@ -574,8 +585,12 @@ func _undo() -> void:
 	if busy or history.is_empty() or pause_layer.visible or route_layer.visible or dispatch_layer.visible:
 		return
 	_cancel_drag()
-	if not route.restore(history.pop_back()):
+	var old_stop:=route.stop
+	if not route.restore(history.back()):
 		return
+	history.pop_back()
+	if route.stop!=old_stop:
+		peek=false
 	carriage.setup(route.cells)
 	selected=-1
 	selected_queue=0 if route.waiting.size() else -1

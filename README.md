@@ -10,7 +10,7 @@ Si colocas a alguien que viaja hasta la última parada junto a la puerta, puede 
 
 ## Despacho
 
-Desde el botón **Despacho** puedes jugar seis turnos cortos con el vagón ya ocupado. Deja salir a quienes llegan antes de abrir el embarque, sube a toda la cola y prepara el siguiente andén. Tienes uno o dos cambios para las dos paradas. Al arrastrar, ves cuántos viajeros quedarían sin salida antes de gastar el cambio. Sin reloj. Las marcas se guardan aparte; **Modo clásico** recupera tu partida anterior.
+Desde el botón **Despacho** puedes jugar seis turnos cortos con el vagón ya ocupado. Deja salir a quienes llegan antes de abrir el embarque, sube a toda la cola y prepara el siguiente andén. Tienes uno o dos cambios para las dos paradas. Al arrastrar, ves cuántos viajeros quedarían sin salida antes de gastar el cambio. Sin reloj. Puedes deshacer también un desembarque o el salto al siguiente andén: no hace falta reiniciar. Las marcas se guardan aparte; **Modo clásico** recupera tu partida anterior.
 [Ver una jugada real con el pronóstico abierto](media/despacho.jpg).
 
 ## Tres líneas
