@@ -22,6 +22,7 @@ const EXPRESS_INK := Color("#694b79")
 const RUST := Color("#a83f35")
 const PALETTES := [Color("#f8ecd5"),Color("#eaf0e0"),Color("#e6f0ee")]
 const SAVE_FILE := "user://metro.json"
+const HISTORY_LIMIT := 16
 
 var route := Route.new()
 var classic: Route
@@ -29,6 +30,8 @@ var classic_history: Array[Dictionary] = []
 var dispatch_marks := {}
 var shift_marks := {}
 var resume_service := 0
+var resume_state: Dictionary={}
+var resume_undo: Array=[]
 var service_menu := false
 var service_tab: Button
 var dispatch_title: Label
@@ -98,6 +101,8 @@ func _ready() -> void:
 		if first_service.configure(maxi(0,resume_service)):
 			classic=route
 			route=first_service
+			if not testing:
+				_restore_shift_session(first_service)
 	_build_ui()
 	_setup_adaptive_hud()
 	train_score=TrainScore.new()
@@ -820,7 +825,7 @@ func _tap(index: int) -> void:
 
 func _remember(before: Dictionary) -> void:
 	history.push_back(before)
-	if history.size()>16:
+	if history.size()>HISTORY_LIMIT:
 		history.pop_front()
 
 func _depart() -> void:
@@ -936,6 +941,9 @@ func _save() -> void:
 	var save_data := {"format":2,"route":saved_route.snapshot(),"best":best,"records":records,"checkpoints":checks,"reduced":reduced,"music":music_on,"dispatch":dispatch_marks,"connections":express_marks,"services":shift_marks,"service_cursor":-1}
 	if route is Shift:
 		save_data["service_cursor"]=mini(route.job_id+1,Shift.SERVICES.size()-1) if route.finished else route.job_id
+		if not OS.has_feature("web") and not route.finished:
+			save_data["service_state"]=route.snapshot()
+			save_data["service_undo"]=history
 	file.store_string(JSON.stringify(save_data))
 	file.close()
 	DirAccess.rename_absolute(ProjectSettings.globalize_path(temp),ProjectSettings.globalize_path(SAVE_FILE))
@@ -954,6 +962,10 @@ func _load() -> void:
 		var service_cursor: Variant=json.get("service_cursor",-1)
 		if Route._integer(service_cursor,0,Shift.SERVICES.size()-1):
 			resume_service=int(service_cursor)
+			if not OS.has_feature("web") and json.get("service_state") is Dictionary:
+				resume_state=json["service_state"]
+				if json.get("service_undo") is Array:
+					resume_undo=json["service_undo"]
 		_load_dispatch_marks(json.get("services"),shift_marks,Shift.SERVICES)
 		var saved_best: Variant=json.get("best")
 		if saved_best is float or saved_best is int:
@@ -978,6 +990,22 @@ func _load() -> void:
 		music_on=json.get("music",true)!=false
 		_load_dispatch_marks(json.get("dispatch"),dispatch_marks)
 		_load_dispatch_marks(json.get("connections"),express_marks)
+
+func _restore_shift_session(turn: Shift) -> void:
+	# Active service is optional in old format-2 saves. Scores and Classic
+	# remain readable even when the new optional board or history is stale.
+	if resume_state.get("finished")!=false or not turn.restore(resume_state):
+		return
+	if resume_undo.size()>HISTORY_LIMIT:
+		return
+	var history_check:=Shift.new()
+	history_check.configure(turn.job_id)
+	var validated: Array[Dictionary]=[]
+	for value: Variant in resume_undo:
+		if not value is Dictionary or value.get("finished")!=false or not history_check.restore(value):
+			return
+		validated.append(history_check.snapshot())
+	history.assign(validated)
 
 func _load_dispatch_marks(raw: Variant, target: Dictionary, definitions: Array = Dispatch.JOBS) -> void:
 	if not raw is Dictionary: return
