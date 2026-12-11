@@ -49,6 +49,7 @@ var backdrop: ColorRect
 var view: SubViewportContainer
 var title_label: Label
 var queue_caption: Label
+var lower_shift := 0.0
 var meta: Label
 var status: Label
 var hint: Label
@@ -96,6 +97,7 @@ func _ready() -> void:
 			classic=route
 			route=first_service
 	_build_ui()
+	_setup_adaptive_hud()
 	train_score=TrainScore.new()
 	train_score.name="TrainScore"
 	add_child(train_score)
@@ -221,6 +223,41 @@ func _build_ui() -> void:
 	route_layer.visibility_changed.connect(_refresh_shade)
 
 	_build_dispatch_menu()
+
+func _setup_adaptive_hud() -> void:
+	for child in get_children():
+		if child is Control and child!=backdrop and child!=view and child!=modal_shade:
+			child.set_meta("hud_origin",child.position)
+	resized.connect(_fit_adaptive_hud)
+	_fit_adaptive_hud()
+
+func _fit_adaptive_hud() -> void:
+	var visible_extra:=size-Vector2(390,844)
+	var avoid_top:=0.0
+	var avoid_bottom:=0.0
+	if OS.has_feature("mobile") and get_window().size.y>0:
+		var safe:=DisplayServer.get_display_safe_area()
+		if safe.has_area():
+			var ratio:=size.y/float(get_window().size.y)
+			avoid_top=maxf(0,float(safe.position.y)*ratio-45)
+			avoid_bottom=maxf(0,float(get_window().size.y-safe.end.y)*ratio-22)
+	lower_shift=visible_extra.y-avoid_bottom
+	for child in get_children():
+		if not child.has_meta("hud_origin"):
+			continue
+		var point: Vector2=child.get_meta("hud_origin")
+		point.x+=visible_extra.x*.5
+		if child==pause_layer or child==route_layer or child==dispatch_layer:
+			point.y+=visible_extra.y*.5
+		elif child==status:
+			point.y=(727 if queue_caption.visible else 680)+lower_shift
+		elif child==hint:
+			point.y=(753 if queue_caption.visible else 712)+lower_shift
+		elif point.y>=646:
+			point.y+=lower_shift
+		else:
+			point.y+=avoid_top
+		child.position=point
 
 func _build_dispatch_menu() -> void:
 	dispatch_layer=Panel.new()
@@ -457,8 +494,8 @@ func _refresh(message: String = "") -> void:
 	queue_caption.text="ANDÉN  /  %02d" % queue_size
 	queue_caption.visible=queue_size>0
 	# When the platform is empty the status also uses the space reserved for paper tickets.
-	status.position.y=727 if queue_size>0 else 680
-	hint.position.y=753 if queue_size>0 else 712
+	status.position.y=(727 if queue_size>0 else 680)+lower_shift
+	hint.position.y=(753 if queue_size>0 else 712)+lower_shift
 	for i in range(route.waiting.size() if show_queue else 0):
 		var dest: int = route.waiting[i]
 		var b := BoardingTicket.new()
