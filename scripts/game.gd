@@ -86,6 +86,8 @@ var grabbed := -1
 var held_ticket := -1
 var second_seat_marker: MeshInstance3D
 var second_seat_ink: StandardMaterial3D
+var door_pointer := -2
+var door_side := 0.0
 var pointer := -2
 var moved := false
 var testing := false
@@ -534,7 +536,10 @@ func _refresh(message: String = "") -> void:
 	if service:
 		_refresh_dispatch(turn,actual_blocked,blocked,at,message)
 		ready_button.visible=not ready_button.disabled
+		var via_door: bool=route is Shift and not ready_button.disabled and not route.finished and turn.phase()!="load"
+		carriage.guide_doors(route.allowed_doors(stop) if via_door else [])
 		return
+	carriage.guide_doors([])
 	ready_button.disabled=actual_blocked>0 and not route.finished
 	ready_button.visible=not ready_button.disabled
 	ready_button.text="Salida bloqueada" if actual_blocked else "Cerrar puertas  ›"
@@ -640,8 +645,38 @@ func _show_obstruction(blocked: int) -> void:
 func backlog_color() -> Color:
 	return backdrop.color.darkened(.025)
 
+func _try_door(event: InputEvent) -> bool:
+	if event is InputEventScreenDrag:
+		return door_pointer!=-2
+	var id := -2
+	if event is InputEventScreenTouch:
+		id=event.index
+	elif event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT and event.device!=InputEvent.DEVICE_ID_EMULATION:
+		id=-1
+	else:
+		return false
+	if door_pointer!=-2:
+		if id!=door_pointer or event.pressed:
+			return true
+		var activate: bool=not event.is_canceled() and carriage.action_gate_at(event.position)==door_side
+		door_pointer=-2
+		door_side=0.0
+		if activate:
+			_depart()
+		return true
+	if event.pressed and pointer==-2 and not ready_button.disabled and not event.is_canceled():
+		var side: float=carriage.action_gate_at(event.position)
+		if side!=0.0:
+			door_pointer=id
+			door_side=side
+			return true
+	return false
+
 func _hit(event: InputEvent) -> void:
 	if busy or pause_layer.visible or route_layer.visible or dispatch_layer.visible or route.finished:
+		return
+	if _try_door(event):
+		view.accept_event()
 		return
 	if event is InputEventScreenTouch:
 		if event.canceled:
@@ -787,6 +822,8 @@ func _drop(at: Vector2, id: int) -> void:
 		_tap(dest)
 
 func _cancel_drag() -> void:
+	door_pointer=-2
+	door_side=0.0
 	grabbed=-1
 	held_ticket=-1
 	pointer=-2
@@ -801,7 +838,7 @@ func _cancel_drag() -> void:
 		_refresh()
 
 func _notification(what: int) -> void:
-	if what==NOTIFICATION_APPLICATION_FOCUS_OUT and pointer!=-2 and is_instance_valid(carriage):
+	if what==NOTIFICATION_APPLICATION_FOCUS_OUT and (pointer!=-2 or door_pointer!=-2) and is_instance_valid(carriage):
 		_cancel_drag()
 	if is_instance_valid(train_score):
 		if what==NOTIFICATION_APPLICATION_PAUSED:
@@ -878,6 +915,7 @@ func _depart() -> void:
 		train_score.cue_event(&"blocked")
 		_refresh(failure)
 		return
+	carriage.guide_doors([])
 	if route is Dispatch:
 		_remember(before)
 	else:

@@ -19,6 +19,7 @@ var tram: Node3D
 var landscape: Node3D
 var gates: Dictionary={}
 var gates_open: Dictionary={}
+var door_targets: Dictionary={}
 var gate_motion: Dictionary={}
 var motion_reduced:=false
 var station_pose: Tween
@@ -271,6 +272,38 @@ func _build_gates() -> void:
 			pieces.append(leaf)
 		gates[side]=pieces
 		gates_open[side]=true
+
+func gate_point(side: float) -> Vector2:
+	return camera.unproject_position(tram.to_global(Vector3(side*2.50,.95,0)))
+
+func action_gate_at(point: Vector2) -> float:
+	for side: int in door_targets:
+		if door_targets[side].visible and gate_point(side).distance_to(point)<24:
+			return float(side)
+	return 0.0
+
+func guide_doors(allowed: Array) -> void:
+	for side: int in [-1,1]:
+		var live:=false
+		for cell: int in allowed:
+			if signf(spot(cell).x)==float(side):
+				live=true
+				break
+		if not door_targets.has(side) and live:
+			var target:=Label3D.new()
+			target.text="◆"
+			target.font_size=28
+			target.pixel_size=.022
+			target.outline_size=5
+			target.modulate=Color("#ffe096")
+			target.outline_modulate=Color("#322919")
+			target.billboard=BaseMaterial3D.BILLBOARD_ENABLED
+			target.position=Vector3(float(side)*2.50,1.05,0)
+			tram.add_child(target)
+			door_targets[side]=target
+		if door_targets.has(side):
+			door_targets[side].visible=live
+	_redraw_scene()
 
 func gate_is_open(side: int) -> bool:
 	return bool(gates_open.get(side,false))
