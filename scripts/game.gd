@@ -95,11 +95,9 @@ func _build_ui() -> void:
 	backdrop.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(backdrop)
 	backdrop.mouse_filter=Control.MOUSE_FILTER_IGNORE
-	_plate(Rect2(0,0,390,183),BOARD)
-	_engrave(Rect2(16,44,355,1),EDGE)
 	meta = _label(Vector2(17,48), Vector2(189,22), "",12,BOARD_MUTED)
 	meta.add_theme_font_override("font",FONT_CODE)
-	title_label = _label(Vector2(16,70),Vector2(314,42),"Cocheras",32,BOARD_TEXT)
+	title_label = _label(Vector2(16,90),Vector2(357,40),"Cocheras",32,BOARD_TEXT)
 	title_label.text_overrun_behavior=TextServer.OVERRUN_TRIM_CHAR
 	route_button=_button("1",Vector2(284,45),Vector2(46,45),GREEN,BOARD_TEXT,17)
 	route_button.tooltip_text="Cambiar de línea"
@@ -114,30 +112,29 @@ func _build_ui() -> void:
 		_cancel_drag()
 		pause_layer.show())
 	track=RailMap.new()
-	track.position=Vector2(17,112)
-	track.size=Vector2(252,26)
+	track.position=Vector2(17,129)
+	track.size=Vector2(252,23)
 	track.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	add_child(track)
-	service_track=_label(Vector2(17,113),Vector2(220,24),"",13,BOARD_TEXT)
-	tickets=_label(Vector2(263,109),Vector2(108,30),"",16,SIGNAL,true)
+	service_track=_label(Vector2(17,131),Vector2(220,20),"",13,BOARD_TEXT)
+	tickets=_label(Vector2(269,125),Vector2(108,26),"",16,SIGNAL,true)
 	tickets.add_theme_font_override("font",FONT_CODE)
-	express_badge=_label(Vector2(233,114),Vector2(63,21),"",13,Color("#efc8fb"),true)
+	express_badge=_label(Vector2(212,128),Vector2(60,22),"",13,Color("#efc8fb"),true)
 	service_track.hide()
 	tickets.hide()
 	express_badge.hide()
-	_engrave(Rect2(16,138,355,1),EDGE)
-	trip=_label(Vector2(17,145),Vector2(202,31),"",13,BOARD_TEXT)
-	peek_button=_button("Siguiente ›",Vector2(220,138),Vector2(104,45),BOARD,BOARD_TEXT,13)
+	trip=_label(Vector2(17,153),Vector2(202,31),"",13,BOARD_TEXT)
+	peek_button=_button("Siguiente ›",Vector2(220,146),Vector2(104,45),BOARD,BOARD_TEXT,13)
 	peek_button.pressed.connect(func():
 		if busy or route.finished or pause_layer.visible or route_layer.visible or dispatch_layer.visible: return
 		peek=not peek
 		_refresh())
 	view=SubViewportContainer.new()
-	view.position = Vector2(0,183)
-	view.size=Vector2(390,463)
+	view.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	view.stretch=true
 	view.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
 	add_child(view)
+	move_child(view,1)
 	var sub := SubViewport.new()
 	sub.transparent_bg = true
 	sub.own_world_3d = true
@@ -147,7 +144,6 @@ func _build_ui() -> void:
 	carriage=Carriage.new()
 	sub.add_child(carriage)
 	view.gui_input.connect(_hit)
-	_plate(Rect2(0,646,390,198),BOARD)
 	queue_caption=_label(Vector2(17,651),Vector2(120,21),"ANDÉN",11,BOARD_MUTED)
 	queue_caption.add_theme_font_override("font",FONT_CODE)
 	pending=HBoxContainer.new()
@@ -160,7 +156,7 @@ func _build_ui() -> void:
 	hint.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 	ready_button=_button("Cerrar puertas",Vector2(16,778),Vector2(357,44),SIGNAL,INK,16)
 	ready_button.pressed.connect(_depart)
-	undo=_button("↶",Vector2(329,138),Vector2(48,45),BOARD,BOARD_TEXT,20)
+	undo=_button("↶",Vector2(329,146),Vector2(48,45),BOARD,BOARD_TEXT,20)
 	undo.tooltip_text="Deshacer la última jugada"
 	undo.pressed.connect(_undo)
 	pause_layer=Panel.new()
@@ -761,9 +757,6 @@ func _plate(bounds: Rect2, tone: Color) -> ColorRect:
 	add_child(rect)
 	return rect
 
-func _engrave(bounds: Rect2, tone: Color) -> void:
-	_plate(bounds,tone)
-
 func _label(pos: Vector2, dimensions: Vector2, content: String, size_: int, ink: Color, centered := false, where: Node = self) -> Label:
 	var item := Label.new()
 	item.position=pos
@@ -773,6 +766,9 @@ func _label(pos: Vector2, dimensions: Vector2, content: String, size_: int, ink:
 	if centered:
 		item.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	item.add_theme_color_override("font_color",ink)
+	if where==self:
+		item.add_theme_color_override("font_outline_color",BOARD)
+		item.add_theme_constant_override("outline_size",6 if size_>=20 else 5)
 	item.add_theme_font_override("font",FONT_SIGN)
 	item.add_theme_font_size_override("font_size",size_)
 	where.add_child(item)

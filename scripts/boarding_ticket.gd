@@ -1,7 +1,6 @@
 extends Button
 
 # Control silhouette is painted, while the parent Button retains native focus and touch.
-const SURROUND := Color("#192823")
 const SELECTED := Color("#e6bc62")
 var ticket_tone := Color("#f1e8cd")
 
@@ -22,9 +21,16 @@ func configure(mark: String, destination: String, color: Color, selected: bool) 
 
 func _draw() -> void:
 	var tone := ticket_tone.lerp(Color.WHITE,.08) if is_hovered() else ticket_tone
-	draw_rect(Rect2(Vector2(0,2),size-Vector2(0,4)),tone)
-	for x in [0.0,size.x]:
-		draw_circle(Vector2(x,size.y*.5),4.0,SURROUND,true,-1,true)
+	var w := size.x
+	var h := size.y
+	var mid := h*.5
+	var contour := PackedVector2Array([
+		Vector2(0,2),Vector2(w,2),Vector2(w,mid-5),Vector2(w-3.5,mid-3),
+		Vector2(w-4.5,mid),Vector2(w-3.5,mid+3),Vector2(w,mid+5),Vector2(w,h-2),
+		Vector2(0,h-2),Vector2(0,mid+5),Vector2(3.5,mid+3),Vector2(4.5,mid),
+		Vector2(3.5,mid-3),Vector2(0,mid-5),
+	])
+	draw_colored_polygon(contour,tone)
 	if button_pressed:
 		draw_rect(Rect2(7,size.y-5,size.x-14,3),SELECTED)
 		draw_rect(Rect2(2,3,size.x-4,size.y-6),SELECTED,false,1)
