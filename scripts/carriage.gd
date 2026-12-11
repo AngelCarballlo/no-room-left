@@ -15,6 +15,8 @@ const CARRIAGE_FINISH := {
 }
 
 var camera: Camera3D
+var tram: Node3D
+var landscape: Node3D
 var car: Node3D
 var exterior: Node3D
 var pawns := {}
@@ -30,12 +32,21 @@ var drop_marker: MeshInstance3D
 var drag_target := -1
 
 func _ready() -> void:
-	car = CAB.instantiate()
-	add_child(car)
+	landscape=Node3D.new()
+	landscape.name="RailLandscape"
+	add_child(landscape)
+	tram=Node3D.new()
+	tram.name="TramRig"
+	add_child(tram)
+	car=CAB.instantiate()
+	tram.add_child(car)
 	_finish_shell(car)
-	marks = Node3D.new()
-	add_child(marks)
-	drop_marker=_cylinder(self,Vector3.ZERO,.29,.038,Color("#398457"),28)
+	_anchor_rail(car)
+	_extend_rail()
+	marks=Node3D.new()
+	marks.name="TravelDecisionMarks"
+	tram.add_child(marks)
+	drop_marker=_cylinder(tram,Vector3.ZERO,.29,.038,Color("#398457"),28)
 	drop_marker.hide()
 	camera = Camera3D.new()
 	add_child(camera)
@@ -121,6 +132,25 @@ func weather(stop: int, quiet: bool) -> void:
 	if is_instance_valid(clouds):
 		clouds.emitting = not quiet
 		clouds.visible = not quiet
+
+# Track, sleepers and platform paving belong to the scenery, not the moving shell.
+func _anchor_rail(piece: Node) -> void:
+	for child: Node in piece.get_children():
+		var label:=str(child.name).to_lower().replace("_"," ")
+		if child is MeshInstance3D and (label.begins_with("sleeper") or label.begins_with("rail") or label.begins_with("station platform") or label.begins_with("tactile paving")):
+			child.reparent(landscape,true)
+		else:
+			_anchor_rail(child)
+
+func _extend_rail() -> void:
+	for sign_: float in [-1,1]:
+		_box(landscape,Vector3(0,-.165,sign_*5.52),Vector3(2.94,.18,1.66),Color("#827268"))
+		for i in range(3):
+			var z:=sign_*(5.03+float(i)*.45)
+			_box(landscape,Vector3(0,-.032,z),Vector3(2.95,.11,.14),Color("#604d41"))
+		for rail_x: float in [-1,1]:
+			var rail:=_box(landscape,Vector3(rail_x,.031,sign_*5.56),Vector3(.108,.105,1.60),Color("#697c80"))
+			rail.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 func _finish_shell(piece: Node) -> void:
 	if piece is MeshInstance3D:
@@ -250,11 +280,14 @@ func spot(index: int) -> Vector3:
 	var z: float = SEAT_Z[floori(float(index)/3.0)]
 	return Vector3(x,1.49 if index%3==1 else 1.68,z)
 
+func board_global(index: int, rise:=0.0) -> Vector3:
+	return tram.to_global(spot(index)+Vector3(0,rise,0))
+
 func hit(point: Vector2) -> int:
 	var result := -1
 	var best := 30.0
 	for i in range(12):
-		var p := camera.unproject_position(spot(i)+Vector3(0,.14 if not pawns.has(i) else .43,0))
+		var p := camera.unproject_position(board_global(i,.14 if not pawns.has(i) else .43))
 		var distance := p.distance_to(point)
 		if distance < best:
 			result = i
@@ -406,7 +439,7 @@ func _slide(p: Node3D, at: Vector3, duration: float) -> void:
 
 func _figure(destination: int, index: int) -> Node3D:
 	var p := Node3D.new()
-	add_child(p)
+	tram.add_child(p)
 	p.rotation_degrees.y = -10
 	var dark := Color("#273138")
 	var skin: Color = [Color("#e4a77d"),Color("#b87959"),Color("#885940"),Color("#eeb89a")][(index+destination)%4]
