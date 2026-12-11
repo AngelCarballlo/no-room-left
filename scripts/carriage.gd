@@ -313,3 +313,41 @@ func _cylinder(where: Node3D, pos: Vector3, radius: float, height: float, color:
 	m.height=height
 	m.radial_segments=sides
 	return _mesh(where,pos,m,color)
+
+func show_flow(paths: Dictionary, obstructions: Array, doors: Array, next: bool) -> void:
+	var jade := Color("#517f63") if not next else Color("#517a90")
+	var amber := Color("#cf9a43")
+	var red := Color("#a64438")
+	# Show physical platform access even when nobody is due at this stop.
+	for side in [-1,1]:
+		var open: bool = doors.has(3 if side==-1 else 5)
+		var pin := Color("#759b77") if open else Color("#9c4e3e")
+		_box(marks,Vector3(side*2.15,1.43,0),Vector3(.16,.075,.92),pin)
+		if not open:
+			for z in [-.31,0.0,.31]:
+				var hatch := _box(marks,Vector3(side*2.23,1.49,z),Vector3(.34,.06,.10),Color("#f4cd7b"))
+				hatch.rotation_degrees.y=29.0
+	for i: int in obstructions:
+		_cylinder(marks,spot(i)-Vector3(0,.01,0),.54,.074,amber,22)
+	for i: int in paths:
+		var step: Array=paths[i]
+		if step.is_empty():
+			_cylinder(marks,spot(i)-Vector3(0,.014,0),.56,.092,red,26)
+			var mark := Label3D.new()
+			mark.text="×"
+			mark.position=spot(i)+Vector3(-.25,1.24,.39)
+			mark.font_size=38
+			mark.outline_size=8
+			mark.no_depth_test=true
+			mark.outline_modulate=red.darkened(.24)
+			mark.billboard=BaseMaterial3D.BILLBOARD_ENABLED
+			marks.add_child(mark)
+			continue
+		var points: Array[Vector3]=[]
+		for cell: int in step:
+			points.append(Vector3(spot(cell).x,1.74,spot(cell).z))
+		points.append(Vector3(signf(points.back().x)*2.34,1.49,0))
+		for q in range(points.size()-1):
+			for n in range(1,5):
+				var t:=float(n)/5
+				_cylinder(marks,points[q].lerp(points[q+1],t),.047,.042,jade,10)

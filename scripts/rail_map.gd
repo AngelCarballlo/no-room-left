@@ -1,0 +1,37 @@
+extends Control
+
+const Marks = preload("res://scripts/carriage.gd")
+
+var current := 0
+var future := false
+var ink := Color("#b95d43")
+var terminal := false
+
+func refresh(index: int, peek: bool, color: Color, done: bool) -> void:
+	current=index
+	future=peek
+	ink=color
+	terminal=done
+	queue_redraw()
+
+func _draw() -> void:
+	var start := 9.0
+	var end := size.x-9
+	var y := 16.0
+	var spacing := (end-start)/7.0
+	draw_line(Vector2(start,y),Vector2(end,y),ink.lightened(.55),3.0,true)
+	draw_line(Vector2(start,y),Vector2(start+current*spacing,y),ink,3.0,true)
+	var font := ThemeDB.fallback_font
+	for i in range(8):
+		var x := start+spacing*i
+		var active := i==current
+		var next := future and i==current+1
+		var badge: Color = Marks.COLORS[i].darkened(.14)
+		draw_circle(Vector2(x,y),10.0 if active or next else 5.1,Color("#fff9e6"),true,-1.0,true)
+		draw_arc(Vector2(x,y),10.0 if active or next else 5.1,0,TAU,30,badge,2.0 if active or next else 1.4,true)
+		if active or next:
+			var glyph: String=Marks.MARKS[i]
+			var label_width:=font.get_string_size(glyph,HORIZONTAL_ALIGNMENT_LEFT,-1,12).x
+			draw_string(font,Vector2(x-label_width*.5,y+4.4),glyph,HORIZONTAL_ALIGNMENT_LEFT,-1,12,badge)
+		elif i<current or terminal:
+			draw_circle(Vector2(x,y),2.1,ink,true,-1.0,true)

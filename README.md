@@ -1,41 +1,47 @@
 # No Room Left
 
-<img src="media/cover.png" width="144" alt="Vagón rojo de No Room Left, visto desde arriba, con viajeros en el interior">
+<img src="media/cover.png" width="144" alt="Vagón rojo de No Room Left con viajeros en su interior">
 
-**Ocho paradas. Deja libre el pasillo.**
+**Ocho paradas por línea. ¿Quién se baja primero?**
 
-Puzle 3D de metro para jugar sin internet. Sube a los viajeros, mira dónde se bajan y déjales una salida. ¿Metes a uno más o guardas un hueco para la siguiente parada?
+Si colocas a alguien que viaja hasta la última parada junto a la puerta, puede bloquear a todos los que bajan antes. Súbelos, mira el siguiente andén y deja un camino libre.
 
-<img src="media/mover-pasajero.gif" width="300" alt="Partida de No Room Left: un pasajero se mueve y libera la salida de Mercado">
+<img src="media/mover-pasajero.gif" width="310" alt="Partida: se despeja el andén derecho para que salgan dos viajeros">
 
-## En marcha
+## Tres líneas
 
-| Paseo del Sol | Mercado | Estación Nevada | Terminal |
+| Línea | Qué cambia | Meta de dominio |
+| :--- | :--- | :--- |
+| **1 · Paseo del Sol** | Las dos puertas abren en todas las paradas. | 15 viajeros, hasta 3 cambios. |
+| **2 · Trasbordo de Ribera** | En algunos andenes solo abre la izquierda o la derecha. | 17 viajeros, hasta 4 cambios. |
+| **3 · Expreso a Cumbre** | Las primeras paradas concentran viajeros que recorren casi toda la línea. | 16 viajeros, hasta 3 cambios. |
+
+No hay reloj. Recolocar un pasajero aumenta el contador de cambios; subirlo por primera vez no. Cada viajero que llega suma **100 puntos**. Ante empate en puntos, el récord de cada línea favorece menos cambios. Cambia de línea tocando el número de arriba para dejar una partida y retomarla más tarde.
+
+## Antes de cerrar
+
+- El **símbolo** de cada pasajero coincide con su parada. Toca un viajero del andén y toca un hueco para subirlo.
+- Las **rayas** marcan la puerta cerrada. La **cruz** señala al pasajero sin salida; los **aros ocres**, a quienes le cortan el paso. La línea punteada indica un camino libre.
+- **Ver siguiente** calcula el andén y las salidas de la próxima parada para quienes ya van a bordo. Si subes a otra persona, vuelve a mirar.
+- **Deshacer** revierte movimientos y embarques de la parada actual hasta que cierres las puertas. Puedes dejar gente en el andén, pero no contará como entregada.
+
+| Embarque al sol | Salida bloqueada | Previsión en la nieve | Dominio de Cumbre |
 | :---: | :---: | :---: | :---: |
-| <img src="media/01-sol.png" width="180" alt="Embarque al sol junto a un quiosco"> | <img src="media/02-lluvia.png" width="180" alt="Vagón con la salida bloqueada bajo la lluvia"> | <img src="media/03-nieve.png" width="180" alt="Parada nevada entre pinos con la salida libre"> | <img src="media/04-terminal.png" width="180" alt="Resultado y mejor marca al llegar a Terminal"> |
+| <img src="media/01-sol.png" width="180" alt="Partida de Ribera: embarque al sol junto a un quiosco"> | <img src="media/02-lluvia.png" width="180" alt="En Mercado llueve y dos viajeros quedan bloqueados por el lado cerrado"> | <img src="media/03-nieve.png" width="180" alt="Vagón nevado y previsualización del andén siguiente"> | <img src="media/04-terminal.png" width="180" alt="Resumen de Cumbre con todos los pasajeros y marca personal"> |
 
-Las cuatro capturas y el GIF salen de una partida del prototipo Godot. No son capturas de iPhone. El sol, la lluvia y la nieve cambian el paisaje, no las reglas.
-
-## Cómo jugar
-
-1. Elige a un viajero del andén y toca un hueco del vagón. La forma que lleva indica su parada.
-2. Si alguien no tiene salida, toca al viajero que estorba y luego a un hueco verde. Puedes deshacer la última jugada antes de cerrar las puertas.
-3. Cierra las puertas para continuar. Puedes dejar viajeros esperando si prefieres guardar espacio. Cada viajero que llegue a su parada suma 100 puntos.
-
-La partida, el récord y el ajuste de movimiento reducido se guardan en tu dispositivo.
+Imágenes y GIF capturados de partidas en Godot. No son capturas de iPhone. El sol, la lluvia y la nieve solo cambian la escena. El ajuste de movimiento reducido desactiva precipitación y desplazamientos, sin perder las marcas de decisión.
 
 ## Ejecutar y probar
 
-- Abre `project.godot` con **Godot 4.7**, usa el renderizador Compatibility y pulsa **F6** desde `main.tscn` o **F5** desde el editor.
-- Desde un terminal: `godot --path .`
-- Pruebas de reglas: `godot --headless --path . --script tests/route_test.gd`
-- Prueba del guardado en un perfil temporal (Linux): `XDG_DATA_HOME="$(mktemp -d)" godot --headless --path . --script tests/save_test.gd`
-- Capturas reproducibles con la app renderizando en un escritorio gráfico: `godot --path . --fixed-fps 30 --script tools/capture.gd -- --capture`
+1. Abre `project.godot` con **Godot 4.7**, usa Compatibility y pulsa **F5**. Desde terminal, importa una vez con `godot --headless --path . --editor --import --quit` y luego ejecuta `godot --path .`
+2. Pruebas: `godot --headless --path . --script tests/route_test.gd`, `tests/depth_test.gd` y `tests/mastery_test.gd` con el mismo prefijo. Los recorridos de prueba demuestran que los objetivos de las tres líneas son alcanzables.
+3. Guardado real aislado (Linux): `XDG_DATA_HOME="$(mktemp -d)" godot --headless --path . --script tests/save_test.gd`
+4. Capturas con escritorio gráfico: `godot --path . --fixed-fps 30 --script tools/capture.gd -- --capture`.
 
-**Stack:** Godot 4.7 y GDScript; vagón original de Blender convertido a glTF; estado en JSON local. No requiere cuenta, servidor, base de datos ni conexión.
+**Stack:** Godot 4.7, GDScript y vagón original de Blender convertido a glTF. Partidas y marcas en JSON local. Sin cuentas, base de datos, servidor ni conexión.
 
-**Estado:** primera versión jugable de escritorio, preparada para continuar la adaptación a iPhone. Aún no se ha firmado ni probado en iOS. Exportar a iPhone requiere macOS, Xcode y la cuenta de Apple Developer. El modelo previsto es gratuito con anuncios entre partidas; no hay SDK publicitario integrado en esta versión.
+**Estado:** jugable en escritorio. La exportación a iPhone sigue pendiente de prueba, firma y revisión; requiere macOS/Xcode y Apple Developer. El modelo previsto es gratis con anuncios entre partidas; el SDK no está integrado.
 
 ## In English
 
-A 3D subway puzzle about seating passengers without blocking their exit. Ride eight stops through sun, rain, and snow. Your run and personal best stay on your device.
+A 3D subway puzzle about who gets off first. Three replayable lines, changing platforms and separate local bests. Read the next platform before you fill the carriage.

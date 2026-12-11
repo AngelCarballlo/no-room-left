@@ -2,6 +2,7 @@ extends Control
 
 const Route = preload("res://scripts/route.gd")
 const Carriage = preload("res://scripts/carriage.gd")
+const RailMap = preload("res://scripts/rail_map.gd")
 const INK := Color("#282f29")
 const MUTED := Color("#606553")
 const GREEN := Color("#566741")
@@ -20,7 +21,14 @@ var hint: Label
 var trip: Label
 var ready_button: Button
 var pending: HBoxContainer
-var track: HBoxContainer
+var track: Control
+var route_layer: Panel
+var route_list: VBoxContainer
+var route_button: Button
+var peek_button: Button
+var peek := false
+var checks := {}
+var records := {}
 var pause_layer: Panel
 var undo: Button
 var reduce_button: Button
@@ -28,7 +36,7 @@ var selected := -1
 var selected_queue := -1
 var reduced := false
 var best := 0
-var history := {}
+var history: Array[Dictionary] = []
 var busy := false
 var testing := false
 
@@ -46,18 +54,25 @@ func _build_ui() -> void:
 	backdrop = ColorRect.new()
 	backdrop.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(backdrop)
-	meta = _label(Vector2(24,43), Vector2(220,23), "Parada", 14, MUTED)
-	meta.add_theme_font_override("font",SystemFont.new())
-	title_label = _label(Vector2(22,70),Vector2(305,48),"Cocheras",35,INK)
+	meta = _label(Vector2(76,46), Vector2(212,24), "Parada", 13, MUTED)
+	route_button=_button("1",Vector2(23,39),Vector2(41,39),GREEN,Color("#fff9e9"),17)
+	route_button.tooltip_text="Cambiar de línea"
+	route_button.pressed.connect(_open_lines)
+	title_label = _label(Vector2(22,80),Vector2(347,43),"Cocheras",34,INK)
 	var pause := _button("Ⅱ",Vector2(324,50),Vector2(43,43),Color("#fff8e4"),INK,21)
 	pause.tooltip_text = "Pausa y ajustes"
 	pause.pressed.connect(func(): pause_layer.visible = true)
-	track = HBoxContainer.new()
-	track.position = Vector2(24,131)
-	track.size=Vector2(342,25)
-	track.add_theme_constant_override("separation",1)
+	track=RailMap.new()
+	track.position=Vector2(28,125)
+	track.size=Vector2(334,34)
+	track.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	add_child(track)
-	trip = _label(Vector2(24,167),Vector2(345,24),"",14,INK)
+	trip=_label(Vector2(25,168),Vector2(196,24),"",12,INK)
+	peek_button=_button("Ver siguiente",Vector2(221,162),Vector2(97,33),Color("#fff8e4"),INK,11)
+	peek_button.pressed.connect(func():
+		if busy or route.finished or pause_layer.visible or route_layer.visible: return
+		peek=not peek
+		_refresh())
 	view=SubViewportContainer.new()
 	view.position = Vector2(0,194)
 	view.size=Vector2(390,431)
@@ -102,58 +117,117 @@ func _build_ui() -> void:
 	var restart_button:=_button("Empezar otra ronda",Vector2(20,200),Vector2(297,45),Color("#efe7cb"),INK,15,pause_layer)
 	restart_button.pressed.connect(_replay)
 	pause_layer.hide()
+	route_layer=Panel.new()
+	route_layer.position=Vector2(22,210)
+	route_layer.size=Vector2(346,431)
+	route_layer.add_theme_stylebox_override("panel",_style(Color("#fff8e4"),Color("#bcac86"),13))
+	add_child(route_layer)
+	_label(Vector2(21,21),Vector2(280,40),"Elige línea",28,INK,false,route_layer)
+	_label(Vector2(21,63),Vector2(300,25),"Retoma cada recorrido donde lo dejaste.",12,MUTED,false,route_layer)
+	route_list=VBoxContainer.new()
+	route_list.position=Vector2(20,103)
+	route_list.size=Vector2(306,244)
+	route_list.add_theme_constant_override("separation",10)
+	route_layer.add_child(route_list)
+	var back:=_button("Volver al vagón",Vector2(20,361),Vector2(306,45),GREEN,Color("#fff9e9"),15,route_layer)
+	back.pressed.connect(func(): route_layer.hide())
+	route_layer.hide()
+
+func _open_lines() -> void:
+	if busy or pause_layer.visible: return
+	for child: Node in route_list.get_children():
+		route_list.remove_child(child)
+		child.queue_free()
+	for id: String in Route.ROUTE_ORDER:
+		var line: Dictionary = Route.LINES[id]
+		var stats: Dictionary = records.get(id,{})
+		var points:=int(stats.get("score",0))
+		var note:= "   ·   %d pts" % points if points>0 else ""
+		var b:=Button.new()
+		b.text="%s   %s%s
+%s
+Dominio: todos · ≤%d cambios" % [line["badge"],line["name"],note,line["tag"],line["par"]]
+		b.alignment=HORIZONTAL_ALIGNMENT_LEFT
+		b.custom_minimum_size=Vector2(305,71)
+		_decoration(b,Color(line["color"]).lightened(.65),INK,13)
+		b.pressed.connect(_choose_line.bind(id))
+		route_list.add_child(b)
+	route_layer.show()
+
+func _choose_line(id: String) -> void:
+	if not Route.LINES.has(id): return
+	route_layer.hide()
+	if id==route.line_id: return
+	checks[route.line_id]=route.snapshot()
+	if not checks.has(id) or not route.restore(checks[id]):
+		route.start_route(id)
+	best=int(records.get(id,{}).get("score",0))
+	history=[]
+	selected=-1
+	selected_queue=0 if route.waiting.size() else -1
+	peek=false
+	carriage.setup(route.cells)
+	_refresh()
+	_save()
 
 func _refresh(message: String = "") -> void:
 	var stop: int = route.stop
 	var scheme := Carriage.variant(stop)
 	backdrop.color=PALETTES[scheme]
 	carriage.weather(stop,reduced)
-	meta.text="Mejor marca: %d" % best if route.finished else "Parada %d de 8" % (stop+1)
-	title_label.text="Terminal" if route.finished else Route.STOPS[stop]
-	title_label.add_theme_font_size_override("font_size",29 if title_label.text.length()>14 else 35)
-	trip.text="Ha llegado 1 viajero" if route.delivered==1 else "Han llegado %d viajeros" % route.delivered
+	var line: Dictionary=route.spec()
+	var name_: String=line["stops"][stop]
+	var lcol:=Color(line["color"])
+	meta.text="Línea %s  /  %s" % [line["badge"],"Terminal" if route.finished else "%d de 8" % (stop+1)]
+	route_button.text=line["badge"]
+	_decoration(route_button,lcol,Color("#fff9e9"),17)
+	title_label.text=name_
+	title_label.add_theme_font_size_override("font_size",29 if title_label.text.length()>14 else 34)
+	var at:=stop+1 if peek and stop<7 else stop
+	var paths: Dictionary=route.preview(at)
+	var blocked:=0
+	for k: int in paths:
+		if paths[k].is_empty(): blocked+=1
+	var allowed: Array=route.allowed_doors(at)
+	var platform: String="Dos puertas" if allowed.size()==4 else ("Andén derecho" if allowed.has(5) else "Andén izquierdo")
+	trip.text=platform+" · "+("%d sin salida" % blocked if blocked else ("%d bajan" % paths.size() if not paths.is_empty() else "paso libre"))
+	track.refresh(stop,peek,lcol,route.finished)
+	peek_button.text="Ver actual" if peek else "Ver siguiente"
+	peek_button.visible=stop<7 and not route.finished
 	undo.visible=not history.is_empty() and not route.finished
-	for child: Node in track.get_children():
-		track.remove_child(child)
-		child.queue_free()
-	for i in range(8):
-		var marker := Label.new()
-		marker.text=Carriage.MARKS[i]
-		marker.tooltip_text=Route.STOPS[i]
-		marker.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-		marker.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-		marker.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
-		marker.add_theme_font_size_override("font_size",19 if i==stop else 15)
-		marker.add_theme_color_override("font_color",Carriage.COLORS[i].darkened(.18 if i==stop else .06))
-		marker.add_theme_stylebox_override("normal",_style(Carriage.COLORS[i].lightened(.62) if i==stop else backlog_color(),Color.TRANSPARENT,8))
-		track.add_child(marker)
 	for child: Node in pending.get_children():
 		pending.remove_child(child)
 		child.queue_free()
 	for i in range(route.waiting.size()):
 		var dest: int = route.waiting[i]
 		var b := Button.new()
-		b.text="%s %s" % [Carriage.MARKS[dest],["Base","Paseo","Mercado","Cruce","Ribera","Nevada","Pinar","Terminal"][dest]]
-		b.tooltip_text="Viaja hasta %s" % Route.STOPS[dest]
+		b.text="%s %s" % [Carriage.MARKS[dest],line["short"][dest]]
+		b.tooltip_text="Viaja hasta %s" % line["stops"][dest]
 		b.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		var sel: bool = i==selected_queue and selected<0
 		_decoration(b,Carriage.COLORS[dest].lightened(.48 if sel else .72),INK,13)
 		b.pressed.connect(_choose_waiting.bind(i))
 		pending.add_child(b)
-	carriage.highlight(route.cells,selected,selected_queue>=0 and selected<0,stop)
+	carriage.highlight(route.cells,selected,selected_queue>=0 and selected<0,at)
+	carriage.show_flow(paths,route.blocking_cells(at),allowed,peek)
 	reduce_button.text="Movimiento reducido: %s" % ("Sí" if reduced else "No")
 	if route.finished:
-		status.text="%d puntos" % route.score
-		hint.text="%d viajeros entregados · Mejor marca: %d" % [route.delivered,best]
-		ready_button.text="Jugar otra vez"
+		status.text=["Fin de línea","Trayecto cumplido","Vagón completo","Línea dominada"][route.medal()]
+		var moves_text: String="1 cambio" if route.moves==1 else "%d cambios" % route.moves
+		trip.text="Billete de llegada"
+		hint.text="%d/%d viajeros · %s · Récord %d pts" % [route.delivered,route.total_passengers(),moves_text,best]
+		ready_button.text="Repetir línea"
 		return
 	ready_button.text="Cerrar puertas"
 	if not message.is_empty():
 		status.text=message
-		hint.text="Toca a quien bloquea la salida y luego un hueco libre."
-	elif route.blocked()>0:
+		hint.text="Los asientos ocres cortan el paso. Mueve uno a un hueco libre."
+	elif peek:
+		status.text="Siguiente: %s" % String(line["short"][at])
+		hint.text="Previsión con los viajeros que ya van a bordo."
+	elif blocked>0:
 		status.text="Despeja el pasillo"
-		hint.text="Mueve a quien estorba. Bajan los viajeros con el símbolo de esta parada."
+		hint.text="Marca roja: no sale. Aro ocre: alguien le corta el paso."
 	elif selected>=0:
 		status.text="Mueve a este viajero"
 		hint.text="Toca un hueco marcado en verde."
@@ -162,20 +236,20 @@ func _refresh(message: String = "") -> void:
 		hint.text="Toca un hueco del vagón. El símbolo indica su destino."
 	else:
 		status.text="La puerta está libre"
-		hint.text="Puedes mover a alguien o cerrar las puertas."
+		hint.text="%d/%d viajeros · %d recolocados" % [route.delivered,route.total_passengers(),route.moves]
 
 func backlog_color() -> Color:
 	return backdrop.color.darkened(.025)
 
 func _hit(event: InputEvent) -> void:
-	if busy or pause_layer.visible or route.finished:
+	if busy or pause_layer.visible or route_layer.visible or route.finished:
 		return
 	if event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_LEFT:
 		_tap(carriage.hit(event.position))
 		view.accept_event()
 
 func _choose_waiting(index: int) -> void:
-	if busy or pause_layer.visible or route.finished:
+	if busy or pause_layer.visible or route_layer.visible or route.finished:
 		return
 	selected=-1
 	selected_queue=index
@@ -196,7 +270,8 @@ func _tap(index: int) -> void:
 		carriage.place(index,route.cells[index],reduced)
 	else:
 		return
-	history=before
+	history.push_back(before)
+	if history.size()>16: history.pop_front()
 	selected=-1
 	selected_queue=0 if route.waiting.size() else -1
 	_save()
@@ -204,7 +279,7 @@ func _tap(index: int) -> void:
 	_lock(.30)
 
 func _depart() -> void:
-	if busy or pause_layer.visible:
+	if busy or pause_layer.visible or route_layer.visible:
 		return
 	if route.finished:
 		_replay()
@@ -213,11 +288,12 @@ func _depart() -> void:
 	if not route.depart():
 		_refresh("Hay viajeros atrapados")
 		return
-	history={}
+	history=[]
+	peek=false
 	selected=-1
 	selected_queue=0 if route.waiting.size() else -1
 	if route.finished:
-		best=maxi(best,route.score)
+		_record_run()
 	for option: Array in doors:
 		carriage.exit_pair(option[0],option[1],reduced)
 	_save()
@@ -230,20 +306,30 @@ func _lock(duration: float) -> void:
 		get_tree().create_timer(duration).timeout.connect(func(): busy=false)
 
 func _undo() -> void:
-	if busy or history.is_empty() or not route.restore(history):
+	if busy or history.is_empty() or pause_layer.visible or route_layer.visible:
 		return
-	history={}
+	if not route.restore(history.pop_back()):
+		return
 	carriage.setup(route.cells)
 	selected=-1
 	selected_queue=0 if route.waiting.size() else -1
 	_refresh()
 	_save()
 
+func _record_run() -> void:
+	var record: Dictionary=records.get(route.line_id,{})
+	var old_score:=int(record.get("score",-1))
+	var old_moves:=int(record.get("moves",1000000))
+	if route.score>old_score or (route.score==old_score and route.moves<old_moves):
+		records[route.line_id]={"score":route.score,"moves":route.moves,"medal":route.medal()}
+	best=maxi(best,route.score)
+
 func _replay() -> void:
 	route.restart()
 	carriage.setup(route.cells)
-	history={}
+	history=[]
 	busy=false
+	peek=false
 	selected=-1
 	selected_queue=0
 	pause_layer.hide()
@@ -257,7 +343,7 @@ func _save() -> void:
 	var file := FileAccess.open(temp, FileAccess.WRITE)
 	if file==null:
 		return
-	file.store_string(JSON.stringify({"format":1,"route":route.snapshot(),"best":best,"reduced":reduced}))
+	file.store_string(JSON.stringify({"format":2,"route":route.snapshot(),"best":best,"records":records,"checkpoints":checks,"reduced":reduced}))
 	file.close()
 	DirAccess.rename_absolute(ProjectSettings.globalize_path(temp),ProjectSettings.globalize_path(SAVE_FILE))
 
@@ -268,12 +354,28 @@ func _load() -> void:
 	if parser.parse(FileAccess.get_file_as_string(SAVE_FILE)) != OK:
 		return
 	var json: Variant = parser.data
-	if not json is Dictionary or json.get("format") != 1 or not json.get("route") is Dictionary:
+	if not json is Dictionary or not Route._integer(json.get("format"),1,2) or not json.get("route") is Dictionary:
 		return
 	if route.restore(json["route"]):
-		var saved_best: Variant = json.get("best")
+		var saved_best: Variant=json.get("best")
 		if saved_best is float or saved_best is int:
 			best=clampi(int(saved_best),0,100000)
+		var incoming: Variant=json.get("records")
+		if incoming is Dictionary:
+			for id: String in Route.ROUTE_ORDER:
+				var entry: Variant=incoming.get(id)
+				if entry is Dictionary and Route._integer(entry.get("score"),0,100000) and Route._integer(entry.get("moves"),0,1000000) and Route._integer(entry.get("medal"),0,3):
+					records[id]=entry
+		if best>0 and not records.has(route.line_id):
+			records[route.line_id]={"score":best,"moves":1000000,"medal":0}
+		best=int(records.get(route.line_id,{}).get("score",best))
+		var resumes: Variant=json.get("checkpoints")
+		if resumes is Dictionary:
+			for id: String in Route.ROUTE_ORDER:
+				var checkpoint: Variant=resumes.get(id)
+				var trial:=Route.new()
+				if checkpoint is Dictionary and trial.restore(checkpoint) and trial.line_id==id:
+					checks[id]=trial.snapshot()
 		reduced=json.get("reduced")==true
 
 func _label(pos: Vector2, dimensions: Vector2, content: String, size_: int, ink: Color, centered := false, where: Node = self) -> Label:
