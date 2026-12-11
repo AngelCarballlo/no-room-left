@@ -37,6 +37,19 @@ func _initialize() -> void:
 	expect(model.depart() and model.finished and model.delivered==model.total_passengers(), "Terminal unload completes the whole service")
 	expect(model.restore(transfer) and model.snapshot()==transfer and not model.finished, "Undo can restore a non-initial station")
 	expect(model.restore(loaded) and model.snapshot()==loaded, "Undo can cross multiple station boundaries")
+	if model.has_method("outlook"):
+		expect(model.outlook()=={"served":1,"due":8,"platform":1,"platforms":3,"tickets":1,"best_moves":0,"badge":0}, "Show only the actionable service counts before departing")
+		expect(model.board(3) and model.board(4) and model.depart(), "A tempting center place is legal, not silently auto-corrected")
+		expect(not model.depart(), "Wrong placement really traps the Muelle rider")
+		expect(model.move(4,7) and model.depart(), "One relocation is enough to recover the advertised choice")
+		expect(model.board(5) and model.board(9) and model.depart() and model.depart(), "Finishing after recovery earns a stamp")
+		expect(model.outlook()["served"]==8 and model.outlook()["badge"]==1, "Recoverable completion distinct from the flawless stamp")
+		expect(model.restore(loaded) and model.board(3) and model.board(7) and model.depart() and model.depart(), "Return to try an optimal placement")
+		expect(model.board(5) and model.board(9) and model.depart() and model.depart(), "Perfect run completes")
+		expect(model.outlook()["badge"]==2, "A flawless move count earns the best stamp")
+	else:
+		expect(false, "HUD cannot show service outcomes yet")
+
 	if failures==0:
 		print("Through service: staged demand at three real platforms, mandatory boarding and cross-station undo PASS")
 	quit(1 if failures else 0)

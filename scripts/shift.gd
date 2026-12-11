@@ -59,3 +59,19 @@ func forecast_board(queue_index: int, target: int) -> Vector2i:
 	var board_after:=cells.duplicate()
 	board_after[target]=waiting[queue_index]
 	return Vector2i(blocked_on(stop,board_after),blocked_on(stop+1,board_after) if stop<final_stop() else -1)
+
+# A shift can be signed off after using its recovery margin, but mastering it
+# means matching the best certified relocation count. Counts don't depend on time.
+const BEST_MOVES := [0,1,1,2,2]
+
+func outlook() -> Dictionary:
+	var par: int=BEST_MOVES[job_id]
+	return {
+		"served":delivered,
+		"due":total_passengers(),
+		"platform":stop-first()+1,
+		"platforms":final_stop()-first()+1,
+		"tickets":remaining(),
+		"best_moves":par,
+		"badge":(2 if moves<=par else 1) if finished else 0,
+	}
