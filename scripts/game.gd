@@ -348,13 +348,17 @@ func _refresh(message: String = "") -> void:
 	title_label.add_theme_font_size_override("font_size",29 if title_label.text.length()>14 else 34)
 	var can_peek: bool=(not service and stop<7) or (service and stop==turn.first())
 	var at:=stop+1 if peek and can_peek else stop
+	var actual_blocked:int=route.blocked()
 	var paths: Dictionary=route.preview(at)
 	var blocked:=0
 	for k: int in paths:
 		if paths[k].is_empty(): blocked+=1
 	var allowed: Array=route.allowed_doors(at)
-	var platform: String="Dos puertas" if allowed.size()==4 else ("Andén derecho" if allowed.has(5) else "Andén izquierdo")
-	trip.text=platform+" · "+("%d bloqueados" % blocked if blocked else ("%d bajan" % paths.size() if not paths.is_empty() else "libre"))
+	var platform: String="↔  Ambos lados" if allowed.size()==4 else ("→  Andén derecho" if allowed.has(5) else "←  Andén izquierdo")
+	trip.text=platform
+	if peek:
+		trip.text="PRÓX.  " + platform
+	trip.add_theme_color_override("font_color",SIGNAL if peek else BOARD_TEXT)
 	track.refresh(stop,peek,lcol,route.finished)
 	track.visible=not service
 	service_track.visible=service
@@ -400,73 +404,77 @@ func _refresh(message: String = "") -> void:
 	reduce_button.text="Movimiento reducido: %s" % ("Sí" if reduced else "No")
 	music_button.text="Música: %s" % ("Sí" if music_on else "No")
 	if service:
-		_refresh_dispatch(turn,blocked,at,message)
+		_refresh_dispatch(turn,actual_blocked,blocked,at,message)
 		return
-	ready_button.disabled=false
+	ready_button.disabled=actual_blocked>0 and not route.finished
+	ready_button.text="Salida bloqueada" if actual_blocked else "Cerrar puertas  ›"
 	if route.finished:
 		status.text=["Fin de línea","Trayecto cumplido","Vagón completo","Línea dominada"][route.medal()]
-		var moves_text: String="1 cambio" if route.moves==1 else "%d cambios" % route.moves
-		trip.text="Billete de llegada"
-		hint.text="%d/%d viajeros · %s · Récord %d pts" % [route.delivered,route.total_passengers(),moves_text,best]
+		hint.text="%d/%d llegaron  ·  %d cambios  ·  Récord %d" % [route.delivered,route.total_passengers(),route.moves,best]
 		ready_button.text="Repetir línea"
-		return
-	ready_button.text="Cerrar puertas"
-	if not message.is_empty():
+	elif not message.is_empty():
 		status.text=message
-		hint.text="Los asientos ocres cortan el paso. Mueve uno a un hueco libre."
+		hint.text="Mueve a quien bloquea el pasillo."
 	elif peek:
-		status.text="Siguiente: %s" % String(line["short"][at])
-		hint.text="Previsión con los viajeros que ya van a bordo."
-	elif blocked>0:
-		status.text="Despeja el pasillo"
-		hint.text="Marca roja: no sale. Aro ocre: alguien le corta el paso."
+		_show_forecast(line,at,blocked)
+	elif actual_blocked>0:
+		_show_obstruction(actual_blocked)
 	elif selected>=0:
-		status.text="Mueve a este viajero"
-		hint.text="Arrastra hasta un hueco verde o tócalo."
-	elif selected_queue>=0:
-		status.text="Sube 1" if route.waiting.size()==1 else "Suben %d" % route.waiting.size()
-		hint.text="Toca un hueco del vagón. El símbolo indica su destino."
+		status.text="Elige un hueco libre"
+		hint.text="Arrastra o toca el asiento de destino."
+	elif not route.waiting.is_empty():
+		_show_boarding()
 	else:
-		status.text="La puerta está libre"
-		hint.text="%d/%d viajeros · %d recolocados" % [route.delivered,route.total_passengers(),route.moves]
+		status.text="Todo listo"
+		hint.text="%d bajan antes de salir" % paths.size() if not paths.is_empty() else ""
 
-func _refresh_dispatch(turn: Dispatch, blocked: int, at: int, message: String) -> void:
+func _refresh_dispatch(turn: Dispatch, actual_blocked: int, shown_blocked: int, at: int, message: String) -> void:
 	var phase:=turn.phase()
-	ready_button.disabled=phase=="load"
-	if phase=="done":
-		status.text="Enlace a tiempo" if turn.express else "Turno resuelto"
-		hint.text="%d viajeros llegaron · %d %s" % [turn.delivered,turn.moves,"cambio usado" if turn.moves==1 else "cambios usados"]
-		ready_button.text="Elegir otro turno"
-		return
-	if phase=="unload":
-		ready_button.text="Desembarcar" if turn.stop==turn.first() else "Completar turno"
-		status.text="Despeja la salida" if blocked else "Deja bajar a %d" % turn.cells.count(turn.stop)
-		hint.text="Los cambios son para todo el turno. Coloca pensando en ambos lados."
-	elif phase=="load":
-		ready_button.text="En el andén: %d" % turn.waiting.size()
-		status.text="Sube a todo el andén"
-		hint.text="Deja a los próximos a bajar cerca de su puerta."
-	else:
-		ready_button.text="Siguiente parada"
-		status.text="Todos a bordo"
-		hint.text="Puedes mirar el siguiente andén antes de salir."
+	var late:=turn.connection_late_count() if turn.express and turn.stop>turn.first() else 0
+	ready_button.disabled=phase=="load" or actual_blocked>0 or late>0
+	match phase:
+		"done":
+			status.text="Enlace a tiempo" if turn.express else "Turno resuelto"
+			hint.text="%d viajeros llegaron  ·  %d cambios" % [turn.delivered,turn.moves]
+			ready_button.text="Elegir otro turno"
+			ready_button.disabled=false
+			return
+		"unload":
+			ready_button.text="Salida bloqueada" if actual_blocked>0 or late>0 else "Abrir puertas  ›"
+			status.text="Bajan %d" % turn.cells.count(turn.stop)
+			hint.text=""
+			if actual_blocked>0:
+				_show_obstruction(actual_blocked)
+			elif late>0:
+				status.text="Enlace demasiado lejos"
+				hint.text="%d deben salir en ≤%d pasos." % [late,turn.express_limit()]
+		"load":
+			ready_button.text="Embarcando"
+			_show_boarding()
+		"advance":
+			ready_button.text="Siguiente parada  ›"
+			status.text="Todos a bordo"
+			hint.text=""
+	if phase!="advance" and turn.remaining()==0 and not history.is_empty() and (actual_blocked>0 or late>0):
+		hint.text="Deshaz ↶ para recuperar un cambio."
 	if not message.is_empty():
 		status.text=message
 	elif peek:
-		status.text="Siguiente: %s" % String(turn.spec()["short"][at])
-		hint.text="%d viajeros sin salida en el siguiente andén." % blocked
-	if turn.remaining()==0 and not history.is_empty() and (blocked>0 or (phase=="advance" and turn.stop==turn.first() and turn.blocked_on(turn.stop+1)>0)):
-		hint.text="Queda gente atrapada. Deshaz ↶ para recuperar el cambio."
-	if turn.express:
-		var late:=turn.connection_late_count()
-		if blocked==0 and at>turn.first() and late>0:
-			hint.text="%s a más de %d pasos. Marca morada." % ["1 viajero" if late==1 else "%d viajeros" % late,turn.express_limit()]
-			if turn.remaining()==0 and not history.is_empty():
-				hint.text="%s. Deshaz ↶ para recuperar el cambio." % ("1 llega tarde" if late==1 else "%d llegan tarde" % late)
-		elif not peek:
-			hint.text="En el segundo andén, salida a ≤%d pasos. Arrastra para ver." % turn.express_limit()
+		_show_forecast(turn.spec(),at,shown_blocked)
 	if not forecast_hint.is_empty():
 		hint.text=forecast_hint
+
+func _show_boarding() -> void:
+	status.text="Elige un asiento"
+	hint.text="Toca otro billete para cambiar de viajero." if route.waiting.size()>1 else ""
+
+func _show_forecast(line: Dictionary, at: int, blocked: int) -> void:
+	status.text="Próxima: %s" % line["short"][at]
+	hint.text=("%d sin salida" % blocked) if blocked else "Salida libre con los viajeros actuales."
+
+func _show_obstruction(blocked: int) -> void:
+	status.text="Despeja el pasillo"
+	hint.text="%d sin salida. Mueve a quien lleva el aro ocre." % blocked
 
 func backlog_color() -> Color:
 	return backdrop.color.darkened(.025)
