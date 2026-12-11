@@ -143,7 +143,7 @@ func _build_ui() -> void:
 	tickets.hide()
 	express_badge.hide()
 	trip=_label(Vector2(17,153),Vector2(202,31),"",13,BOARD_TEXT)
-	peek_button=_button("Siguiente ›",Vector2(220,146),Vector2(104,45),BOARD,BOARD_TEXT,13)
+	peek_button=_button("Ver próxima ›",Vector2(220,146),Vector2(104,45),BOARD,BOARD_TEXT,13)
 	peek_button.pressed.connect(func():
 		if busy or route.finished or pause_layer.visible or route_layer.visible or dispatch_layer.visible: return
 		peek=not peek
@@ -467,9 +467,13 @@ func _refresh(message: String = "") -> void:
 	if peek:
 		trip.text="PRÓX.  " + platform
 	trip.add_theme_color_override("font_color",Color("#784710") if peek else INK)
-	track.refresh(stop,peek,lcol,route.finished)
-	track.visible=not service
-	service_track.visible=service
+	var show_route_map:=not service or route is Shift
+	var first_stop:int=turn.first() if service else 0
+	track.size.x=154 if route is Shift else 252
+	track.refresh(stop,peek,lcol,route.finished,first_stop,last_stop)
+	track.accessibility_name="Recorrido: " + ", ".join(line["stops"].slice(first_stop,last_stop+1))
+	track.visible=show_route_map
+	service_track.visible=service and not show_route_map
 	tickets.visible=service
 	express_badge.visible=service and turn.express
 	if service and turn.express:
@@ -480,10 +484,10 @@ func _refresh(message: String = "") -> void:
 		service_track.text="%s → %s" % [line["short"][turn.first()],line["short"][last]]
 		tickets.text="✓" if turn.finished else "◆ %d/%d" % [turn.remaining(),turn.job()[3]]
 		if turn is Shift and not turn.finished:
-			tickets.text="%d %s" % [turn.remaining(),"cambio" if turn.remaining()==1 else "cambios"]
+			tickets.text=_changes_text(turn.remaining())
 		tickets.tooltip_text="Cambios restantes"
 		tickets.add_theme_color_override("font_color",GREEN if turn.finished else (RUST if turn.remaining()==0 else INK))
-	peek_button.text="‹ Actual" if peek else "Siguiente ›"
+	peek_button.text="‹ Actual" if peek else "Ver próxima ›"
 	_decoration(peek_button,SIGNAL if peek else BOARD,INK if peek else BOARD_TEXT,13)
 	peek_button.visible=can_peek and not route.finished
 	undo.visible=not history.is_empty() and not route.finished
@@ -529,7 +533,7 @@ func _refresh(message: String = "") -> void:
 	ready_button.text="Salida bloqueada" if actual_blocked else "Cerrar puertas  ›"
 	if route.finished:
 		status.text=["Fin de línea","Trayecto cumplido","Vagón completo","Línea dominada"][route.medal()]
-		hint.text="%d/%d llegaron  ·  %d cambios  ·  Récord %d" % [route.delivered,route.total_passengers(),route.moves,best]
+		hint.text="%d/%d llegaron  ·  %s  ·  Récord %d" % [route.delivered,route.total_passengers(),_changes_text(route.moves),best]
 		ready_button.text="Repetir línea"
 	elif not message.is_empty():
 		status.text=message
@@ -547,6 +551,9 @@ func _refresh(message: String = "") -> void:
 		status.text="Todo listo"
 		hint.text="%d bajan antes de salir" % paths.size() if not paths.is_empty() else ""
 
+func _changes_text(count: int) -> String:
+	return "%d %s" % [count,"cambio" if count==1 else "cambios"]
+
 func _service_end(turn: Dispatch) -> int:
 	return turn.final_stop() if turn is Shift else turn.first()+1
 
@@ -560,7 +567,7 @@ func _refresh_dispatch(turn: Dispatch, actual_blocked: int, shown_blocked: int, 
 				status.text="Servicio impecable" if turn.outlook()["badge"]==2 else "Servicio completado"
 			else:
 				status.text="Enlace a tiempo" if turn.express else "Turno resuelto"
-			hint.text="%d viajeros llegaron  ·  %d cambios" % [turn.delivered,turn.moves]
+			hint.text="%d llegaron  ·  %s" % [turn.delivered,_changes_text(turn.moves)]
 			ready_button.text="Siguiente servicio  ›" if turn is Shift and turn.job_id+1<Shift.SERVICES.size() else "Elegir otro turno"
 			ready_button.disabled=false
 			return

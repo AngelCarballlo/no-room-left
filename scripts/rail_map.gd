@@ -6,24 +6,29 @@ var current := 0
 var future := false
 var ink := Color("#b95d43")
 var terminal := false
+var origin := 0
+var destination := 7
 
-func refresh(index: int, peek: bool, color: Color, done: bool) -> void:
+func refresh(index: int, peek: bool, color: Color, done: bool, first:=0, last:=7) -> void:
 	current=index
 	future=peek
 	ink=color
 	terminal=done
+	origin=first
+	destination=last
 	queue_redraw()
 
 func _draw() -> void:
 	var start := 9.0
 	var end := size.x-9
 	var y := 16.0
-	var spacing := (end-start)/7.0
-	draw_line(Vector2(start,y),Vector2(end,y),ink.lightened(.55),3.0,true)
-	draw_line(Vector2(start,y),Vector2(start+current*spacing,y),ink,3.0,true)
+	var spacing := (end-start)/float(maxi(1,destination-origin))
+	draw_line(Vector2(start,y),Vector2(end,y),Color("#fbefcf"),6.0,true)
+	draw_line(Vector2(start,y),Vector2(end,y),ink.lightened(.42),2.5,true)
+	draw_line(Vector2(start,y),Vector2(start+(current-origin)*spacing,y),ink,3.0,true)
 	var font := ThemeDB.fallback_font
-	for i in range(8):
-		var x := start+spacing*i
+	for i in range(origin,destination+1):
+		var x := start+spacing*(i-origin)
 		var active := i==current
 		var next := future and i==current+1
 		var badge: Color = Marks.COLORS[i].darkened(.14)
