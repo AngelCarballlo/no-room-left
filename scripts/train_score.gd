@@ -6,11 +6,14 @@ const FADE := .72
 const LEVEL := .66
 const CUE_LEVEL := .49
 const SILENT := -80.0
+const ACTIONS := [&"seat",&"blocked",&"doors",&"arrive"]
 
 var beds: Array[AudioStreamPlayer] = []
 var motifs: Array[AudioStream] = []
 var gains: Array[float] = [0.0,0.0,0.0]
 var line_cue: AudioStreamPlayer
+var action_cue: AudioStreamPlayer
+var action_clips: Dictionary = {}
 var wanted := -1
 var line := -1
 var enabled := true
@@ -27,6 +30,12 @@ func _ready() -> void:
 	for route_name: String in LINES:
 		motifs.append(_track(route_name))
 	line_cue=_player("Cambio_de_linea")
+	action_cue=_player("Gestos_del_vagón")
+	action_cue.volume_db=-10.0
+	for kind: StringName in ACTIONS:
+		var path := "res://assets/cues/%s.wav" % kind
+		if ResourceLoader.exists(path):
+			action_clips[kind]=load(path)
 	set_process(false)
 
 func update_score(weather: int, route_index: int, audible: bool) -> void:
@@ -37,6 +46,8 @@ func update_score(weather: int, route_index: int, audible: bool) -> void:
 	wanted=weather
 	line=route_index
 	enabled=audible
+	if not enabled:
+		action_cue.stop()
 	if enabled and wanted>=0 and wanted<beds.size() and beds[wanted].stream!=null and not beds[wanted].playing:
 		beds[wanted].play()
 		beds[wanted].stream_paused=suspended
@@ -47,6 +58,13 @@ func update_score(weather: int, route_index: int, audible: bool) -> void:
 		line_cue.play()
 		line_cue.stream_paused=suspended
 	set_process(true)
+
+func cue_event(kind: StringName) -> bool:
+	if not enabled or suspended or not action_clips.has(kind):
+		return false
+	action_cue.stream=action_clips[kind]
+	action_cue.play()
+	return true
 
 func _process(dt: float) -> void:
 	var settling:=false
@@ -70,6 +88,8 @@ func set_suspended(should_suspend: bool) -> void:
 	for bed in beds:
 		bed.stream_paused=should_suspend
 	line_cue.stream_paused=should_suspend
+	if should_suspend:
+		action_cue.stop()
 
 func _gain(level: float, ramp: float) -> float:
 	return linear_to_db(sqrt(ramp)*level) if ramp>0.0001 else SILENT
@@ -90,3 +110,5 @@ func _exit_tree() -> void:
 		bed.stop()
 	if is_instance_valid(line_cue):
 		line_cue.stop()
+	if is_instance_valid(action_cue):
+		action_cue.stop()
