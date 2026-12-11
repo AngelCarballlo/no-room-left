@@ -728,6 +728,12 @@ func waiting_visual_count() -> int:
 func waiting_at(point: Vector2) -> int:
 	var found := -1
 	var radius := 20.0
+	# Seat/waiter silhouettes can nearly touch in isometric projection. Give
+	# the nearer visible center the click, not whichever group is tested first.
+	var seat:=hit(point)
+	if seat>=0:
+		var seat_pin:=camera.unproject_position(board_global(seat,.14 if not pawns.has(seat) else .43))
+		radius=minf(radius,seat_pin.distance_to(point))
 	for i in range(queue_vis.get_child_count()):
 		var passenger: Node3D=queue_vis.get_child(i)
 		var pin := camera.unproject_position(passenger.global_position+Vector3(0,.45,0))

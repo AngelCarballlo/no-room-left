@@ -84,6 +84,10 @@ var history: Array[Dictionary] = []
 var busy := false
 var grabbed := -1
 var held_ticket := -1
+var direct_board := false
+var direct_start := Vector2.ZERO
+var direct_moved := false
+var boarding_token: Label
 var second_seat_marker: MeshInstance3D
 var second_seat_ink: StandardMaterial3D
 var door_pointer := -2
@@ -524,6 +528,7 @@ func _refresh(message: String = "") -> void:
 		var sel: bool = i==selected_queue and selected<0
 		_decoration(b,Carriage.COLORS[dest].lightened(.58),INK,13)
 		b.configure(Carriage.MARKS[dest],line["short"][dest],Carriage.COLORS[dest].lightened(.57 if sel else .74),sel,2 if together else 1)
+		b.set_meta("queue_index",i)
 		b.pressed.connect(_choose_waiting.bind(i))
 		pending.add_child(b)
 	carriage.highlight(route.cells,-1 if service and turn.remaining()==0 else selected,show_queue and selected_queue>=0 and selected<0,at,_boarding_guidance())
@@ -626,11 +631,11 @@ func _boarding_guidance() -> Dictionary:
 func _show_boarding() -> void:
 	if route is Shift and route.job_id==0 and selected_queue>=0 and selected_queue<route.waiting.size():
 		status.text="Sube: "+str(route.spec()["short"][route.waiting[selected_queue]])
-		hint.text="Toca un asiento. El triángulo avisa de un atasco."
+		hint.text="Arrastra al viajero o toca un asiento."
 		return
 	status.text="Elige dos plazas juntas" if _is_paired(selected_queue) else "Elige un asiento"
 	if route is Shift:
-		hint.text="Mantén el asiento para ver la próxima salida."
+		hint.text="Arrastra un viajero o toca su asiento."
 	else:
 		hint.text="Toca otro billete para cambiar de viajero." if route.waiting.size()>1 else ""
 
@@ -671,6 +676,84 @@ func _try_door(event: InputEvent) -> bool:
 			door_side=side
 			return true
 	return false
+
+# Route the captured stream before GUI dispatch: a paper ticket and a 3D seat
+# are different Controls and must still participate in the same gesture.
+func _input(event: InputEvent) -> void:
+	if not is_instance_valid(view): return
+	var id: int
+	var point: Vector2
+	var begins:=false
+	var ends:=false
+	var cancelled:=false
+	if event is InputEventScreenTouch:
+		id=event.index
+		point=event.position
+		begins=event.pressed and not event.canceled
+		ends=not event.pressed or event.canceled
+		cancelled=event.canceled
+	elif event is InputEventScreenDrag:
+		id=event.index
+		point=event.position
+	elif event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT:
+		id=-1
+		point=event.position
+		begins=event.pressed
+		ends=not event.pressed
+	elif event is InputEventMouseMotion:
+		id=-1
+		point=event.position
+	else:
+		return
+	var local:=view.get_global_transform_with_canvas().affine_inverse()*point
+	if direct_board:
+		get_viewport().set_input_as_handled()
+		if id!=pointer or event.device==InputEvent.DEVICE_ID_EMULATION: return
+		if cancelled: _cancel_drag()
+		elif ends: _finish_direct_board(local)
+		elif not begins: _move_direct_board(local)
+		return
+	if not begins or pointer!=-2 or busy or route.finished or modal_shade.visible:
+		return
+	var index:=-1
+	for ticket: Control in pending.get_children():
+		var ticket_point:=ticket.get_global_transform_with_canvas().affine_inverse()*point
+		if Rect2(Vector2.ZERO,ticket.size).has_point(ticket_point):
+			index=int(ticket.get_meta("queue_index",-1))
+			break
+	if index<0:
+		index=carriage.waiting_at(local)
+	if index<0: return
+	get_viewport().set_input_as_handled()
+	if event.device!=InputEvent.DEVICE_ID_EMULATION:
+		_start_direct_board(index,id,local)
+
+func _start_direct_board(index: int, id: int, point: Vector2) -> void:
+	_choose_waiting(index)
+	held_ticket=selected_queue
+	pointer=id
+	direct_board=true
+	direct_start=point
+	direct_moved=false
+
+func _move_direct_board(point: Vector2) -> void:
+	direct_moved=direct_moved or point.distance_squared_to(direct_start)>64
+	if not direct_moved: return
+	if boarding_token==null:
+		boarding_token=_label(Vector2.ZERO,Vector2(42,32),"",19,INK,true)
+		boarding_token.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		move_child(boarding_token,modal_shade.get_index())
+	var dest: int=route.waiting[held_ticket]
+	boarding_token.text=Carriage.MARKS[dest]
+	boarding_token.position=point-Vector2(21,51)
+	boarding_token.show()
+	_aim_drag(point)
+
+func _finish_direct_board(point: Vector2) -> void:
+	if not direct_moved:
+		_cancel_drag()
+		return
+	_drop(point,pointer)
 
 func _hit(event: InputEvent) -> void:
 	if busy or pause_layer.visible or route_layer.visible or dispatch_layer.visible or route.finished:
@@ -725,7 +808,10 @@ func _aim_drag(at: Vector2) -> void:
 	moved=moved or (dest>=0 and dest!=grabbed)
 	var free:=dest if dest>=0 and route.cells[dest]<0 else -1
 	if held_ticket>=0:
-		_preview_boarding(free)
+		if route is Shift:
+			_preview_boarding(free)
+		else:
+			carriage.preview_drop(free)
 		return
 	if not (route is Dispatch):
 		carriage.preview_drop(free)
@@ -825,6 +911,10 @@ func _cancel_drag() -> void:
 	door_pointer=-2
 	door_side=0.0
 	grabbed=-1
+	if boarding_token!=null:
+		boarding_token.hide()
+	direct_board=false
+	direct_moved=false
 	held_ticket=-1
 	pointer=-2
 	moved=false
