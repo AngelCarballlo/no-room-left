@@ -13,6 +13,11 @@ Si colocas a alguien que viaja hasta la última parada junto a la puerta, puede 
 Desde el botón **Despacho** puedes jugar seis turnos cortos con el vagón ya ocupado. Deja salir a quienes llegan antes de abrir el embarque, sube a toda la cola y prepara el siguiente andén. Tienes uno o dos cambios para las dos paradas. Al arrastrar, ves cuántos viajeros quedarían sin salida antes de gastar el cambio. Sin reloj. Puedes deshacer también un desembarque o el salto al siguiente andén: no hace falta reiniciar. Las marcas se guardan aparte; **Modo clásico** recupera tu partida anterior.
 [Ver una jugada real con el pronóstico abierto](media/despacho.jpg).
 
+### Conexión exprés
+
+Activa **Exprés** en el selector de turnos si quieres aplicar un contrato alternativo. Sube un viajero más sin ganar otro cambio de asiento. En la última parada, todos los que bajan deben estar a un máximo de dos o tres pasos de su puerta, según el turno. Una ruta libre pero demasiado larga se marca en morado; arrastra para comprobar cuántos cumplirían el límite antes de mover. El turno se puede deshacer y sus marcas son independientes.
+[Pronóstico de una jugada real](media/expres.jpg).
+
 ## Tres líneas
 
 | Línea | Qué cambia | Meta de dominio |

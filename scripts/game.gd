@@ -8,6 +8,7 @@ const Dispatch = preload("res://scripts/dispatch.gd")
 const INK := Color("#282f29")
 const MUTED := Color("#606553")
 const GREEN := Color("#566741")
+const EXPRESS_INK := Color("#694b79")
 const RUST := Color("#b95240")
 const PALETTES := [Color("#f8ecd5"),Color("#eaf0e0"),Color("#e6f0ee")]
 const SAVE_FILE := "user://metro.json"
@@ -16,6 +17,11 @@ var route := Route.new()
 var classic: Route
 var classic_history: Array[Dictionary] = []
 var dispatch_marks := {}
+var express_marks := {}
+var express_selected := false
+var express_toggle: Button
+var express_text: Label
+var express_badge: Label
 var dispatch_layer: Panel
 var dispatch_list: VBoxContainer
 var dispatch_button: Button
@@ -99,8 +105,10 @@ func _build_ui() -> void:
 	add_child(track)
 	service_track=_label(Vector2(24,127),Vector2(231,28),"",13,INK)
 	tickets=_label(Vector2(256,126),Vector2(110,31),"",23,Color("#394e54"),true)
+	express_badge=_label(Vector2(186,126),Vector2(65,30),"",14,EXPRESS_INK,true)
 	service_track.hide()
 	tickets.hide()
+	express_badge.hide()
 	trip=_label(Vector2(25,168),Vector2(196,24),"",12,INK)
 	peek_button=_button("Ver siguiente",Vector2(221,162),Vector2(97,33),Color("#fff8e4"),INK,11)
 	peek_button.pressed.connect(func():
@@ -180,8 +188,13 @@ func _build_dispatch_menu() -> void:
 	dispatch_layer.size=Vector2(346,522)
 	dispatch_layer.add_theme_stylebox_override("panel",_style(Color("#fff8e4"),Color("#8c9fa1"),13))
 	add_child(dispatch_layer)
-	_label(Vector2(21,17),Vector2(303,43),"Turnos de despacho",26,INK,false,dispatch_layer)
-	_label(Vector2(21,58),Vector2(303,26),"Dos paradas. Todos suben. Pocos cambios.",12,MUTED,false,dispatch_layer)
+	_label(Vector2(21,17),Vector2(216,43),"Turnos de despacho",22,INK,false,dispatch_layer)
+	express_toggle=_button("Exprés",Vector2(240,26),Vector2(86,35),Color("#e9dfea"),EXPRESS_INK,14,dispatch_layer)
+	express_toggle.toggle_mode=true
+	express_toggle.toggled.connect(func(enabled: bool):
+		express_selected=enabled
+		_refresh_dispatch_menu())
+	express_text=_label(Vector2(21,64),Vector2(303,26),"",12,MUTED,false,dispatch_layer)
 	dispatch_list=VBoxContainer.new()
 	dispatch_list.position=Vector2(20,99)
 	dispatch_list.size=Vector2(306,347)
@@ -199,25 +212,35 @@ func _open_dispatch() -> void:
 	if busy or pause_layer.visible: return
 	_cancel_drag()
 	route_layer.hide()
+	express_selected=route is Dispatch and route.express
+	_refresh_dispatch_menu()
+	dispatch_layer.show()
+
+func _refresh_dispatch_menu() -> void:
+	express_toggle.set_pressed_no_signal(express_selected)
+	express_toggle.text="✓ Exprés" if express_selected else "Exprés"
+	_decoration(express_toggle,EXPRESS_INK if express_selected else Color("#e9dfea"),Color("#fff9e9") if express_selected else EXPRESS_INK,14)
+	express_text.text="+1 viajero. En la última parada, salida corta." if express_selected else "Dos paradas. Todos suben. Pocos cambios."
+	var marks:=express_marks if express_selected else dispatch_marks
 	for child: Node in dispatch_list.get_children():
 		dispatch_list.remove_child(child)
 		child.queue_free()
 	for id in range(Dispatch.JOBS.size()):
 		var job: Array=Dispatch.JOBS[id]
 		var item:=Button.new()
-		var done: bool=dispatch_marks.has(str(id))
+		var done: bool=marks.has(str(id))
+		var briefing: String=("Llegada a ≤%d pasos" % Dispatch.EXPRESS_LIMITS[id]) if express_selected else Route.LINES[job[1]]["stops"][job[2]]
 		item.text="%s   %s
-       %d %s · %s" % ["✓" if done else str(id+1),job[0],job[3],"cambio" if job[3]==1 else "cambios","Completado" if done else Route.LINES[job[1]]["stops"][job[2]]]
+       %d %s · %s" % ["✓" if done else str(id+1),job[0],job[3],"cambio" if job[3]==1 else "cambios","Completado" if done else briefing]
 		item.alignment=HORIZONTAL_ALIGNMENT_LEFT
 		item.custom_minimum_size=Vector2(304,49)
-		_decoration(item,Color("#dce8df") if done else Color("#e8e9da"),INK,13)
+		_decoration(item,Color("#dce8df") if done else (Color("#eee6ef") if express_selected else Color("#e8e9da")),INK,13)
 		item.pressed.connect(_choose_dispatch.bind(id))
 		dispatch_list.add_child(item)
-	dispatch_layer.show()
 
 func _choose_dispatch(id: int) -> void:
 	var turn:=Dispatch.new()
-	if not turn.configure(id): return
+	if not turn.configure(id,express_selected): return
 	_cancel_drag()
 	dispatch_layer.hide()
 	if not (route is Dispatch):
@@ -301,7 +324,7 @@ func _refresh(message: String = "") -> void:
 	var line: Dictionary=route.spec()
 	var name_: String=line["stops"][stop]
 	var lcol:=Color(line["color"])
-	meta.text="Turno %d  ·  Andén %d/2" % [turn.job_id+1,stop-turn.first()+1] if service else "Línea %s  /  %s" % [line["badge"],"Terminal" if route.finished else "%d de 8" % (stop+1)]
+	meta.text="%s %d  ·  Andén %d/2" % ["Exprés" if turn.express else "Turno",turn.job_id+1,stop-turn.first()+1] if service else "Línea %s  /  %s" % [line["badge"],"Terminal" if route.finished else "%d de 8" % (stop+1)]
 	dispatch_button.text="Turnos" if service else "Despacho"
 	route_button.text=line["badge"]
 	_decoration(route_button,lcol,Color("#fff9e9"),17)
@@ -320,7 +343,11 @@ func _refresh(message: String = "") -> void:
 	track.visible=not service
 	service_track.visible=service
 	tickets.visible=service
+	express_badge.visible=service and turn.express
+	if service and turn.express:
+		express_badge.text="≤%d: %d/%d" % [turn.express_limit(),turn.connecting_passengers() if turn.finished else turn.connection_ready_count(),turn.connecting_passengers()]
 	if service:
+		service_track.size.x=158 if turn.express else 231
 		service_track.text="%s → %s" % [line["short"][turn.first()],line["short"][turn.first()+1]]
 		tickets.text="✓" if turn.finished else "◆ %d/%d" % [turn.remaining(),turn.job()[3]]
 		tickets.add_theme_color_override("font_color",GREEN if turn.finished else (RUST if turn.remaining()==0 else Color("#394e54")))
@@ -344,6 +371,8 @@ func _refresh(message: String = "") -> void:
 		pending.add_child(b)
 	carriage.highlight(route.cells,-1 if service and turn.remaining()==0 else selected,show_queue and selected_queue>=0 and selected<0,at)
 	carriage.show_flow(paths,route.blocking_cells(at),allowed,peek)
+	if service and turn.express:
+		carriage.show_long_paths(turn.connection_late_cells(at,[],true))
 	reduce_button.text="Movimiento reducido: %s" % ("Sí" if reduced else "No")
 	music_button.text="Música: %s" % ("Sí" if music_on else "No")
 	if service:
@@ -381,7 +410,7 @@ func _refresh_dispatch(turn: Dispatch, blocked: int, at: int, message: String) -
 	var phase:=turn.phase()
 	ready_button.disabled=phase=="load"
 	if phase=="done":
-		status.text="Turno resuelto"
+		status.text="Enlace a tiempo" if turn.express else "Turno resuelto"
 		hint.text="%d viajeros llegaron · %d %s" % [turn.delivered,turn.moves,"cambio usado" if turn.moves==1 else "cambios usados"]
 		ready_button.text="Elegir otro turno"
 		return
@@ -404,6 +433,14 @@ func _refresh_dispatch(turn: Dispatch, blocked: int, at: int, message: String) -
 		hint.text="%d viajeros sin salida en el siguiente andén." % blocked
 	if turn.remaining()==0 and not history.is_empty() and (blocked>0 or (phase=="advance" and turn.stop==turn.first() and turn.blocked_on(turn.stop+1)>0)):
 		hint.text="Queda gente atrapada. Deshaz ↶ para recuperar el cambio."
+	if turn.express:
+		var late:=turn.connection_late_count()
+		if blocked==0 and at>turn.first() and late>0:
+			hint.text="%s a más de %d pasos. Marca morada." % ["1 viajero" if late==1 else "%d viajeros" % late,turn.express_limit()]
+			if turn.remaining()==0 and not history.is_empty():
+				hint.text="%s. Deshaz ↶ para recuperar el cambio." % ("1 llega tarde" if late==1 else "%d llegan tarde" % late)
+		elif not peek:
+			hint.text="En el segundo andén, salida a ≤%d pasos. Arrastra para ver." % turn.express_limit()
 	if not forecast_hint.is_empty():
 		hint.text=forecast_hint
 
@@ -468,8 +505,14 @@ func _aim_drag(at: Vector2) -> void:
 		var tilt:=0
 		if (turn.remaining()==1 and (consequence.x>0 or consequence.y>0)) or consequence.x>now or consequence.y>next: tilt=-1
 		elif consequence.x<now or (consequence.y>=0 and consequence.y<next): tilt=1
-		forecast_hint=("Si sueltas: %d bloqueados ahora · %d después" % [consequence.x,consequence.y]
-			if consequence.y>=0 else "Si sueltas: %d bloqueados" % consequence.x)
+		if turn.express:
+			var ready:=turn.forecast_connection(grabbed,free)
+			if ready<turn.connection_ready_count(): tilt=-1
+			elif ready>turn.connection_ready_count() and tilt==0: tilt=1
+			forecast_hint="Al soltar: %d/%d a ≤%d pasos · %d bloqueados ahora" % [ready,turn.connecting_passengers(),turn.express_limit(),consequence.x]
+		else:
+			forecast_hint=("Si sueltas: %d bloqueados ahora · %d después" % [consequence.x,consequence.y]
+				if consequence.y>=0 else "Si sueltas: %d bloqueados" % consequence.x)
 		hint.text=forecast_hint
 		carriage.preview_drop(free,tilt)
 
@@ -555,7 +598,12 @@ func _depart() -> void:
 	var paths: Dictionary=route.preview(route.stop)
 	var before:=route.snapshot() if route is Dispatch else {}
 	if not route.depart():
-		_refresh("Nadie se queda en el andén" if route is Dispatch and route.phase()=="load" else "Hay viajeros atrapados")
+		var failure:="Hay viajeros atrapados"
+		if route is Dispatch:
+			if route.phase()=="load": failure="Nadie se queda en el andén"
+			elif route.express and route.stop>route.first() and route.blocked()==0 and route.connection_late_count()>0:
+				failure="Enlace demasiado lejos"
+		_refresh(failure)
 		return
 	if route is Dispatch:
 		_remember(before)
@@ -600,7 +648,8 @@ func _undo() -> void:
 func _record_run() -> void:
 	if route is Dispatch:
 		var id:=str(route.job_id)
-		dispatch_marks[id]=mini(route.moves,int(dispatch_marks.get(id,100)))
+		var marks:=express_marks if route.express else dispatch_marks
+		marks[id]=mini(route.moves,int(marks.get(id,100)))
 		return
 	var record: Dictionary=records.get(route.line_id,{})
 	var old_score:=int(record.get("score",-1))
@@ -630,7 +679,7 @@ func _save() -> void:
 	if file==null:
 		return
 	var saved_route:=classic if route is Dispatch else route
-	file.store_string(JSON.stringify({"format":2,"route":saved_route.snapshot(),"best":best,"records":records,"checkpoints":checks,"reduced":reduced,"music":music_on,"dispatch":dispatch_marks}))
+	file.store_string(JSON.stringify({"format":2,"route":saved_route.snapshot(),"best":best,"records":records,"checkpoints":checks,"reduced":reduced,"music":music_on,"dispatch":dispatch_marks,"connections":express_marks}))
 	file.close()
 	DirAccess.rename_absolute(ProjectSettings.globalize_path(temp),ProjectSettings.globalize_path(SAVE_FILE))
 
@@ -665,12 +714,15 @@ func _load() -> void:
 					checks[id]=trial.snapshot()
 		reduced=json.get("reduced")==true
 		music_on=json.get("music",true)!=false
-		var turns: Variant=json.get("dispatch")
-		if turns is Dictionary:
-			for id in range(Dispatch.JOBS.size()):
-				var mark: Variant=turns.get(str(id))
-				if Route._integer(mark,0,Dispatch.JOBS[id][3]):
-					dispatch_marks[str(id)]=int(mark)
+		_load_dispatch_marks(json.get("dispatch"),dispatch_marks)
+		_load_dispatch_marks(json.get("connections"),express_marks)
+
+func _load_dispatch_marks(raw: Variant, target: Dictionary) -> void:
+	if not raw is Dictionary: return
+	for id in range(Dispatch.JOBS.size()):
+		var mark: Variant=raw.get(str(id))
+		if Route._integer(mark,0,Dispatch.JOBS[id][3]):
+			target[str(id)]=int(mark)
 
 func _label(pos: Vector2, dimensions: Vector2, content: String, size_: int, ink: Color, centered := false, where: Node = self) -> Label:
 	var item := Label.new()

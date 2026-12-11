@@ -9,12 +9,15 @@ const JOBS := [
 	["Última conexión","cumbre",5,2,[7,5,7,6,6,7,5,-1,7,7,-1,-1],[6,7]],
 	["Vagón apretado","ribera",5,2,[7,7,6,-1,-1,7,5,7,7,6,7,5],[6,6]],
 ]
+const EXPRESS_LIMITS := [3,3,2,2,2,3]
 var job_id := 0
+var express := false
 
-func configure(id: int) -> bool:
+func configure(id: int, with_connection:=false) -> bool:
 	if id<0 or id>=JOBS.size():
 		return false
 	job_id=id
+	express=with_connection
 	restart()
 	return true
 
@@ -27,11 +30,45 @@ func first() -> int:
 func remaining() -> int:
 	return int(job()[3])-moves
 
+func express_limit() -> int:
+	return EXPRESS_LIMITS[job_id]
+
+func boarding_party() -> Array:
+	var queue: Array=job()[5].duplicate()
+	if express:
+		queue.append(first()+1)
+	return queue
+
+func connecting_passengers() -> int:
+	return job()[4].count(first()+1)+boarding_party().count(first()+1)
+
+# Values are in grid steps, not real-time seconds. Empty routes already use red obstruction marks.
+func connection_late_cells(at: int, board_after: Array=[], far_only:=false) -> Array[int]:
+	var late: Array[int]=[]
+	if not express or at!=first()+1:
+		return late
+	var paths:=preview(at,board_after)
+	for i: int in paths:
+		var path: Array=paths[i]
+		if (not far_only and path.is_empty()) or path.size()>express_limit()+1:
+			late.append(i)
+	return late
+
+func connection_late_count() -> int:
+	return connection_late_cells(first()+1).size()
+
+func connection_ready_count(board_after: Array=[]) -> int:
+	return preview(first()+1,board_after).size()-connection_late_cells(first()+1,board_after).size()
+
+func forecast_connection(from: int, to: int) -> int:
+	var changed:=_prospective_board(from,to)
+	return -1 if changed.is_empty() else connection_ready_count(changed)
+
 func restart() -> void:
 	line_id=job()[1]
 	stop=first()
 	cells=job()[4].duplicate()
-	waiting=job()[5].duplicate()
+	waiting=boarding_party()
 	delivered=0
 	moves=0
 	skipped=0
@@ -57,7 +94,7 @@ func depart() -> bool:
 	match phase():
 		"unload":
 			var leaving:=exits()
-			if leaving.size()!=cells.count(stop):
+			if leaving.size()!=cells.count(stop) or (express and stop>first() and connection_late_count()>0):
 				return false
 			for rider: Array in leaving:
 				cells[rider[0]]=EMPTY
@@ -76,16 +113,21 @@ func depart() -> bool:
 
 func total_passengers() -> int:
 	var initial: Array=job()[4]
-	var queue: Array=job()[5]
-	return initial.count(first())+initial.count(first()+1)+queue.count(first()+1)
+	return initial.count(first())+connecting_passengers()
 
-func forecast(from: int, to: int) -> Vector2i:
+func _prospective_board(from: int, to: int) -> Array:
 	if finished or remaining()<=0 or not _valid_cell(from) or not _valid_cell(to) or cells[from]==EMPTY or cells[to]!=EMPTY:
-		return Vector2i(-1,-1)
+		return []
 	var board_after:=cells.duplicate()
 	board_after[to]=board_after[from]
 	board_after[from]=EMPTY
-	return Vector2i(blocked_on(stop,board_after),blocked_on(stop+1,board_after) if stop==first() else -1)
+	return board_after
+
+func forecast(from: int, to: int) -> Vector2i:
+	var changed:=_prospective_board(from,to)
+	if changed.is_empty():
+		return Vector2i(-1,-1)
+	return Vector2i(blocked_on(stop,changed),blocked_on(stop+1,changed) if stop==first() else -1)
 
 func blocked_on(at: int, board_after: Array=[]) -> int:
 	var count:=0
@@ -98,16 +140,17 @@ func blocked_on(at: int, board_after: Array=[]) -> int:
 func snapshot() -> Dictionary:
 	var state:=super.snapshot()
 	state["job"]=job_id
+	state["express"]=express
 	return state
 
 func restore(data: Dictionary) -> bool:
 	# Active jobs aren't written to disk; this validates local undo snapshots.
-	if data.get("job")!=job_id or data.get("line")!=line_id or not _integer(data.get("stop"),first(),first()+1):
+	if data.get("job")!=job_id or data.get("express",false)!=express or data.get("line")!=line_id or not _integer(data.get("stop"),first(),first()+1):
 		return false
 	var queue: Variant=data.get("waiting")
 	if not queue is Array or not _integer(data.get("moves"),0,job()[3]):
 		return false
-	var authored: Array=job()[5].duplicate() if int(data["stop"])==first() else []
+	var authored: Array=boarding_party() if int(data["stop"])==first() else []
 	for rider: Variant in queue:
 		if not authored.has(rider):
 			return false

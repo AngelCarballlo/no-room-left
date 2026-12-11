@@ -234,6 +234,13 @@ func exit_points(cells: Array) -> Array[Vector3]:
 	points.append_array(_threshold(cells.back()))
 	return points
 
+func show_long_paths(late: Array[int]) -> void:
+	for cell: int in late:
+		var position_:=spot(cell)+Vector3(0,.034,0)
+		_cylinder(marks,position_,.44,.044,Color("#876399"),24)
+		var pin := _box(marks,position_+Vector3(.32,.08,.28),Vector3(.15,.16,.15),Color("#633c7d"))
+		pin.rotation.y=PI*.25
+
 func place(index: int, dest: int, door: int, quiet: bool) -> void:
 	var p:=_figure(dest,index)
 	pawns[index]=p

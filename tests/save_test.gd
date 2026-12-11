@@ -61,6 +61,19 @@ func _roundtrip() -> void:
 	restored=scene.instantiate()
 	root.add_child(restored)
 	expect(restored.route.snapshot()==paseo_state and restored.best==700 and restored.dispatch_marks.get("0",-1)==1,"Reopening preserves classic journey and the dispatch mark")
+	restored.express_selected=true
+	restored._choose_dispatch(1)
+	var express_fixtures:Array=JSON.parse_string(FileAccess.get_file_as_string("res://tests/express-routes.json"))
+	for action:Array in express_fixtures[1][1]:
+		if action[0]=="m": restored.route.move(action[1],action[2])
+		elif action[0]=="b": restored.route.board(action[2],action[1])
+		else: restored._depart()
+	expect(restored.route.finished and restored.express_marks.get("1",-1)==1 and not restored.dispatch_marks.has("1"),"A win counts only in the selected express mode")
+	restored.queue_free()
+	await process_frame
+	restored=scene.instantiate()
+	root.add_child(restored)
+	expect(restored.route.snapshot()==paseo_state and restored.dispatch_marks.get("0",-1)==1 and restored.express_marks.get("1",-1)==1,"Reload keeps classic and separate normal/express marks")
 	var corrupt := FileAccess.open(restored.SAVE_FILE,FileAccess.WRITE)
 	corrupt.store_string("{invalid")
 	corrupt.close()
