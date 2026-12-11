@@ -17,6 +17,10 @@ const CARRIAGE_FINISH := {
 var camera: Camera3D
 var tram: Node3D
 var landscape: Node3D
+var gates: Dictionary={}
+var gates_open: Dictionary={}
+var gate_motion: Dictionary={}
+var motion_reduced:=false
 var car: Node3D
 var exterior: Node3D
 var pawns := {}
@@ -43,6 +47,7 @@ func _ready() -> void:
 	_finish_shell(car)
 	_anchor_rail(car)
 	_extend_rail()
+	_build_gates()
 	marks=Node3D.new()
 	marks.name="TravelDecisionMarks"
 	tram.add_child(marks)
@@ -116,6 +121,7 @@ static func variant(stop: int) -> int:
 	return 2
 
 func weather(stop: int, quiet: bool) -> void:
+	motion_reduced=quiet
 	var target := variant(stop)
 	if target != biome:
 		biome = target
@@ -152,6 +158,56 @@ func _extend_rail() -> void:
 			var rail:=_box(landscape,Vector3(rail_x,.031,sign_*9.93),Vector3(.108,.105,9.94),Color("#697c80"))
 			rail.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_batch_boxes(landscape,ties,Vector3(2.95,.11,.14),Color("#604d41"))
+
+func _build_gates() -> void:
+	var housing:=Color("#6b574a")
+	var seal:=Color("#4c493f")
+	for side: int in [-1,1]:
+		var pieces: Array[Node3D]=[]
+		var x:=float(side)*2.09
+		_box(tram,Vector3(x,1.34,0),Vector3(.16,.095,1.48),seal)
+		for hand: float in [-1,1]:
+			var frame:=_box(tram,Vector3(x,1.60,hand*.69),Vector3(.18,.58,.14),housing)
+			frame.name=("LeftDoorJamb" if side<0 else "RightDoorJamb")+str(int(hand))
+			_box(tram,Vector3(x+float(side)*.065,1.71,hand*.68),Vector3(.067,.10,.10),Color("#ca9f5b"))
+			var leaf:=Node3D.new()
+			leaf.name=("LeftShutter" if side<0 else "RightShutter")+str(int(hand))
+			leaf.position=Vector3(x,1.48,hand*.75)
+			tram.add_child(leaf)
+			_box(leaf,Vector3(0,.085,0),Vector3(.10,.41,.42),Color("#806352"))
+			_box(leaf,Vector3(float(side)*.061,.12,0),Vector3(.027,.25,.34),Color("#be895b"))
+			_box(leaf,Vector3(float(side)*.068,.17,0),Vector3(.019,.069,.29),Color("#a96e50"))
+			_box(leaf,Vector3(float(side)*.074,.34,-hand*.096),Vector3(.027,.112,.049),Color("#5e645d"))
+			pieces.append(leaf)
+		gates[side]=pieces
+		gates_open[side]=true
+
+func gate_is_open(side: int) -> bool:
+	return bool(gates_open.get(side,false))
+
+func gate_leaf(side: int) -> Node3D:
+	return gates[side][1]
+
+func _gate(side: int, opened: bool) -> void:
+	if not gates.has(side):
+		return
+	if opened==gates_open[side] and not motion_reduced:
+		return
+	gates_open[side]=opened
+	if gate_motion.has(side):
+		gate_motion[side].kill()
+		gate_motion.erase(side)
+	var leaves: Array=gates[side]
+	var pull:=.75 if opened else .23
+	if motion_reduced:
+		leaves[0].position.z=-pull
+		leaves[1].position.z=pull
+		return
+	var movement:=create_tween().set_parallel(true)
+	gate_motion[side]=movement
+	for i in range(2):
+		movement.tween_property(leaves[i],"position:z",(-pull if i==0 else pull),.23).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	movement.chain().tween_callback(func(): gate_motion.erase(side))
 
 func _finish_shell(piece: Node) -> void:
 	if piece is MeshInstance3D:
@@ -682,6 +738,7 @@ func show_flow(paths: Dictionary, obstructions: Array, doors: Array, next: bool)
 	# Show physical platform access even when nobody is due at this stop.
 	for side in [-1,1]:
 		var open: bool = doors.has(3 if side==-1 else 5)
+		if not next: _gate(side,open)
 		var pin := Color("#759b77") if open else Color("#9c4e3e")
 		_box(marks,Vector3(side*2.15,1.43,0),Vector3(.16,.075,.92),pin)
 		if not open:

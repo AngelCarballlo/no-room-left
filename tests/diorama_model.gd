@@ -27,5 +27,17 @@ func exercise() -> void:
 	var p:Vector3=scene.spot(0)
 	moving.position.z=-.66
 	expect(scene.board_global(0).is_equal_approx(p+Vector3(0,0,-.66)),"Projection follows an offset train, not an imaginary stationary seat")
+	scene.weather(2,true)
+	scene.show_flow({},[],[5,8],false)
+	expect(scene.has_method("gate_is_open"),"Station doors have a physical in-world state")
+	if failures>0:
+		quit(1)
+		return
+	expect(scene.gate_is_open(1) and not scene.gate_is_open(-1),"Only the right-hand physical gate opens at Ribera")
+	var closed_latch: float=scene.gate_leaf(-1).position.z
+	scene.show_flow({},[],[3,6],true)
+	expect(scene.gate_is_open(1) and not scene.gate_is_open(-1) and is_equal_approx(scene.gate_leaf(-1).position.z,closed_latch),"Forecast swaps guide markings but never opens the current gate")
+	scene.show_flow({},[],[3,6],false)
+	expect(not scene.gate_is_open(1) and scene.gate_is_open(-1),"The opposite platform reuses the mechanism")
 	print("Diorama model checks: ", "PASS" if failures==0 else "FAILED")
 	quit(0 if failures==0 else 1)
