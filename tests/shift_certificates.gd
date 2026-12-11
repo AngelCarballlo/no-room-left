@@ -36,6 +36,7 @@ func _initialize() -> void:
 			peak=maxi(peak,12-service.cells.count(-1))
 			expect(service.remaining()>=0 and service.moves<=budget, "Ticket budget respected")
 		expect(service.finished and service.delivered==service.total_passengers(), "Service %d reaches all assigned travelers" % id)
+		expect(service.outlook()["badge"]==2 and service.moves==service.outlook()["best_moves"], "Certificate attains the claimed mastery target")
 		expect(reached.size()==service.final_stop()-service.first()+1,"Visited each of the authored platforms")
 		if id==2 or id==3:
 			expect(continued_after,"Full length service should force attention after the opening station")
