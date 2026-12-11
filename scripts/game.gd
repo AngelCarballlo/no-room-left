@@ -114,12 +114,14 @@ func _build_ui() -> void:
 	title_label.text_overrun_behavior=TextServer.OVERRUN_TRIM_CHAR
 	route_button=_button("1",Vector2(284,45),Vector2(46,45),GREEN,BOARD_TEXT,17)
 	route_button.tooltip_text="Cambiar de línea"
+	route_button.accessibility_name="Seleccionar línea"
 	route_button.pressed.connect(_open_lines)
 	dispatch_button=_button("Turnos",Vector2(188,45),Vector2(91,45),BOARD,BOARD_TEXT,15)
 	dispatch_button.tooltip_text="Abrir los turnos de despacho"
 	dispatch_button.pressed.connect(_open_dispatch)
 	var pause := _button("Ⅱ",Vector2(331,45),Vector2(47,45),BOARD,BOARD_TEXT,20)
 	pause.tooltip_text = "Pausa y ajustes"
+	pause.accessibility_name="Pausa y ajustes"
 	pause.pressed.connect(func():
 		if busy or route_layer.visible or dispatch_layer.visible: return
 		_cancel_drag()
@@ -171,6 +173,7 @@ func _build_ui() -> void:
 	ready_button.pressed.connect(_depart)
 	undo=_button("↶",Vector2(329,146),Vector2(48,45),BOARD,BOARD_TEXT,20)
 	undo.tooltip_text="Deshacer la última jugada"
+	undo.accessibility_name="Deshacer"
 	undo.pressed.connect(_undo)
 	modal_shade=_plate(Rect2(0,0,390,844),Color(0.06,0.10,0.08,.67))
 	modal_shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)

@@ -15,6 +15,8 @@ func configure(mark: String, destination: String, color: Color, selected: bool) 
 		_caption.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
 		_caption.text_overrun_behavior=TextServer.OVERRUN_TRIM_CHAR
 	_caption.text="%s  %s" % [mark,destination]
+	accessibility_name="Billete a %s" % destination
+	accessibility_description="Seleccionado" if selected else "Toca para elegir este viajero"
 	_caption.add_theme_font_override("font",get_theme_font("font"))
 	_caption.add_theme_font_size_override("font_size",get_theme_font_size("font_size"))
 	_caption.add_theme_color_override("font_color",Color("#192823"))
