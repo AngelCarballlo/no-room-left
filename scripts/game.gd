@@ -6,6 +6,7 @@ const BoardingTicket = preload("res://scripts/boarding_ticket.gd")
 const RailMap = preload("res://scripts/rail_map.gd")
 const TrainScore = preload("res://scripts/train_score.gd")
 const Dispatch = preload("res://scripts/dispatch.gd")
+const Shift = preload("res://scripts/shift.gd")
 const BOARD := Color("#192823")
 const EDGE := Color("#33473e")
 const PAPER := Color("#f1e8cd")
@@ -26,6 +27,11 @@ var route := Route.new()
 var classic: Route
 var classic_history: Array[Dictionary] = []
 var dispatch_marks := {}
+var shift_marks := {}
+var resume_service := 0
+var service_menu := false
+var service_tab: Button
+var dispatch_title: Label
 var express_marks := {}
 var express_selected := false
 var express_toggle: Button
@@ -83,6 +89,11 @@ func _ready() -> void:
 	route.restart()
 	if not testing:
 		_load()
+	if (not testing and resume_service>=0) or "--service-test" in flags:
+		var first_service:=Shift.new()
+		if first_service.configure(maxi(0,resume_service)):
+			classic=route
+			route=first_service
 	_build_ui()
 	train_score=TrainScore.new()
 	train_score.name="TrainScore"
@@ -213,16 +224,20 @@ func _build_dispatch_menu() -> void:
 	dispatch_layer.size=Vector2(346,522)
 	dispatch_layer.add_theme_stylebox_override("panel",_style(PAPER,Color.TRANSPARENT,2))
 	add_child(dispatch_layer)
-	_label(Vector2(21,17),Vector2(216,43),"Turnos de despacho",22,INK,false,dispatch_layer)
-	express_toggle=_button("Exprés",Vector2(240,26),Vector2(86,35),Color("#e9dfea"),EXPRESS_INK,14,dispatch_layer)
+	dispatch_title=_label(Vector2(20,12),Vector2(302,43),"Cuadro de servicio",25,INK,false,dispatch_layer)
+	service_tab=_button("Servicios",Vector2(20,60),Vector2(154,44),GREEN,BOARD_TEXT,14,dispatch_layer)
+	service_tab.pressed.connect(func():
+		service_menu=not service_menu
+		_refresh_dispatch_menu())
+	express_toggle=_button("Exprés",Vector2(181,60),Vector2(144,44),Color("#e9dfea"),EXPRESS_INK,14,dispatch_layer)
 	express_toggle.toggle_mode=true
 	express_toggle.toggled.connect(func(enabled: bool):
 		express_selected=enabled
 		_refresh_dispatch_menu())
-	express_text=_label(Vector2(21,64),Vector2(303,26),"",12,MUTED,false,dispatch_layer)
+	express_text=_label(Vector2(21,105),Vector2(303,26),"",12,MUTED,false,dispatch_layer)
 	dispatch_list=VBoxContainer.new()
-	dispatch_list.position=Vector2(20,99)
-	dispatch_list.size=Vector2(306,347)
+	dispatch_list.position=Vector2(20,137)
+	dispatch_list.size=Vector2(306,314)
 	dispatch_list.add_theme_constant_override("separation",7)
 	dispatch_layer.add_child(dispatch_list)
 	var close:=_button("Cancelar",Vector2(20,462),Vector2(146,41),Color("#eee9d9"),INK,14,dispatch_layer)
@@ -251,11 +266,15 @@ func _open_dispatch() -> void:
 	if busy or pause_layer.visible: return
 	_cancel_drag()
 	route_layer.hide()
+	service_menu=route is Shift
 	express_selected=route is Dispatch and route.express
 	_refresh_dispatch_menu()
 	dispatch_layer.show()
 
 func _refresh_dispatch_menu() -> void:
+	dispatch_title.text="Servicios" if service_menu else "Turnos de despacho"
+	service_tab.text="Ver despacho" if service_menu else "Ver servicios"
+	express_toggle.visible=not service_menu
 	express_toggle.set_pressed_no_signal(express_selected)
 	express_toggle.text="✓ Exprés" if express_selected else "Exprés"
 	_decoration(express_toggle,EXPRESS_INK if express_selected else Color("#e9dfea"),Color("#fff9e9") if express_selected else EXPRESS_INK,14)
@@ -264,6 +283,21 @@ func _refresh_dispatch_menu() -> void:
 	for child: Node in dispatch_list.get_children():
 		dispatch_list.remove_child(child)
 		child.queue_free()
+	if service_menu:
+		express_text.text=""
+		for id in range(Shift.SERVICES.size()):
+			var service: Array=Shift.SERVICES[id]
+			var label := "%02d   %s" % [id+1,service[0]]
+			if shift_marks.has(str(id)):
+				label+="  ✓" if int(shift_marks[str(id)])<=int(Shift.BEST_MOVES[id]) else "  ·  Llegada"
+			var row := Button.new()
+			row.text=label
+			row.alignment=HORIZONTAL_ALIGNMENT_LEFT
+			row.custom_minimum_size=Vector2(304,49)
+			_decoration(row,Color("#dce8df") if shift_marks.has(str(id)) else Color("#e8e9da"),INK,14)
+			row.pressed.connect(_choose_shift.bind(id))
+			dispatch_list.add_child(row)
+		return
 	for id in range(Dispatch.JOBS.size()):
 		var job: Array=Dispatch.JOBS[id]
 		var item:=Button.new()
@@ -272,14 +306,22 @@ func _refresh_dispatch_menu() -> void:
 		item.text="%s   %s
        %d %s · %s" % ["✓" if done else str(id+1),job[0],job[3],"cambio" if job[3]==1 else "cambios","Completado" if done else briefing]
 		item.alignment=HORIZONTAL_ALIGNMENT_LEFT
-		item.custom_minimum_size=Vector2(304,49)
+		item.custom_minimum_size=Vector2(304,44)
 		_decoration(item,Color("#dce8df") if done else (Color("#eee6ef") if express_selected else Color("#e8e9da")),INK,13)
 		item.pressed.connect(_choose_dispatch.bind(id))
 		dispatch_list.add_child(item)
 
+func _choose_shift(id: int) -> void:
+	var turn:=Shift.new()
+	if turn.configure(id):
+		_start_service(turn)
+
 func _choose_dispatch(id: int) -> void:
 	var turn:=Dispatch.new()
 	if not turn.configure(id,express_selected): return
+	_start_service(turn)
+
+func _start_service(turn: Dispatch) -> void:
 	_cancel_drag()
 	dispatch_layer.hide()
 	if not (route is Dispatch):
@@ -362,13 +404,14 @@ func _refresh(message: String = "") -> void:
 	var line: Dictionary=route.spec()
 	var name_: String=line["stops"][stop]
 	var lcol:=Color(line["color"])
-	meta.text="%s %d  ·  Andén %d/2" % ["Exprés" if turn.express else "Turno",turn.job_id+1,stop-turn.first()+1] if service else "Línea %s  /  %s" % [line["badge"],"Terminal" if route.finished else "%d de 8" % (stop+1)]
+	meta.text="%s %02d   %d/%d" % ["Exprés" if turn.express else ("Servicio" if route is Shift else "Turno"),turn.job_id+1,stop-turn.first()+1,_service_end(turn)-turn.first()+1] if service else "Línea %s  /  %s" % [line["badge"],"Terminal" if route.finished else "%d de 8" % (stop+1)]
 	dispatch_button.text="Turnos"
 	route_button.text=line["badge"]
 	_decoration(route_button,lcol,Color("#fff9e9"),17)
 	title_label.text=name_
 	title_label.add_theme_font_size_override("font_size",29 if title_label.text.length()>14 else 34)
-	var can_peek: bool=(not service and stop<7) or (service and stop==turn.first())
+	var last_stop:=_service_end(turn) if service else 7
+	var can_peek: bool=stop<last_stop
 	var at:=stop+1 if peek and can_peek else stop
 	var actual_blocked:int=route.blocked()
 	var paths: Dictionary=route.preview(at)
@@ -390,7 +433,8 @@ func _refresh(message: String = "") -> void:
 		express_badge.text="≤%d: %d/%d" % [turn.express_limit(),turn.connecting_passengers() if turn.finished else turn.connection_ready_count(),turn.connecting_passengers()]
 	if service:
 		service_track.size.x=158 if turn.express else 231
-		service_track.text="%s → %s" % [line["short"][turn.first()],line["short"][turn.first()+1]]
+		var last: int=_service_end(turn)
+		service_track.text="%s → %s" % [line["short"][turn.first()],line["short"][last]]
 		tickets.text="✓" if turn.finished else "◆ %d/%d" % [turn.remaining(),turn.job()[3]]
 		tickets.tooltip_text="Cambios restantes"
 		tickets.add_theme_color_override("font_color",GREEN if turn.finished else (RUST if turn.remaining()==0 else INK))
@@ -450,15 +494,21 @@ func _refresh(message: String = "") -> void:
 		status.text="Todo listo"
 		hint.text="%d bajan antes de salir" % paths.size() if not paths.is_empty() else ""
 
+func _service_end(turn: Dispatch) -> int:
+	return turn.final_stop() if turn is Shift else turn.first()+1
+
 func _refresh_dispatch(turn: Dispatch, actual_blocked: int, shown_blocked: int, at: int, message: String) -> void:
 	var phase:=turn.phase()
 	var late:=turn.connection_late_count() if turn.express and turn.stop>turn.first() else 0
 	ready_button.disabled=phase=="load" or actual_blocked>0 or late>0
 	match phase:
 		"done":
-			status.text="Enlace a tiempo" if turn.express else "Turno resuelto"
+			if turn is Shift:
+				status.text="Servicio impecable" if turn.outlook()["badge"]==2 else "Servicio completado"
+			else:
+				status.text="Enlace a tiempo" if turn.express else "Turno resuelto"
 			hint.text="%d viajeros llegaron  ·  %d cambios" % [turn.delivered,turn.moves]
-			ready_button.text="Elegir otro turno"
+			ready_button.text="Siguiente servicio  ›" if turn is Shift and turn.job_id+1<Shift.SERVICES.size() else "Elegir otro turno"
 			ready_button.disabled=false
 			return
 		"unload":
@@ -645,8 +695,12 @@ func _depart() -> void:
 	if busy or pause_layer.visible or route_layer.visible or dispatch_layer.visible:
 		return
 	if route.finished:
-		if route is Dispatch: _open_dispatch()
-		else: _replay()
+		if route is Shift and route.job_id+1<Shift.SERVICES.size():
+			_choose_shift(route.job_id+1)
+		elif route is Dispatch:
+			_open_dispatch()
+		else:
+			_replay()
 		return
 	_cancel_drag()
 	var paths: Dictionary=route.preview(route.stop)
@@ -702,7 +756,7 @@ func _undo() -> void:
 func _record_run() -> void:
 	if route is Dispatch:
 		var id:=str(route.job_id)
-		var marks:=express_marks if route.express else dispatch_marks
+		var marks:=shift_marks if route is Shift else (express_marks if route.express else dispatch_marks)
 		marks[id]=mini(route.moves,int(marks.get(id,100)))
 		return
 	var record: Dictionary=records.get(route.line_id,{})
@@ -733,7 +787,10 @@ func _save() -> void:
 	if file==null:
 		return
 	var saved_route:=classic if route is Dispatch else route
-	file.store_string(JSON.stringify({"format":2,"route":saved_route.snapshot(),"best":best,"records":records,"checkpoints":checks,"reduced":reduced,"music":music_on,"dispatch":dispatch_marks,"connections":express_marks}))
+	var save_data := {"format":2,"route":saved_route.snapshot(),"best":best,"records":records,"checkpoints":checks,"reduced":reduced,"music":music_on,"dispatch":dispatch_marks,"connections":express_marks,"services":shift_marks,"service_cursor":-1}
+	if route is Shift:
+		save_data["service_cursor"]=mini(route.job_id+1,Shift.SERVICES.size()-1) if route.finished else route.job_id
+	file.store_string(JSON.stringify(save_data))
 	file.close()
 	DirAccess.rename_absolute(ProjectSettings.globalize_path(temp),ProjectSettings.globalize_path(SAVE_FILE))
 
@@ -747,6 +804,11 @@ func _load() -> void:
 	if not json is Dictionary or not Route._integer(json.get("format"),1,2) or not json.get("route") is Dictionary:
 		return
 	if route.restore(json["route"]):
+		resume_service=-1
+		var service_cursor: Variant=json.get("service_cursor",-1)
+		if Route._integer(service_cursor,0,Shift.SERVICES.size()-1):
+			resume_service=int(service_cursor)
+		_load_dispatch_marks(json.get("services"),shift_marks,Shift.SERVICES)
 		var saved_best: Variant=json.get("best")
 		if saved_best is float or saved_best is int:
 			best=clampi(int(saved_best),0,100000)
@@ -771,11 +833,11 @@ func _load() -> void:
 		_load_dispatch_marks(json.get("dispatch"),dispatch_marks)
 		_load_dispatch_marks(json.get("connections"),express_marks)
 
-func _load_dispatch_marks(raw: Variant, target: Dictionary) -> void:
+func _load_dispatch_marks(raw: Variant, target: Dictionary, definitions: Array = Dispatch.JOBS) -> void:
 	if not raw is Dictionary: return
-	for id in range(Dispatch.JOBS.size()):
+	for id in range(definitions.size()):
 		var mark: Variant=raw.get(str(id))
-		if Route._integer(mark,0,Dispatch.JOBS[id][3]):
+		if Route._integer(mark,0,definitions[id][3]):
 			target[str(id)]=int(mark)
 
 func _plate(bounds: Rect2, tone: Color) -> ColorRect:
