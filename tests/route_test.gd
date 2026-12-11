@@ -43,5 +43,12 @@ func _initialize() -> void:
 	expect(r.finished and r.stop == 7 and not r.depart() and not r.board(0), "Eighth stop finishes, subsequent taps cannot affect score or route")
 	r.restart()
 	expect(r.stop == 0 and r.score == 0 and r.delivered == 0 and not r.finished and r.waiting.size() == 3, "Replay clears active state and starts the same authored route")
+	r.start_route("ribera")
+	r.stop=2
+	expect(r.boarding_door(0)==5 and r.boarding_door(11)==8,"Right-only platform anchors even seats on the opposite side")
+	r.start_route("cumbre")
+	r.stop=2
+	expect(r.boarding_door(2)==3 and r.boarding_door(11)==6,"Left-only platform anchors both front and rear arrivals")
+	expect(r.boarding_door(-1)==-1 and r.boarding_door(12)==-1,"Invalid seats have no entry point")
 	print("Route checks: ", "PASS" if failures == 0 else str(failures) + " FAILED")
 	quit(0 if failures == 0 else 1)

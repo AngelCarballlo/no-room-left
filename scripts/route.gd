@@ -74,6 +74,19 @@ func allowed_doors(at: int = -1) -> Array:
 	var side: int = spec()["sides"][index]
 	return [5,8] if side==1 else ([3,6] if side==-1 else DOORS.duplicate())
 
+# Boarding keeps its existing legal rules; only the visual entry uses the closest open door.
+func boarding_door(target: int) -> int:
+	if not _valid_cell(target):
+		return -1
+	var closest: int=-1
+	var best:=100
+	for door: int in allowed_doors():
+		var distance:=absi(target%3-door%3)+absi(floori(target/3.0)-floori(door/3.0))
+		if distance<best:
+			closest=door
+			best=distance
+	return closest
+
 func preview(at: int) -> Dictionary:
 	var result := {}
 	if at<stop or at>=STOPS.size():

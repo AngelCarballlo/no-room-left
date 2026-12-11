@@ -103,7 +103,10 @@ func tap(index: int) -> void:
 
 func advance() -> void:
 	game.ready_button.pressed.emit()
-	await _settle(11)
+	for _i in range(21):
+		await RenderingServer.frame_post_draw
+		if not game.busy:
+			break
 
 func _settle(count: int) -> void:
 	for _i in range(count):

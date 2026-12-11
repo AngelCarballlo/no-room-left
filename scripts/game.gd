@@ -75,6 +75,7 @@ func _build_ui() -> void:
 	var pause := _button("Ⅱ",Vector2(324,50),Vector2(43,43),Color("#fff8e4"),INK,21)
 	pause.tooltip_text = "Pausa y ajustes"
 	pause.pressed.connect(func():
+		if busy: return
 		_cancel_drag()
 		pause_layer.visible = true)
 	track=RailMap.new()
@@ -352,7 +353,7 @@ func _tap(index: int) -> void:
 	if selected>=0 and route.move(selected,index):
 		carriage.relocate(selected,index,reduced)
 	elif selected_queue>=0 and route.board(index,selected_queue):
-		carriage.place(index,route.cells[index],reduced)
+		carriage.place(index,route.cells[index],route.boarding_door(index),reduced)
 	else:
 		return
 	history.push_back(before)
@@ -369,7 +370,7 @@ func _depart() -> void:
 		_replay()
 		return
 	_cancel_drag()
-	var doors: Array = route.exits()
+	var paths: Dictionary=route.preview(route.stop)
 	if not route.depart():
 		_refresh("Hay viajeros atrapados")
 		return
@@ -379,16 +380,20 @@ func _depart() -> void:
 	selected_queue=0 if route.waiting.size() else -1
 	if route.finished:
 		_record_run()
-	for option: Array in doors:
-		carriage.exit_pair(option[0],option[1],reduced)
+	var animation:=0.0
+	var leaving_order:=0
+	for i: int in paths:
+		animation=maxf(animation,carriage.exit_route(paths[i],reduced,minf(.075,.019*leaving_order)))
+		leaving_order+=1
 	_save()
-	_refresh()
-	_lock(.30)
-
-func _lock(duration: float) -> void:
+	if reduced or animation==0.0:
+		_refresh()
 	if not reduced:
 		busy=true
-		get_tree().create_timer(duration).timeout.connect(func(): busy=false)
+		get_tree().create_timer(maxf(.30,animation)).timeout.connect(func():
+			busy=false
+			if animation>0.0:
+				_refresh())
 
 func _undo() -> void:
 	if busy or history.is_empty() or pause_layer.visible or route_layer.visible:

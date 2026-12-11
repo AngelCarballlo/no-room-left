@@ -211,15 +211,37 @@ func preview_drop(index: int) -> void:
 	if index>=0:
 		drop_marker.position=spot(index)+Vector3(0,.067,0)
 
-func place(index: int, dest: int, quiet: bool) -> void:
-	var p := _figure(dest,index)
-	pawns[index] = p
-	var end := spot(index)
+# Two logical door cells per side share the center opening in the 3D carriage.
+func _threshold(door: int) -> Array[Vector3]:
+	var side:=signf(spot(door).x)
+	return [Vector3(side*1.52,1.49,0.0),Vector3(side*1.95,1.35,0.0),
+		Vector3(side*2.23,.86,0.0),Vector3(side*2.78,.49,0.0)]
+
+func arrival_points(index: int, door: int) -> Array[Vector3]:
+	var end:=spot(index)
+	var points:=_threshold(door)
+	points.reverse()
+	points.append(Vector3(0,1.49,0))
+	points.append(Vector3(0,1.49,end.z))
+	points.append(end)
+	return points
+
+func exit_points(cells: Array) -> Array[Vector3]:
+	var points: Array[Vector3]=[]
+	for cell: int in cells:
+		points.append(spot(cell))
+	points.append_array(_threshold(cells.back()))
+	return points
+
+func place(index: int, dest: int, door: int, quiet: bool) -> void:
+	var p:=_figure(dest,index)
+	pawns[index]=p
 	if quiet:
-		p.position = end
+		p.position=spot(index)
 		return
-	p.position = Vector3(2.8,.49,0)
-	_slide(p,end,.21)
+	var path:=arrival_points(index,door)
+	p.position=path[0]
+	_travel(p,path,.37)
 
 func relocate(old: int, index: int, quiet: bool) -> void:
 	if not pawns.has(old):
@@ -229,23 +251,53 @@ func relocate(old: int, index: int, quiet: bool) -> void:
 	pawns[index] = p
 	_stop_slide(p)
 	if quiet:
-		p.position = spot(index)
+		p.position=spot(index)
+	elif absf(p.position.x)>1.48 and absf(p.position.z)<.12:
+		# A quick second move can retarget a traveler still on the steps. Do not cut through the wall.
+		var path:=arrival_points(index,3 if p.position.x<0.0 else 5)
+		while path.size()>1 and absf(path[0].x)>=absf(p.position.x):
+			path.pop_front()
+		path.push_front(p.position)
+		_travel(p,path,.28)
 	else:
 		_slide(p,spot(index),.18)
 
-func exit_pair(index: int, door: int, quiet: bool) -> void:
+func exit_route(cells: Array, quiet: bool, delay: float) -> float:
+	var index: int=cells[0]
 	if not pawns.has(index):
-		return
-	var p: Node3D = pawns[index]
+		return 0.0
+	var p:Node3D=pawns[index]
 	pawns.erase(index)
 	_stop_slide(p)
 	if quiet:
 		p.queue_free()
-	else:
-		var t := p.create_tween()
-		t.tween_property(p,"position",Vector3(signf(spot(door).x)*3.25,.5,0),.28).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
-		t.parallel().tween_property(p,"scale",Vector3.ONE*.65,.28)
-		t.tween_callback(p.queue_free)
+		return 0.0
+	var duration:=.31+minf(.15,.024*(cells.size()-1))
+	_travel(p,exit_points(cells),duration,delay,true)
+	return delay+duration
+
+func _travel(p: Node3D, path: Array[Vector3], duration: float, delay:=0.0, leaves:=false) -> void:
+	var t:=p.create_tween()
+	slides[p]=t
+	if delay>0.0:
+		t.tween_interval(delay)
+	var points: Array[Vector3]=path.duplicate()
+	points[0]=p.position
+	var length:=0.0
+	for i in range(1,points.size()):
+		length+=points[i-1].distance_to(points[i])
+	for i in range(1,points.size()):
+		var distance:=points[i-1].distance_to(points[i])
+		if distance<.001:
+			continue
+		var segment:=duration*distance/maxf(length,.001)
+		t.tween_property(p,"position",points[i],segment)
+		if leaves and i==points.size()-1:
+			t.parallel().tween_property(p,"scale",Vector3.ONE*.83,segment)
+	t.tween_callback(func():
+		slides.erase(p)
+		if leaves:
+			p.queue_free())
 
 func _stop_slide(p: Node3D) -> void:
 	if slides.has(p):
@@ -365,10 +417,11 @@ func show_flow(paths: Dictionary, obstructions: Array, doors: Array, next: bool)
 			mark.billboard=BaseMaterial3D.BILLBOARD_ENABLED
 			marks.add_child(mark)
 			continue
-		var points: Array[Vector3]=[]
-		for cell: int in step:
-			points.append(Vector3(spot(cell).x,1.74,spot(cell).z))
-		points.append(Vector3(signf(points.back().x)*2.34,1.49,0))
+		var points:=exit_points(step)
+		points.resize(step.size()+2)
+		for j in range(points.size()):
+			var pos:=points[j]
+			points[j]=pos+Vector3(0,.19,0)
 		for q in range(points.size()-1):
 			for n in range(1,5):
 				var t:=float(n)/5
