@@ -19,6 +19,7 @@ func _run() -> void:
 	_expect(game.route is Shift and game.route.job_id==0,"Starts on the first through service")
 	_expect(game.view.get_rect()==Rect2(Vector2.ZERO,game.size),"Rendered world extends to every viewport edge")
 	_expect(game.route.phase()=="unload" and not game.ready_button.disabled,"First move is opening the right platform")
+	_check_clearance()
 	await _snapshot("01-arrival")
 	game.reduced=true
 	_press(game.ready_button)
@@ -68,16 +69,73 @@ func _run() -> void:
 		_press(game.dispatch_button)
 	_press(game.dispatch_layer.get_child(game.dispatch_layer.get_child_count()-1))
 	_expect(not (game.route is Shift) and game.route.stop==0,"Leaving service restores the original Classic checkpoint")
+	root.size=Vector2i(320,692)
+	await _settle(4)
+	_check_clearance()
 	root.size=Vector2i(320,568)
 	await _settle(4)
+	_check_clearance()
 	_expect(game.ready_button.is_visible_in_tree() and game.view.get_rect()==Rect2(Vector2.ZERO,game.size),"320-pixel portrait retains the departure and full viewport")
 	await _snapshot("06-narrow")
 	root.size=Vector2i(390,926)
 	await _settle(4)
 	_expect(game.ready_button.position.y>800 and game.view.get_rect()==Rect2(Vector2.ZERO,game.size),"A tall screen extends the world and sends the action to the thumb")
+	_check_clearance()
 	await _snapshot("07-tall")
+	if Shift.new().has_method("is_paired"):
+		await _paired_proof()
 	print("Playable wayfinding UI: ", "PASS" if failures==0 else "FAIL")
 	quit(0 if failures==0 else 1)
+
+func _check_clearance() -> void:
+	var controls: Array[Control]=[game.route_button,game.dispatch_button,game.peek_button,game.undo,game.ready_button]
+	for chip in game.pending.get_children():
+		controls.push_back(chip)
+	for cell in range(12):
+		var screen: Vector2=_position(cell)
+		for control in controls:
+			if not control.is_visible_in_tree():
+				continue
+			var local := control.get_global_transform_with_canvas().affine_inverse()*screen
+			_expect(not Rect2(Vector2.ZERO,control.size).has_point(local),"HUD never covers projected seat %d" % cell)
+
+func _paired_proof() -> void:
+	root.size=Vector2i(390,844)
+	await _settle(4)
+	_press(game.dispatch_button)
+	_press(game.service_tab)
+	_press(game.dispatch_list.get_child(4))
+	_tap_board(5)
+	_tap_board(9)
+	_press(game.ready_button)
+	_tap_board(7)
+	_press(game.pending.get_child(1))
+	_tap_board(4)
+	_tap_board(6)
+	_tap_board(5)
+	_press(game.pending.get_child(0))
+	_tap_board(6)
+	_press(game.ready_button)
+	_press(game.ready_button)
+	var pair_present: bool=game.route.phase()=="load" and game.route.is_paired(0)
+	_expect(pair_present,"Real Muelle arrival shows an active paired party")
+	if not pair_present:
+		return
+	var before:Dictionary=game.route.snapshot()
+	_expect(game.pending.get_child_count()==1 and game.pending.get_child(0).get_child(0).text.contains("×2"),"Two linked travelers produce one paired ticket")
+	var isolated:=_position(8)
+	_touch(isolated,true)
+	_expect(game.forecast_hint.contains("2 plazas juntas"),"An isolated seat names the actual constraint")
+	_touch(isolated,false)
+	_expect(game.route.snapshot()==before,"Single-seat release cannot board half of a party")
+	var valid:=_position(5)
+	_touch(valid,true)
+	_expect(game.second_seat_marker.visible and game.carriage.drag_target==5 and game.route.snapshot()==before,"Hold previews both eligible seats without placing either")
+	await _snapshot("08-paired-tickets")
+	_touch(valid,false)
+	_expect(game.route.waiting.is_empty() and game.carriage.pawns.has(4) and game.carriage.pawns.has(5) and not game.second_seat_marker.visible,"One release animates both seats and clears the marker")
+	_press(game.undo)
+	_expect(game.route.snapshot()==before and game.pending.get_child_count()==1,"Undo restores the linked pair as one ticket")
 
 func _position(cell: int) -> Vector2:
 	var high:=.14 if game.route.cells[cell]<0 else .43
