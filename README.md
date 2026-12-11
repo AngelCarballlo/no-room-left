@@ -1,64 +1,31 @@
 # No Room Left
 
-<img src="media/cover.png" width="144" alt="Vagón rojo de No Room Left con viajeros en su interior">
+**Un vagón, varias paradas y solo un puñado de cambios de asiento.**
 
-**Ocho paradas por línea. ¿Quién se baja primero?**
+[**Jugar en el navegador**](https://gherkin-games.cream-raven-3881.chatgpt.site/play/no-room-left/)
 
-Si colocas a alguien que viaja hasta la última parada junto a la puerta, puede bloquear a todos los que bajan antes. Súbelos, mira el siguiente andén y deja un camino libre.
+<img src="media/service-cover.webp" width="320" alt="Vagón rojo junto al andén del Mercado durante una partida">
 
-<img src="media/mover-pasajero.gif" width="310" alt="Partida: se despeja el andén derecho para que salgan dos viajeros">
+## El primer servicio
 
-## Despacho
+1. **Abre las puertas** para que bajen quienes han llegado.
+2. **Sube a quienes esperan.** Toca a un viajero en el andén o su billete y elige un asiento. En el primer servicio, los círculos señalan plazas libres; un triángulo avisa de que esa plaza complicaría la siguiente salida.
+3. **Cierra y sal.** Si alguien no tiene paso, recoloca a quien le bloquea. **Deshacer** también recupera el andén anterior.
 
-Desde el botón **Despacho** puedes jugar seis turnos cortos con el vagón ya ocupado. Deja salir a quienes llegan antes de abrir el embarque, sube a toda la cola y prepara el siguiente andén. Tienes uno o dos cambios para las dos paradas. Al arrastrar, ves cuántos viajeros quedarían sin salida antes de gastar el cambio. Sin reloj. Puedes deshacer también un desembarque o el salto al siguiente andén: no hace falta reiniciar. Las marcas se guardan aparte; **Modo clásico** recupera tu partida anterior.
-[Ver una jugada real con el pronóstico abierto](media/despacho.jpg).
+La campaña tiene cinco servicios de tres o cuatro paradas con una reserva de cambios compartida para todo el viaje. En el último, una pareja necesita dos plazas contiguas. **Turnos** también conserva los retos Despacho, Exprés y las tres líneas clásicas con sus propios récords.
 
-### Conexión exprés
-
-Activa **Exprés** en el selector de turnos si quieres aplicar un contrato alternativo. Sube un viajero más sin ganar otro cambio de asiento. En la última parada, todos los que bajan deben estar a un máximo de dos o tres pasos de su puerta, según el turno. Una ruta libre pero demasiado larga se marca en morado; arrastra para comprobar cuántos cumplirían el límite antes de mover. El turno se puede deshacer y sus marcas son independientes.
-[Pronóstico de una jugada real](media/expres.jpg).
-
-## Tres líneas
-
-| Línea | Qué cambia | Meta de dominio |
-| :--- | :--- | :--- |
-| **1 · Paseo del Sol** | Las dos puertas abren en todas las paradas. | 15 viajeros, hasta 3 cambios. |
-| **2 · Trasbordo de Ribera** | En algunos andenes solo abre la izquierda o la derecha. | 17 viajeros, hasta 4 cambios. |
-| **3 · Expreso a Cumbre** | Las primeras paradas concentran viajeros que recorren casi toda la línea. | 16 viajeros, hasta 3 cambios. |
-
-No hay reloj. Recolocar un pasajero aumenta el contador de cambios; subirlo por primera vez no. Cada viajero que llega suma **100 puntos**. Ante empate en puntos, el récord de cada línea favorece menos cambios. Cambia de línea tocando el número de arriba para dejar una partida y retomarla más tarde.
-
-## Antes de cerrar
-
-- El **símbolo** de cada pasajero coincide con su parada. Toca un viajero del andén y un hueco para subirlo. Entrará por el lado abierto; al bajar recorrerá el camino marcado hasta la salida.
-- Arrastra a un viajero del vagón hasta otro hueco: el hueco se [resalta antes de soltar](media/arrastre.png). También puedes tocar primero al viajero y luego el hueco.
-- Las **rayas** marcan la puerta cerrada. La **cruz** señala al pasajero sin salida; los **aros ocres**, a quienes le cortan el paso. La línea punteada indica un camino libre.
-- **Ver siguiente** calcula el andén y las salidas de la próxima parada para quienes ya van a bordo. Si subes a otra persona, vuelve a mirar.
-- **Deshacer** revierte movimientos y embarques de la parada actual hasta que cierres las puertas. Puedes dejar gente en el andén, pero no contará como entregada.
-
-| Embarque al sol | Salida bloqueada | Previsión en la nieve | Dominio de Cumbre |
+| Deja bajar | Consulta la próxima salida | Sube a una pareja | Completa el servicio |
 | :---: | :---: | :---: | :---: |
-| <img src="media/01-sol.png" width="180" alt="Partida de Ribera: embarque al sol junto a un quiosco"> | <img src="media/02-lluvia.png" width="180" alt="En Mercado llueve y dos viajeros quedan bloqueados por el lado cerrado"> | <img src="media/03-nieve.png" width="180" alt="Vagón nevado y previsualización del andén siguiente"> | <img src="media/04-terminal.png" width="180" alt="Resumen de Cumbre con todos los pasajeros y marca personal"> |
+| <img src="media/service-start.webp" width="180" alt="Mercado con pasajeros listos para bajar"> | <img src="media/service-forecast.webp" width="180" alt="El pronóstico indica si alguien quedaría sin salida"> | <img src="media/service-pair.webp" width="180" alt="Dos plazas contiguas para un billete doble"> | <img src="media/service-complete.webp" width="180" alt="Resultado del servicio al llegar a la última parada"> |
 
-El vagón tiene acabados mates y el andén cambia de materiales e iluminación con el tiempo. Los viajeros caminan y giran al cruzar la puerta abierta.
+<img src="media/service-departure.gif" width="250" alt="Animación real: los viajeros cruzan por la puerta que da al andén y el vagón se pone en marcha">
 
-Imágenes y GIF capturados de partidas en Godot. No son capturas de iPhone. Sol, lluvia y nieve cambian el paisaje y la música, nunca las reglas. El ajuste de movimiento reducido desactiva precipitación y desplazamientos, sin perder las marcas de decisión.
+Capturas de Godot. El andén se dibuja detrás de la interfaz, el vagón sale y llega físicamente y los viajeros usan la puerta que toca. Sol, lluvia y nieve cambian el entorno y la música. **Movimiento reducido** elimina esos desplazamientos sin cambiar el puzle.
 
-## Ejecutar y probar
+## Desarrollo
 
-1. Abre `project.godot` con **Godot 4.8 estable**, usa Compatibility y pulsa **F5**. Desde terminal, importa una vez con `godot --headless --path . --editor --import --quit` y luego ejecuta `godot --path .`
-2. Pruebas: `godot --headless --path . --script tests/route_test.gd`, `tests/depth_test.gd` y `tests/mastery_test.gd` con el mismo prefijo. Los recorridos de prueba demuestran que los objetivos de las tres líneas son alcanzables.
-3. Guardado real aislado (Linux): `XDG_DATA_HOME="$(mktemp -d)" godot --headless --path . --script tests/save_test.gd`
-4. Capturas con escritorio gráfico: `godot --path . --fixed-fps 30 --script tools/capture.gd -- --capture`.
-
-**Stack:** Godot 4.8 estable, GDScript y vagón original de Blender convertido a glTF. Partidas y marcas en JSON local. Sin cuentas, base de datos, servidor ni conexión.
-
-**Estado:** jugable en escritorio. La exportación a iPhone sigue pendiente de prueba, firma y revisión; requiere macOS/Xcode y Apple Developer. El modelo previsto es gratis con anuncios entre partidas; el SDK no está integrado.
-
-### Ventanas y andenes
-
-Banda sonora original sin conexión. Sol usa un piano de fieltro con escobillas; lluvia baja el pulso y oscurece la armonía; nieve deja espacio entre acordes y campanas. Las líneas tienen señales melódicas propias. La música se cruza entre biomas y se puede apagar en Pausa. Los archivos Ogg están incluidos y se regeneran con `python tools/render_score.py` (NumPy y ffmpeg solo para regenerarlos).
-
-## In English
-
-A 3D subway puzzle about who gets off first. Three replayable lines, changing platforms and separate local bests. Read the next platform before you fill the carriage.
+- **Godot 4.8 estable**, GDScript y vagón original glTF. Renderer Compatibility. El export web usa la plantilla 4.7.2 de la compilación automatizada.
+- Importar: `godot --headless --path . --editor --import --quit`. Jugar: F5 o `godot --path .`.
+- Nativo: pausas, marcas y servicio en curso en un JSON local. Web: última compilación pública y partida nueva al abrir, sin login.
+- Sonido original: `python3 tools/render_rail_cues.py` para los efectos; `tools/render_score.py` para la banda sonora. [Licencia de las fuentes](assets/wayfinding/LICENSE-DejaVu.txt).
+- Sigue pendiente la distribución firmada y la comprobación en iPhone físico.
