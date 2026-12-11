@@ -6,6 +6,14 @@ const MARKS := ["•","◒","●","◆","▲","■","✚","✦"]
 const SEAT_X := [-1.25, 0.0, 1.25]
 const SEAT_Z := [-3.10, -1.62, 1.62, 3.10]
 
+# Matte baked-enamel model: cool metal, warm worn fabric and quiet floor values.
+const CARRIAGE_FINISH := {
+	"sand":"#69665b","track":"#484c4e","steel":"#525d65","sole":"#32404a","darkblue":"#263947",
+	"tomato":"#a64337","floor":"#b9a78a","aisle":"#817b69","window":"#60818e","powder":"#799b92",
+	"blush":"#ba7455","cream":"#d4c2a4","lemon":"#c89b5b","tilecream":"#c0ab8e","button":"#bd914b",
+	"seat":"#c1945e","seatback":"#87634b"
+}
+
 var camera: Camera3D
 var car: Node3D
 var exterior: Node3D
@@ -17,12 +25,14 @@ var clouds: CPUParticles3D
 var material_cache := {}
 var biome := -1
 var slides: Dictionary = {}
+var gait: Dictionary = {}
 var drop_marker: MeshInstance3D
 var drag_target := -1
 
 func _ready() -> void:
 	car = CAB.instantiate()
 	add_child(car)
+	_finish_shell(car)
 	marks = Node3D.new()
 	add_child(marks)
 	drop_marker=_cylinder(self,Vector3.ZERO,.29,.038,Color("#398457"),28)
@@ -40,7 +50,7 @@ func _ready() -> void:
 	ambient.background_mode = Environment.BG_CLEAR_COLOR
 	ambient.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	ambient.ambient_light_color = Color("#fff3d4")
-	ambient.ambient_light_energy = .54
+	ambient.ambient_light_energy = .40
 	environment_node.environment = ambient
 	add_child(environment_node)
 	key = DirectionalLight3D.new()
@@ -48,13 +58,46 @@ func _ready() -> void:
 	key.light_color = Color("#fff1d0")
 	key.light_energy = 1.14
 	key.shadow_enabled = true
-	key.directional_shadow_max_distance = 36.0
+	key.directional_shadow_max_distance = 28.0
 	add_child(key)
 	var fill := DirectionalLight3D.new()
 	fill.rotation_degrees = Vector3(-36, 152, 15)
 	fill.light_color = Color("#cddcf0")
-	fill.light_energy = .20
+	fill.light_energy = .13
 	add_child(fill)
+	set_process(false)
+
+func _process(dt: float) -> void:
+	for passenger: Node3D in gait.keys():
+		var walk: Array=gait[passenger]
+		var step: Vector3=passenger.position-walk[0]
+		var direction:=Vector2(step.x,step.z)
+		walk[0]=passenger.position
+		if direction.length_squared()<.00002:
+			continue
+		var amount:=1.0-exp(-maxf(dt,0)*26.0)
+		passenger.rotation.y=lerp_angle(passenger.rotation.y,atan2(direction.x,direction.y),amount)
+		walk[1]=float(walk[1])+minf(dt,.06)*TAU*5.2
+		_pose(passenger,sin(walk[1]))
+
+func _pose(passenger: Node3D, step: float) -> void:
+	var rig: Array=passenger.get_meta("rig")
+	var body: Node3D=rig[0]
+	body.position.y=absf(step)*.055
+	for i in range(2):
+		var leg: Node3D=rig[i+1]
+		var arm: Node3D=rig[i+3]
+		var stride:=step*(1 if i==0 else -1)
+		leg.position.z=stride*.17
+		leg.position.y=maxf(0.0,stride)*.09
+		arm.rotation.x=stride*.36
+
+func _rest(passenger: Node3D) -> void:
+	if not gait.erase(passenger):
+		return
+	_pose(passenger,0.0)
+	passenger.rotation_degrees.y=-10.0
+	set_process(not gait.is_empty())
 
 static func variant(stop: int) -> int:
 	if stop < 2: return 0
@@ -79,53 +122,89 @@ func weather(stop: int, quiet: bool) -> void:
 		clouds.emitting = not quiet
 		clouds.visible = not quiet
 
+func _finish_shell(piece: Node) -> void:
+	if piece is MeshInstance3D:
+		var mesh_piece:=piece as MeshInstance3D
+		for surface in range(mesh_piece.mesh.get_surface_count()):
+			var mat:=mesh_piece.get_active_material(surface)
+			if mat is StandardMaterial3D and CARRIAGE_FINISH.has(mat.resource_name):
+				mesh_piece.set_surface_override_material(surface,_mat(Color(CARRIAGE_FINISH[mat.resource_name])))
+	for child in piece.get_children():
+		_finish_shell(child)
+
+func _plinth(surface: Color, edge: Color) -> void:
+	_box(exterior,Vector3(0,-.565,0),Vector3(7.78,.41,11.86),edge)
+	_box(exterior,Vector3(0,-.352,0),Vector3(7.72,.085,11.80),surface)
+	_box(exterior,Vector3(0,-.754,0),Vector3(7.81,.06,11.89),edge.darkened(.16))
+
+func _platform(tone: Color, mortar: Color) -> void:
+	_box(exterior,Vector3(-2.95,-.16,.33),Vector3(1.38,.35,9.7),tone)
+	for i in range(10):
+		_box(exterior,Vector3(-2.95,.023,-3.95+i*.90),Vector3(1.37,.012,.018),mortar)
+	_box(exterior,Vector3(-3.56,.022,.33),Vector3(.028,.014,9.66),mortar)
+
 func _sun() -> void:
-	key.light_color = Color("#ffdeae")
-	key.light_energy = .98
-	ambient.ambient_light_color = Color("#ffefcf")
-	var tan := Color("#d3ac75")
-	_box(exterior, Vector3(0,-.55,0), Vector3(7.7,.34,11.8), tan)
-	_box(exterior, Vector3(-2.95,-.16,.33), Vector3(1.35,.35,9.7), Color("#e8cca0"))
-	_box(exterior, Vector3(-2.95,.58,-4.12), Vector3(1.25,1.18,1.68), Color("#f8e5bb"))
-	_box(exterior, Vector3(-2.85,1.27,-4.12), Vector3(1.60,.20,1.97), Color("#c45e44"))
-	for i in range(4):
-		_box(exterior, Vector3(-2.57,1.38,-4.8 + .44*i), Vector3(1.01,.035,.15), Color("#f2dfb6"))
-	for i in range(3):
-		_box(exterior, Vector3(-2.31,.73,-4.62 + .44*i), Vector3(.055,.37,.31), Color("#7299a1"))
-	_tree(Vector3(3.13,0,3.25), false, Color("#a3a355"))
-	_tree(Vector3(3.13,0,-3.9), false, Color("#a3a355"))
-	_bench(Vector3(-2.87,0,2.7), Color("#a07251"))
+	key.light_color=Color("#ffe5c7")
+	key.light_energy=.78
+	ambient.ambient_light_color=Color("#eadcc4")
+	_plinth(Color("#b08e67"),Color("#7e6451"))
+	_platform(Color("#c5ab86"),Color("#a98968"))
+	var kiosk:=Vector3(-2.98,0,-4.13)
+	_box(exterior,kiosk+Vector3(0,.60,0),Vector3(1.18,1.14,1.72),Color("#c79b75"))
+	_box(exterior,kiosk+Vector3(0,1.18,0),Vector3(1.38,.16,1.91),Color("#883f39"))
+	_box(exterior,kiosk+Vector3(.604,.68,0),Vector3(.024,.47,1.24),Color("#435862"))
+	for z: float in [-.5,0.0,.5]:
+		_box(exterior,kiosk+Vector3(.624,.67,z),Vector3(.03,.54,.035),Color("#c6ae83"))
+	_box(exterior,kiosk+Vector3(.67,.44,0),Vector3(.18,.065,1.29),Color("#735746"))
+	for i in range(5):
+		var canopy:=_box(exterior,kiosk+Vector3(.78,1.05,-.62+i*.31),Vector3(.51,.053,.31),Color("#a55749") if i%2==0 else Color("#d7b78d"))
+		canopy.rotation.z=-.12
+	_tree(Vector3(3.12,0,3.25),false,Color("#8e914f"))
+	_tree(Vector3(3.17,0,-4.03),false,Color("#a39552"))
+	_bench(Vector3(-2.89,0,2.77),Color("#886650"))
+	_planter(Vector3(3.26,0,2.00),Color("#a57053"),Color("#797d51"))
 
 func _rain() -> void:
-	key.light_color = Color("#c9dcd6")
-	key.light_energy = .79
-	ambient.ambient_light_color = Color("#dfebd3")
-	_box(exterior, Vector3(0,-.55,0), Vector3(7.7,.35,11.8), Color("#89a17a"))
-	_box(exterior, Vector3(-2.95,-.16,.33), Vector3(1.40,.33,9.9), Color("#a2b193"))
-	for point: Vector3 in [Vector3(3.03,0,3.7),Vector3(-3.10,0,-4.65),Vector3(3.14,0,-3.6)]:
-		_tree(point, false, Color("#64815c"))
-	for point: Vector3 in [Vector3(3.04,.04,2.51),Vector3(2.90,.04,-2.62),Vector3(-2.60,.03,3.72)]:
-		_cylinder(exterior, point, .43, .025, Color("#5d8793"), 28).scale.z = .62
-		_cylinder(exterior, point + Vector3(.06,.018,.03), .13, .009, Color("#8ab0b1"), 24).scale.z = .7
-	for z in [-2.4,-3.72]:
-		_cylinder(exterior, Vector3(-3.30,.63,z), .045, 1.22, Color("#455777"))
-	_box(exterior, Vector3(-3.13,1.28,-3.06), Vector3(1.06,.17,1.68), Color("#415b68"))
-	_bench(Vector3(-3.10,0,-3.05), Color("#708f82"))
+	key.light_color=Color("#d2dedc")
+	key.light_energy=.65
+	ambient.ambient_light_color=Color("#c0d0ce")
+	_plinth(Color("#6f8280"),Color("#4a6364"))
+	_platform(Color("#91a09c"),Color("#6a7c7b"))
+	for point: Vector3 in [Vector3(3.03,0,3.74),Vector3(-3.17,0,-4.68),Vector3(3.17,0,-4.0)]:
+		_tree(point,false,Color("#5a735c"))
+	for point: Vector3 in [Vector3(3.07,.04,2.54),Vector3(3.12,.04,-2.62),Vector3(-2.75,.026,3.74)]:
+		_cylinder(exterior,point,.44,.026,Color("#526f79"),20).scale.z=.59
+		_cylinder(exterior,point+Vector3(.06,.018,.03),.17,.009,Color("#91a9ac"),20).scale.z=.53
+	for z: float in [-2.4,-3.87]:
+		_box(exterior,Vector3(-3.35,.67,z),Vector3(.077,1.32,.08),Color("#394e54"))
+	var shelter:=_box(exterior,Vector3(-3.12,1.35,-3.14),Vector3(1.16,.17,1.77),Color("#415c65"))
+	shelter.rotation.z=-.06
+	_box(exterior,Vector3(-3.31,.91,-3.14),Vector3(.039,.62,1.47),Color("#647f89"))
+	_box(exterior,Vector3(-3.30,1.18,-3.14),Vector3(.061,.039,1.52),Color("#a1b5b6"))
+	_box(exterior,Vector3(-2.83,1.26,-3.14),Vector3(.12,.05,.97),Color("#dbb976"))
+	_bench(Vector3(-3.18,0,-3.07),Color("#607e78"))
 	_precipitation(false)
 
 func _snow() -> void:
-	key.light_color = Color("#d8e9ff")
-	key.light_energy = .84
-	ambient.ambient_light_color = Color("#e0eef4")
-	_box(exterior, Vector3(0,-.55,0), Vector3(7.7,.35,11.8), Color("#a9c5cb"))
-	_box(exterior, Vector3(0,-.335,0), Vector3(7.62,.12,11.72), Color("#e9efed"))
-	_box(exterior, Vector3(-2.97,-.11,.20), Vector3(1.34,.33,9.92), Color("#c7dce0"))
-	for point: Vector3 in [Vector3(3.07,0,3.72),Vector3(-3.11,0,-4.52),Vector3(3.08,0,-3.72)]:
-		_tree(point, true, Color("#497260"))
-	for point: Vector3 in [Vector3(2.94,-.155,2.65),Vector3(2.68,-.125,-2.44),Vector3(-2.54,-.14,4.44)]:
-		_sphere(exterior, point, .53, Color("#f2f6f1")).scale = Vector3(1.13,.37,.8)
-	_bench(Vector3(-2.93,0,2.45), Color("#95b2b9"))
+	key.light_color=Color("#e2e8fc")
+	key.light_energy=.69
+	ambient.ambient_light_color=Color("#d2dbed")
+	_plinth(Color("#bbc8ca"),Color("#78909a"))
+	_platform(Color("#acbcc3"),Color("#8d9fa8"))
+	for point: Vector3 in [Vector3(3.06,0,3.86),Vector3(-3.2,0,-4.58),Vector3(3.13,0,-3.83)]:
+		_tree(point,true,Color("#4e6d63"))
+	for point: Vector3 in [Vector3(3.06,-.21,2.65),Vector3(3.0,-.22,-2.30),Vector3(-3.07,-.20,4.40)]:
+		_sphere(exterior,point,.55,Color("#dce4e5")).scale=Vector3(1.14,.42,.81)
+	_bench(Vector3(-2.95,0,2.64),Color("#77919a"))
+	for pos: Vector3 in [Vector3(-3.38,0,3.45),Vector3(3.39,0,-2.33)]:
+		_cylinder(exterior,pos+Vector3(0,.56,0),.043,1.12,Color("#4a5d6b"),10)
+		_box(exterior,pos+Vector3(0,1.13,0),Vector3(.22,.28,.22),Color("#d8b27d"))
+		_box(exterior,pos+Vector3(0,1.30,0),Vector3(.28,.067,.28),Color("#53646d"))
 	_precipitation(true)
+
+func _planter(pos: Vector3, clay: Color, leaves: Color) -> void:
+	_cylinder(exterior,pos+Vector3(0,.117,0),.18,.24,clay,10,.23)
+	_sphere(exterior,pos+Vector3(0,.32,0),.24,leaves).scale=Vector3(1.0,.70,.85)
 
 func _bench(p: Vector3, color: Color) -> void:
 	_box(exterior,p + Vector3(0,.35,0),Vector3(.44,.12,1),color)
@@ -149,7 +228,8 @@ func _tree(p: Vector3, snowy: bool, foliage: Color) -> void:
 func _precipitation(snow: bool) -> void:
 	clouds = CPUParticles3D.new()
 	clouds.position = Vector3(0,5.2,0)
-	clouds.amount = 65 if snow else 85
+	clouds.amount = 46 if snow else 57
+	clouds.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	clouds.lifetime = 2.4 if snow else 1.1
 	clouds.preprocess = 1.1
 	clouds.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
@@ -160,7 +240,7 @@ func _precipitation(snow: bool) -> void:
 	clouds.initial_velocity_max = 2.5 if snow else 5.2
 	clouds.gravity = Vector3(.4,-.14,0)
 	var flake := BoxMesh.new()
-	flake.size = Vector3(.055,.058 if snow else .25,.055 if snow else .035)
+	flake.size = Vector3(.072 if snow else .028,.068 if snow else .29,.064 if snow else .025)
 	flake.material = _mat(Color("#f7fcfc") if snow else Color("#b7cfd4"))
 	clouds.mesh = flake
 	exterior.add_child(clouds)
@@ -287,6 +367,8 @@ func exit_route(cells: Array, quiet: bool, delay: float) -> float:
 func _travel(p: Node3D, path: Array[Vector3], duration: float, delay:=0.0, leaves:=false) -> void:
 	var t:=p.create_tween()
 	slides[p]=t
+	gait[p]=[p.position,0.0]
+	set_process(true)
 	if delay>0.0:
 		t.tween_interval(delay)
 	var points: Array[Vector3]=path.duplicate()
@@ -304,6 +386,7 @@ func _travel(p: Node3D, path: Array[Vector3], duration: float, delay:=0.0, leave
 			t.parallel().tween_property(p,"scale",Vector3.ONE*.83,segment)
 	t.tween_callback(func():
 		slides.erase(p)
+		_rest(p)
 		if leaves:
 			p.queue_free())
 
@@ -311,6 +394,7 @@ func _stop_slide(p: Node3D) -> void:
 	if slides.has(p):
 		slides[p].kill()
 		slides.erase(p)
+	_rest(p)
 
 func _slide(p: Node3D, at: Vector3, duration: float) -> void:
 	var t := p.create_tween()
@@ -328,24 +412,37 @@ func _figure(destination: int, index: int) -> Node3D:
 	var skin: Color = [Color("#e4a77d"),Color("#b87959"),Color("#885940"),Color("#eeb89a")][(index+destination)%4]
 	var hair: Color = [Color("#542f28"),Color("#292931"),Color("#774631")][(index*2+destination)%3]
 	var coat: Color = COLORS[destination]
-	for x in [-.16,.16]:
-		_box(p,Vector3(x,.12,.02),Vector3(.24,.23,.33),dark)
-		_sphere(p,Vector3(x,.075,.075),.136,dark).scale = Vector3(1,.55,1.50)
-	_sphere(p, Vector3(0,.48,0), .33,coat).scale = Vector3(1.06,1.12,.77)
-	for x in [-.29,.29]:
-		_sphere(p,Vector3(x,.46,.01),.132,coat)
-		_sphere(p,Vector3(x,.37,.10),.078,skin)
-	_sphere(p,Vector3(0,.89,.035),.27,skin)
-	if index%3 == 0:
-		_sphere(p,Vector3(0,1.04,-.015),.257,hair).scale.y=.58
-		_box(p,Vector3(0,1.00,.20),Vector3(.52,.05,.22),hair)
-	elif index%3 == 1:
+	var body:=Node3D.new()
+	p.add_child(body)
+	var rig: Array=[body]
+	for x: float in [-.16,.16]:
+		var leg:=Node3D.new()
+		p.add_child(leg)
+		leg.position.x=x
+		_box(leg,Vector3(0,.14,.02),Vector3(.23,.25,.30),dark)
+		_sphere(leg,Vector3(0,.075,.075),.136,dark).scale=Vector3(1,.55,1.42)
+		rig.append(leg)
+	_sphere(body,Vector3(0,.48,0),.33,coat).scale=Vector3(1.06,1.12,.77)
+	_sphere(body,Vector3(0,.25,.16),.042,coat.lightened(.36))
+	for x: float in [-.29,.29]:
+		var arm:=Node3D.new()
+		body.add_child(arm)
+		arm.position=Vector3(x,.46,.01)
+		_sphere(arm,Vector3.ZERO,.132,coat)
+		_sphere(arm,Vector3(0,-.09,.09),.078,skin)
+		rig.append(arm)
+	_sphere(body,Vector3(0,.89,.035),.27,skin)
+	if index%3==0:
+		_sphere(body,Vector3(0,1.04,-.015),.257,hair).scale.y=.58
+		_box(body,Vector3(0,1.00,.20),Vector3(.52,.05,.22),hair)
+	elif index%3==1:
 		for q: Vector3 in [Vector3(.165,1.06,0),Vector3(-.16,1.05,-.02),Vector3(.02,1.13,.037)]:
-			_sphere(p,q,.141,hair)
+			_sphere(body,q,.141,hair)
 	else:
-		_sphere(p,Vector3(-.055,1.048,-.058),.256,hair).scale.y=.67
-	for x in [-.077,.077]:
-		_sphere(p,Vector3(x,.899,.278),.017,dark)
+		_sphere(body,Vector3(-.055,1.048,-.058),.256,hair).scale.y=.67
+	for x: float in [-.077,.077]:
+		_sphere(body,Vector3(x,.899,.278),.017,dark)
+	p.set_meta("rig",rig)
 	var pin := Label3D.new()
 	pin.text = MARKS[destination]
 	pin.pixel_size = .012

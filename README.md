@@ -40,6 +40,8 @@ No hay reloj. Recolocar un pasajero aumenta el contador de cambios; subirlo por 
 | :---: | :---: | :---: | :---: |
 | <img src="media/01-sol.png" width="180" alt="Partida de Ribera: embarque al sol junto a un quiosco"> | <img src="media/02-lluvia.png" width="180" alt="En Mercado llueve y dos viajeros quedan bloqueados por el lado cerrado"> | <img src="media/03-nieve.png" width="180" alt="Vagón nevado y previsualización del andén siguiente"> | <img src="media/04-terminal.png" width="180" alt="Resumen de Cumbre con todos los pasajeros y marca personal"> |
 
+El vagón tiene acabados mates y el andén cambia de materiales e iluminación con el tiempo. Los viajeros caminan y giran al cruzar la puerta abierta.
+
 Imágenes y GIF capturados de partidas en Godot. No son capturas de iPhone. Sol, lluvia y nieve cambian el paisaje y la música, nunca las reglas. El ajuste de movimiento reducido desactiva precipitación y desplazamientos, sin perder las marcas de decisión.
 
 ## Ejecutar y probar
