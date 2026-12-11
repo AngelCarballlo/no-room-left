@@ -26,6 +26,7 @@ func _run() -> void:
 	await _settle(2)
 	_expect(game.route.phase()=="load" and game.ready_button.disabled and game.pending.get_child_count()==2,"Two visible tickets and no early departure")
 	_expect(game.pending.get_child(0).get_child(0).text.contains("Muelle"),"Real ticket shows the right destination")
+	await _direct_boarding()
 	var tile:=_position(3)
 	var before: Dictionary=game.route.snapshot()
 	_touch(tile,true)
@@ -89,6 +90,57 @@ func _run() -> void:
 	print("Playable wayfinding UI: ", "PASS" if failures==0 else "FAIL")
 	quit(0 if failures==0 else 1)
 
+func _direct_boarding() -> void:
+	var checkpoint: Dictionary=game.route.snapshot()
+	var physical: Node3D=game.carriage.queue_vis.get_child(0)
+	var local: Vector2=game.carriage.camera.unproject_position(physical.global_position+Vector3(0,.45,0))
+	var waiter: Vector2=game.view.get_global_transform_with_canvas()*local
+	_touch(waiter,true)
+	_expect(game.direct_board and game.held_ticket==0,"A real platform waiter captures the gesture")
+	_drag_to(_position(3),1)
+	_touch(_position(3),false,false,1)
+	_expect(game.route.snapshot()==checkpoint and game.held_ticket==0,"A second touch cannot take ownership or drop a waiting passenger")
+	_drag_to(_position(3))
+	_expect(game.carriage.drag_target==3 and game.boarding_token.visible and game.route.snapshot()==checkpoint,"Hold forecasts the real seat without boarding")
+	await _snapshot("09-drag-waiter")
+	_touch(_position(3),false)
+	_expect(game.route.cells[3]==3 and game.route.waiting.size()==1 and not game.boarding_token.visible,"Release from the waiter boards exactly one passenger")
+	var chip: Control=game.pending.get_child(0)
+	var ticket: Vector2=chip.get_global_transform_with_canvas()*(chip.size*.5)
+	var one: Dictionary=game.route.snapshot()
+	_touch(ticket,true)
+	_drag_to(_position(4))
+	_expect(game.forecast_hint.contains("1 sin salida") and game.route.snapshot()==one,"Dragging the paper ticket shows a real warning")
+	await _snapshot("10-drag-ticket")
+	_touch(_position(4),false,true)
+	_expect(game.route.snapshot()==one and not game.direct_board and not game.boarding_token.visible,"OS touch cancel never places a passenger")
+	_touch(ticket,true)
+	_touch(ticket,false)
+	_expect(game.route.snapshot()==one and game.selected_queue==0,"Tap selects; it does not board from the ticket")
+	var second_waiter: Node3D=game.carriage.queue_vis.get_child(0)
+	var second_local: Vector2=game.carriage.camera.unproject_position(second_waiter.global_position+Vector3(0,.45,0))
+	var second_start: Vector2=game.view.get_global_transform_with_canvas()*second_local
+	var old_history: int=game.history.size()
+	_touch(second_start,true)
+	_drag_to(_position(4))
+	_touch(_position(4),false)
+	_expect(game.route.cells[4]==4 and game.route.stop==one["stop"] and game.route.phase()=="advance" and game.history.size()==old_history+1,"Warned drop is exactly one board action, never a footer action")
+	_press(game.undo)
+	_expect(game.route.snapshot()==one,"One undo reverses the warned drop")
+	_touch(ticket,true)
+	_drag_to(_position(7))
+	_touch(_position(7),false)
+	_expect(game.route.waiting.is_empty() and game.route.cells[7]==4,"Paper-ticket drag and release boards exactly the dragged traveler")
+	_press(game.undo)
+	_press(game.undo)
+	_expect(game.route.snapshot()==checkpoint,"Two direct gestures each added one undo")
+
+func _drag_to(at: Vector2,index:=0) -> void:
+	var e:=InputEventScreenDrag.new()
+	e.position=at
+	e.index=index
+	root.push_input(e,true)
+
 func _check_clearance() -> void:
 	var controls: Array[Control]=[game.route_button,game.dispatch_button,game.peek_button,game.undo,game.ready_button]
 	for chip in game.pending.get_children():
@@ -111,10 +163,12 @@ func _paired_proof() -> void:
 	_tap_board(9)
 	_press(game.ready_button)
 	_tap_board(7)
+	await _settle(2)
 	_press(game.pending.get_child(1))
 	_tap_board(4)
 	_tap_board(6)
 	_tap_board(5)
+	await _settle(2)
 	_press(game.pending.get_child(0))
 	_tap_board(6)
 	_press(game.ready_button)
@@ -131,7 +185,11 @@ func _paired_proof() -> void:
 	_touch(isolated,false)
 	_expect(game.route.snapshot()==before,"Single-seat release cannot board half of a party")
 	var valid:=_position(5)
-	_touch(valid,true)
+	await _settle(2)
+	var chip: Control=game.pending.get_child(0)
+	var ticket: Vector2=chip.get_global_transform_with_canvas()*(chip.size*.5)
+	_touch(ticket,true)
+	_drag_to(valid)
 	_expect(game.second_seat_marker.visible and game.carriage.drag_target==5 and game.route.snapshot()==before,"Hold previews both eligible seats without placing either")
 	await _snapshot("08-paired-tickets")
 	_touch(valid,false)
@@ -150,10 +208,10 @@ func _tap_board(cell: int) -> void:
 	_touch(p,true)
 	_touch(p,false)
 
-func _touch(at: Vector2, down: bool, cancelled:=false) -> void:
+func _touch(at: Vector2, down: bool, cancelled:=false, index:=0) -> void:
 	var e:=InputEventScreenTouch.new()
 	e.position=at
-	e.index=0
+	e.index=index
 	e.pressed=down
 	e.canceled=cancelled
 	root.push_input(e,true)
