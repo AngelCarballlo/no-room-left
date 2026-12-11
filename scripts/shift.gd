@@ -7,7 +7,7 @@ const SERVICES := [
 	["Andén contrario","ribera",3,1,[5,-1,3,4,-1,4,4,3,-1,6,-1,4],[[4,5],[6,6],[]]],
 	["El túnel","cumbre",1,2,[-1,-1,1,4,1,-1,5,4,3,-1,2,2],[[3,5],[5,5],[5],[]]],
 	["Último ascenso","cumbre",4,2,[5,5,-1,5,7,7,-1,6,4,4,5,7],[[7,6],[7,7],[7],[]]],
-	["Aforo completo","ribera",2,2,[4,3,5,4,2,2,3,4,-1,3,4,5],[[5,6,3],[4,4],[5],[]]],
+	["Aforo completo","ribera",2,3,[4,5,3,3,2,6,3,2,3,-1,4,6],[[4,4,3],[5,5],[5],[]],{3:5}],
 ]
 
 func configure(id: int, with_connection := false) -> bool:
@@ -56,6 +56,8 @@ func restore(data: Dictionary) -> bool:
 	var wait_data: Variant=data.get("waiting")
 	if not board_data is Array or not wait_data is Array or board_data.size()!=12 or wait_data.size()>queue_at(at).size():
 		return false
+	if wait_data.count(_paired_destination(at))==1:
+		return false
 	var manifest := [0,0,0,0,0,0,0,0]
 	for rider: int in job()[4]:
 		if rider>=0: manifest[rider]+=1
@@ -79,11 +81,48 @@ func restore(data: Dictionary) -> bool:
 
 # Same forecast coordinates as a relocation: blocked riders on this and the next platform.
 # Both previews operate on a copy; they never consume a queue place or a ticket.
+func _paired_destination(at: int) -> int:
+	if job().size()<7:
+		return -1
+	return int(job()[6].get(at,-1))
+
+func is_paired(queue_index: int) -> bool:
+	return queue_index>=0 and queue_index<waiting.size() and waiting[queue_index]==_paired_destination(stop)
+
+# An edge anchor is unambiguous. From the middle choose the left seat
+# first, and show that same actual partner when the player aims.
+func pair_partner(queue_index: int, target: int) -> int:
+	if phase()!="load" or not is_paired(queue_index) or not _valid_cell(target) or cells[target]!=EMPTY:
+		return -1
+	if target%3>0 and cells[target-1]==EMPTY:
+		return target-1
+	if target%3<2 and cells[target+1]==EMPTY:
+		return target+1
+	return -1
+
+func board(target: int, queue_index: int=0) -> bool:
+	if not is_paired(queue_index):
+		return super.board(target,queue_index)
+	var neighbor:=pair_partner(queue_index,target)
+	var destination: int=waiting[queue_index]
+	if neighbor<0 or waiting.count(destination)!=2:
+		return false
+	waiting.remove_at(queue_index)
+	waiting.erase(destination)
+	cells[target]=destination
+	cells[neighbor]=destination
+	return true
+
 func forecast_board(queue_index: int, target: int) -> Vector2i:
 	if phase()!="load" or not _valid_cell(target) or cells[target]!=EMPTY or queue_index<0 or queue_index>=waiting.size():
 		return Vector2i(-1,-1)
 	var board_after:=cells.duplicate()
 	board_after[target]=waiting[queue_index]
+	if is_paired(queue_index):
+		var partner:=pair_partner(queue_index,target)
+		if partner<0:
+			return Vector2i(-1,-1)
+		board_after[partner]=waiting[queue_index]
 	return Vector2i(blocked_on(stop,board_after),blocked_on(stop+1,board_after) if stop<final_stop() else -1)
 
 # A shift can be signed off after using its recovery margin, but mastering it

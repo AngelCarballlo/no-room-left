@@ -41,7 +41,7 @@ func _initialize() -> void:
 		if id==2 or id==3:
 			expect(continued_after,"Full length service should force attention after the opening station")
 		if id==4:
-			expect(peak==12 and service.remaining()==0, "Final pressure test fills all 12 places and uses both tickets")
+			expect(peak==12 and service.remaining()==1, "Final pressure test fills all 12 places while preserving the recovery ticket")
 	if failures==0:
 		print("Service ladder: %d certified routes, staged demands, bounded budgets, every snapshot restorable" % variants.size())
 	quit(1 if failures>0 else 0)
