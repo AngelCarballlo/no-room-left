@@ -1,36 +1,41 @@
 # No Room Left
 
-<img src="media/cover.png" width="144" alt="No Room Left: a cutaway red train with miniature passengers">
+<img src="media/cover.png" width="144" alt="Vagón rojo de No Room Left, visto desde arriba, con viajeros en el interior">
 
 **Ocho paradas. Deja libre el pasillo.**
 
-Puzle 3D para iPhone. Coloca a los viajeros, fíjate en el símbolo de su destino y hazles sitio para llegar a la puerta. En cada parada puede que tengas que mover a alguien antes de que los demás puedan bajarse. Llena el vagón si quieres mejorar tu ronda, pero deja margen para la siguiente parada.
+Puzle 3D de metro para jugar sin internet. Sube a los viajeros, mira dónde se bajan y déjales una salida. ¿Metes a uno más o guardas un hueco para la siguiente parada?
 
-La ruta empieza al sol en la ciudad, pasa por un tramo verde bajo la lluvia y acaba entre pinos y nieve. El tiempo cambia el paisaje, no las reglas.
+<img src="media/mover-pasajero.gif" width="300" alt="Partida de No Room Left: un pasajero se mueve y libera la salida de Mercado">
 
-## Una jugada
+## En marcha
 
-<img src="media/mover-pasajero.gif" width="300" alt="Prueba de animación 3D: un pasajero sale del pasillo y se mueve al asiento verde">
-
-La figura recorre el vagón hasta el asiento libre. Es una prueba de animación de la escena 3D, no una partida grabada.
-
-## Cuatro vistas del juego
-
-| Embarque al sol | Trasbordo con lluvia | Parada en la nieve | Mapa de la ruta |
+| Paseo del Sol | Mercado | Estación Nevada | Terminal |
 | :---: | :---: | :---: | :---: |
-| <img src="media/01-sol.png" width="200" alt="Paseo del Sol: vagón abierto al sol, dos viajeros esperan en el andén"> | <img src="media/02-lluvia.png" width="200" alt="Mercado: cielo lluvioso, andén verde y un pasajero bloqueando la salida"> | <img src="media/03-nieve.png" width="200" alt="Estación Nevada: pinos nevados junto al vagón y el pasillo despejado"> | <img src="media/04-ruta.png" width="200" alt="Mapa de la línea que enlaza los entornos urbano, verde y nevado"> |
+| <img src="media/01-sol.png" width="180" alt="Embarque al sol junto a un quiosco"> | <img src="media/02-lluvia.png" width="180" alt="Vagón con la salida bloqueada bajo la lluvia"> | <img src="media/03-nieve.png" width="180" alt="Parada nevada entre pinos con la salida libre"> | <img src="media/04-terminal.png" width="180" alt="Resultado y mejor marca al llegar a Terminal"> |
 
-Son bocetos de interfaz hechos con renders originales de Blender. La portada es un candidato a icono. Las capturas de la App Store se harán en un iPhone con el juego implementado.
+Las cuatro capturas y el GIF salen de una partida del prototipo Godot. No son capturas de iPhone. El sol, la lluvia y la nieve cambian el paisaje, no las reglas.
 
-## Stack previsto
+## Cómo jugar
 
-- **Godot 4 y GDScript:** juego 3D, controles táctiles y lógica del puzle. Pruebas iniciales en Windows; exportación y firma para iPhone con macOS y Xcode.
-- **Blender:** modelos originales del vagón, viajeros y escenarios. En `design/` están la escena de lluvia editable con la animación y el generador de escenarios.
-- **JSON local:** partidas y récords en el dispositivo. Sin cuentas, servidor ni base de datos.
-- **Gratis:** los anuncios se plantean solo entre partidas y no están integrados todavía. En modo avión o si no se carga un anuncio, se puede jugar igual.
+1. Elige a un viajero del andén y toca un hueco del vagón. La forma que lleva indica su parada.
+2. Si alguien no tiene salida, toca al viajero que estorba y luego a un hueco verde. Puedes deshacer la última jugada antes de cerrar las puertas.
+3. Cierra las puertas para continuar. Puedes dejar viajeros esperando si prefieres guardar espacio. Cada viajero que llegue a su parada suma 100 puntos.
 
-**Estado:** diseño y prototipo visual. Aún no hay un juego jugable ni ficha publicada.
+La partida, el récord y el ajuste de movimiento reducido se guardan en tu dispositivo.
+
+## Ejecutar y probar
+
+- Abre `project.godot` con **Godot 4.7**, usa el renderizador Compatibility y pulsa **F6** desde `main.tscn` o **F5** desde el editor.
+- Desde un terminal: `godot --path .`
+- Pruebas de reglas: `godot --headless --path . --script tests/route_test.gd`
+- Prueba del guardado en un perfil temporal (Linux): `XDG_DATA_HOME="$(mktemp -d)" godot --headless --path . --script tests/save_test.gd`
+- Capturas reproducibles con la app renderizando en un escritorio gráfico: `godot --path . --fixed-fps 30 --script tools/capture.gd -- --capture`
+
+**Stack:** Godot 4.7 y GDScript; vagón original de Blender convertido a glTF; estado en JSON local. No requiere cuenta, servidor, base de datos ni conexión.
+
+**Estado:** primera versión jugable de escritorio, preparada para continuar la adaptación a iPhone. Aún no se ha firmado ni probado en iOS. Exportar a iPhone requiere macOS, Xcode y la cuenta de Apple Developer. El modelo previsto es gratuito con anuncios entre partidas; no hay SDK publicitario integrado en esta versión.
 
 ## In English
 
-A 3D subway puzzle about seating passengers without blocking their exit. Eight stops take you from a sunny city to a rainy stretch and a snowy station. Play offline; progress stays on the device.
+A 3D subway puzzle about seating passengers without blocking their exit. Ride eight stops through sun, rain, and snow. Your run and personal best stay on your device.

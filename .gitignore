@@ -1,0 +1,8 @@
+.godot/
+build/
+.design-renders/
+*.tmp
+*.p12
+*.mobileprovision
+.env*
+*.ipa
