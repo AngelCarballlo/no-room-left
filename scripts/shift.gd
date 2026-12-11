@@ -4,6 +4,8 @@ extends "res://scripts/dispatch.gd"
 # Los índices de los destinos son los de la línea; un tren puede seguir tras el relevo.
 const SERVICES := [
 	["Primer relevo","ribera",2,1,[-1,4,3,-1,-1,2,-1,-1,5,-1,4,5],[[3,4],[4,4],[]]],
+	["Andén contrario","ribera",3,1,[5,-1,3,4,-1,4,4,3,-1,6,-1,4],[[4,5],[6,6],[]]],
+	["El túnel","cumbre",1,2,[-1,-1,1,4,1,-1,5,4,3,-1,2,2],[[3,5],[5,5],[5],[]]],
 ]
 
 func configure(id: int, with_connection := false) -> bool:
