@@ -15,6 +15,8 @@ func _exercise() -> void:
 	root.size=Vector2i(390,844)
 	root.add_child(game)
 	await process_frame
+	game.testing=true
+	game._choose_shift(0)
 	if not game.has_method("_boarding_guidance"):
 		expect(false,"the playable service gives direct safe-seat hints before the first move")
 		quit(1)

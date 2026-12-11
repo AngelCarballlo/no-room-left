@@ -23,6 +23,8 @@ func exercise() -> void:
 	game=load("res://main.tscn").instantiate()
 	root.add_child(game)
 	await process_frame
+	game.testing=true
+	game._choose_shift(0)
 	if not game.carriage.has_method("gate_point"):
 		expect(false,"one can interact with the real open platform, not only the footer")
 		quit(1)
