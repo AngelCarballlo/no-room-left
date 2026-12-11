@@ -1,0 +1,6 @@
+# Through service
+No Room Left's best moments are when an attractive placement now blocks an exit later. Empty Classic starts rarely force that choice, and previous dispatch jobs finish before a plan can be tested across a second change of platforms. Make staffed, short through services the immediate new-game experience. Keep Classic, original Dispatch and Exprés accessible and untouched.
+
+We considered generated boards (more variety but poor difficulty visibility) and a timer (more pressure but hurts touch/readability). Authored sequences let the service teach one idea at a time: placement, platform switching, saving a move for later, and a crowded transfer. No real-time limit. Waiting or moving the camera does not cost anything.
+
+A service starts mid-route with people aboard. At each station, the conductor must unload due riders who can reach the open doors, take the entire queue, then leave. Cues, current/next forecast and finite relocation tickets expose the cost before committing. A single undo can cross the station boundary; mastery is about avoiding moves, not perfect reaction times. Existing saves remain unchanged; service marks are separate. Tests advance the real model, prove solutions and recoverable wrong moves, and supplement them with a native touch-flow check.
