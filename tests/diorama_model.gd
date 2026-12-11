@@ -58,5 +58,15 @@ func exercise() -> void:
 	expect(absf(rig[1].position.z-rig[2].position.z)>.1 and (rig[1].position.y<.03 or rig[2].position.y<.03),"Alternating steps include a planted support foot")
 	scene._pose(walker,0.0,true)
 	expect(is_zero_approx(rig[1].position.z) and is_zero_approx(rig[2].position.z),"Reversing or reducing movement settles to authentic idle")
+	scene.weather(3,false)
+	expect(scene.has_method("weather_regions"),"Rain knows which part of the picture is board versus atmosphere")
+	if failures>0:
+		quit(1)
+		return
+	var rain: Array=scene.weather_regions()
+	expect(rain.size()==2 and rain[0].position.x+rain[0].emission_box_extents.x<-2.0 and rain[1].position.x-rain[1].emission_box_extents.x>2.0,"Rain falls on the railside, not across the seats")
+	scene.weather(3,true)
+	for field: CPUParticles3D in rain:
+		expect(not field.visible and not field.emitting,"Quiet mode disables every decorative emitter")
 	print("Diorama model checks: ", "PASS" if failures==0 else "FAILED")
 	quit(0 if failures==0 else 1)

@@ -31,6 +31,9 @@ var marks: Node3D
 var key: DirectionalLight3D
 var ambient: Environment
 var clouds: CPUParticles3D
+var fields: Array[CPUParticles3D]=[]
+var bank_ripples: Array[MeshInstance3D]=[]
+var water_clock:=0.0
 var material_cache := {}
 var biome := -1
 var slides: Dictionary = {}
@@ -87,6 +90,12 @@ func _ready() -> void:
 	set_process(false)
 
 func _process(dt: float) -> void:
+	if not motion_reduced and not bank_ripples.is_empty():
+		water_clock+=minf(dt,.06)
+		for i in range(bank_ripples.size()):
+			var size:=fposmod(water_clock*.48+float(i)*.27,1.0)*.62+.23
+			bank_ripples[i].scale.x=size
+			bank_ripples[i].scale.z=size*.58
 	for passenger: Node3D in gait.keys():
 		var walk: Array=gait[passenger]
 		var step: Vector3=passenger.position-walk[0]
@@ -145,12 +154,18 @@ func _rest(passenger: Node3D) -> void:
 		return
 	_pose(passenger,0.0,true)
 	passenger.rotation_degrees.y=-10.0
-	set_process(not gait.is_empty())
+	_update_ticks()
 
 static func variant(stop: int) -> int:
 	if stop < 2: return 0
 	if stop < 5: return 1
 	return 2
+
+func _update_ticks() -> void:
+	set_process(not gait.is_empty() or (not motion_reduced and not bank_ripples.is_empty()))
+
+func weather_regions() -> Array[CPUParticles3D]:
+	return fields.duplicate()
 
 func weather(stop: int, quiet: bool) -> void:
 	var previous:=station_index
@@ -168,14 +183,19 @@ func weather(stop: int, quiet: bool) -> void:
 			exterior.queue_free()
 		exterior = Node3D.new()
 		add_child(exterior)
-		clouds = null
+		clouds=null
+		fields.clear()
+		bank_ripples.clear()
 		match biome:
 			0: _sun()
 			1: _rain()
 			2: _snow()
-	if is_instance_valid(clouds):
-		clouds.emitting = not quiet
-		clouds.visible = not quiet
+	for field: CPUParticles3D in fields:
+		field.emitting=not quiet
+		field.visible=not quiet
+	for ring: MeshInstance3D in bank_ripples:
+		ring.visible=not quiet
+	_update_ticks()
 
 # Track, sleepers and platform paving belong to the scenery, not the moving shell.
 func _anchor_rail(piece: Node) -> void:
@@ -406,7 +426,7 @@ func _rain() -> void:
 	_tree(Vector3(-3.99,0,5.85),false,Color("#567365"))
 	for point: Vector3 in [Vector3(3.12,.063,2.52),Vector3(3.20,.06,-2.62),Vector3(-3.35,.055,3.54)]:
 		_cylinder(exterior,point,.44,.026,Color("#4f6c75"),24).scale.z=.59
-		_cylinder(exterior,point+Vector3(.06,.018,.03),.17,.009,Color("#9eb2ad"),24).scale.z=.52
+		_add_ripple(point+Vector3(.044,.018,.019))
 	_precipitation(false)
 
 func _river_walk() -> void:
@@ -550,25 +570,51 @@ func _tree(p: Vector3, snowy: bool, foliage: Color) -> void:
 		_sphere(exterior,p + Vector3(.20,1.10,-.08),.42,foliage.darkened(.10))
 		_sphere(exterior,p + Vector3(0,1.40,.06),.43,foliage.lightened(.10))
 
+func _add_ripple(pos: Vector3) -> void:
+	var shape:=TorusMesh.new()
+	shape.inner_radius=.208
+	shape.outer_radius=.225
+	shape.rings=18
+	shape.ring_segments=5
+	var ring:=_mesh(exterior,pos,shape,Color("#9baea9"))
+	ring.scale=Vector3(.23,.36,.15)
+	ring.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	bank_ripples.append(ring)
+
 func _precipitation(snow: bool) -> void:
-	clouds = CPUParticles3D.new()
-	clouds.position = Vector3(0,5.2,0)
-	clouds.amount = 46 if snow else 57
-	clouds.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	clouds.lifetime = 2.4 if snow else 1.1
-	clouds.preprocess = 1.1
-	clouds.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
-	clouds.emission_box_extents = Vector3(4.8,.14,6.6)
-	clouds.direction = Vector3(.12,-1,.10)
-	clouds.spread = 4
-	clouds.initial_velocity_min = 2.0 if snow else 4.1
-	clouds.initial_velocity_max = 2.5 if snow else 5.2
-	clouds.gravity = Vector3(.4,-.14,0)
-	var flake := BoxMesh.new()
-	flake.size = Vector3(.072 if snow else .028,.068 if snow else .29,.064 if snow else .025)
-	flake.material = _mat(Color("#f7fcfc") if snow else Color("#b7cfd4"))
-	clouds.mesh = flake
-	exterior.add_child(clouds)
+	var fall: Mesh
+	if snow:
+		var flake:=SphereMesh.new()
+		flake.radius=.054
+		flake.height=.069
+		flake.radial_segments=7
+		flake.rings=4
+		fall=flake
+	else:
+		var drop:=BoxMesh.new()
+		drop.size=Vector3(.024,.23,.023)
+		fall=drop
+	fall.material=_mat(Color("#e1e9e9") if snow else Color("#abbfc1"))
+	for side: float in [-1,1]:
+		var field:=CPUParticles3D.new()
+		field.position=Vector3(side*4.21,4.35,0)
+		field.amount=25 if snow else 32
+		field.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		field.lifetime=2.40 if snow else 1.05
+		field.preprocess=1.07
+		field.emission_shape=CPUParticles3D.EMISSION_SHAPE_BOX
+		field.emission_box_extents=Vector3(1.63,.18,12.4)
+		field.direction=Vector3(side*.07,-1,.19 if snow else .11)
+		field.spread=3.0
+		field.initial_velocity_min=1.7 if snow else 3.8
+		field.initial_velocity_max=2.3 if snow else 4.7
+		field.gravity=Vector3(side*.08,-.14,.021)
+		field.scale_amount_min=.66
+		field.scale_amount_max=1.14
+		field.mesh=fall
+		exterior.add_child(field)
+		fields.append(field)
+	clouds=fields[0]
 
 func spot(index: int) -> Vector3:
 	var x: float = SEAT_X[index%3]
