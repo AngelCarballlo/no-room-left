@@ -78,6 +78,7 @@ var best := 0
 var history: Array[Dictionary] = []
 var busy := false
 var grabbed := -1
+var held_ticket := -1
 var pointer := -2
 var moved := false
 var testing := false
@@ -538,7 +539,10 @@ func _refresh_dispatch(turn: Dispatch, actual_blocked: int, shown_blocked: int, 
 
 func _show_boarding() -> void:
 	status.text="Elige un asiento"
-	hint.text="Toca otro billete para cambiar de viajero." if route.waiting.size()>1 else ""
+	if route is Shift:
+		hint.text="Mantén el asiento para ver la próxima salida."
+	else:
+		hint.text="Toca otro billete para cambiar de viajero." if route.waiting.size()>1 else ""
 
 func _show_forecast(line: Dictionary, at: int, blocked: int) -> void:
 	status.text="Próxima: %s" % line["short"][at]
@@ -582,6 +586,11 @@ func _grab(at: Vector2, id: int) -> void:
 	var index: int=carriage.hit(at)
 	if index<0:
 		return
+	if route is Shift and route.phase()=="load" and route.cells[index]<0 and selected_queue>=0:
+		pointer=id
+		held_ticket=selected_queue
+		_preview_boarding(index)
+		return
 	if route.cells[index]>=0 and (not (route is Dispatch) or route.remaining()>0):
 		pointer=id
 		grabbed=index
@@ -591,6 +600,9 @@ func _aim_drag(at: Vector2) -> void:
 	var dest: int=carriage.hit(at)
 	moved=moved or (dest>=0 and dest!=grabbed)
 	var free:=dest if dest>=0 and route.cells[dest]<0 else -1
+	if held_ticket>=0:
+		_preview_boarding(free)
+		return
 	if not (route is Dispatch):
 		carriage.preview_drop(free)
 		return
@@ -620,11 +632,34 @@ func _aim_drag(at: Vector2) -> void:
 		hint.text=forecast_hint
 		carriage.preview_drop(free,tilt)
 
+func _preview_boarding(index: int) -> void:
+	if index==forecast_cell:
+		return
+	forecast_cell=index
+	var result: Vector2i=route.forecast_board(held_ticket,index)
+	if result.x<0:
+		forecast_hint=""
+		carriage.preview_drop(-1)
+		_show_boarding()
+		return
+	var worse: bool=result.y>route.blocked_on(route.stop+1) if result.y>=0 else false
+	var upcoming: String=route.spec()["short"][route.stop+1] if result.y>=0 else ""
+	forecast_hint=("Si sueltas: %s · %d sin salida" % [upcoming,result.y]) if result.y>0 else (("Si sueltas: salida libre en %s" % upcoming) if result.y==0 else "Suelta para ocupar este asiento.")
+	hint.text=forecast_hint
+	carriage.preview_drop(index,-1 if worse else 1)
+
 func _drop(at: Vector2, id: int) -> void:
 	if pointer!=id:
 		return
 	var source:=grabbed
 	var dest: int=carriage.hit(at)
+	if held_ticket>=0:
+		var ticket:=held_ticket
+		_cancel_drag()
+		if dest>=0 and route.cells[dest]<0:
+			selected_queue=ticket
+			_tap(dest)
+		return
 	var valid: bool=moved and dest>=0 and route.cells[dest]<0
 	_cancel_drag()
 	if valid:
@@ -634,6 +669,7 @@ func _drop(at: Vector2, id: int) -> void:
 
 func _cancel_drag() -> void:
 	grabbed=-1
+	held_ticket=-1
 	pointer=-2
 	moved=false
 	var restore_hint:=not forecast_hint.is_empty()
@@ -644,7 +680,7 @@ func _cancel_drag() -> void:
 		_refresh()
 
 func _notification(what: int) -> void:
-	if what==NOTIFICATION_APPLICATION_FOCUS_OUT and grabbed>=0 and is_instance_valid(carriage):
+	if what==NOTIFICATION_APPLICATION_FOCUS_OUT and pointer!=-2 and is_instance_valid(carriage):
 		_cancel_drag()
 	if is_instance_valid(train_score):
 		if what==NOTIFICATION_APPLICATION_PAUSED:
