@@ -2,6 +2,7 @@ extends Control
 
 const Route = preload("res://scripts/route.gd")
 const Carriage = preload("res://scripts/carriage.gd")
+const BoardingTicket = preload("res://scripts/boarding_ticket.gd")
 const RailMap = preload("res://scripts/rail_map.gd")
 const TrainScore = preload("res://scripts/train_score.gd")
 const Dispatch = preload("res://scripts/dispatch.gd")
@@ -41,7 +42,6 @@ var carriage: Node3D
 var backdrop: ColorRect
 var view: SubViewportContainer
 var title_label: Label
-var rail_legend: Label
 var queue_caption: Label
 var meta: Label
 var status: Label
@@ -381,14 +381,20 @@ func _refresh(message: String = "") -> void:
 		pending.remove_child(child)
 		child.queue_free()
 	var show_queue: bool=not service or turn.phase()=="load"
+	var queue_size:=route.waiting.size() if show_queue else 0
+	queue_caption.text="ANDÉN  /  %02d" % queue_size
+	queue_caption.visible=queue_size>0
+	# When the platform is empty the status also uses the space reserved for paper tickets.
+	status.position.y=727 if queue_size>0 else 680
+	hint.position.y=753 if queue_size>0 else 712
 	for i in range(route.waiting.size() if show_queue else 0):
 		var dest: int = route.waiting[i]
-		var b := Button.new()
-		b.text="%s %s" % [Carriage.MARKS[dest],line["short"][dest]]
+		var b := BoardingTicket.new()
 		b.tooltip_text="Viaja hasta %s" % line["stops"][dest]
 		b.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		var sel: bool = i==selected_queue and selected<0
-		_decoration(b,Carriage.COLORS[dest].lightened(.48 if sel else .72),INK,13)
+		_decoration(b,Carriage.COLORS[dest].lightened(.58),INK,13)
+		b.configure(Carriage.MARKS[dest],line["short"][dest],Carriage.COLORS[dest].lightened(.57 if sel else .74),sel)
 		b.pressed.connect(_choose_waiting.bind(i))
 		pending.add_child(b)
 	carriage.highlight(route.cells,-1 if service and turn.remaining()==0 else selected,show_queue and selected_queue>=0 and selected<0,at)
