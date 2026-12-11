@@ -1,0 +1,120 @@
+extends SceneTree
+
+var game
+var failures:=0
+var output:=""
+const Shift=preload("res://scripts/shift.gd")
+
+func _initialize() -> void:
+	call_deferred("_run")
+
+func _run() -> void:
+	output=OS.get_environment("CAPTURE_DIR")
+	if not output.is_empty():
+		DirAccess.make_dir_recursive_absolute(output)
+	root.size=Vector2i(390,844)
+	game=load("res://main.tscn").instantiate()
+	root.add_child(game)
+	await _settle(16)
+	_expect(game.route is Shift and game.route.job_id==0,"Starts on the first through service")
+	_expect(game.view.get_rect()==Rect2(Vector2.ZERO,game.size),"Rendered world extends to every viewport edge")
+	_expect(game.route.phase()=="unload" and not game.ready_button.disabled,"First move is opening the right platform")
+	await _snapshot("01-arrival")
+	game.reduced=true
+	_press(game.ready_button)
+	await _settle(2)
+	_expect(game.route.phase()=="load" and game.ready_button.disabled and game.pending.get_child_count()==2,"Two visible tickets and no early departure")
+	_expect(game.pending.get_child(0).get_child(0).text.contains("Muelle"),"Real ticket shows the right destination")
+	var tile:=_position(3)
+	var before: Dictionary=game.route.snapshot()
+	_touch(tile,true)
+	_expect(game.route.snapshot()==before and game.held_ticket==0 and game.forecast_hint.contains("Muelle"),"Touchdown previews the seat without mutating the queue")
+	var slide:=InputEventScreenDrag.new()
+	slide.index=0
+	slide.position=_position(7)
+	root.push_input(slide,true)
+	_expect(game.carriage.drag_target==7,"Dragging before release retargets the forecast")
+	_touch(tile,false,true)
+	_expect(game.route.snapshot()==before and game.pointer==-2,"Cancelled touch leaves ticket, changes and layout intact")
+	_tap_board(3)
+	_expect(game.route.cells[3]==3 and game.route.waiting.size()==1,"A released tap commits exactly one ticket")
+	_touch(_position(4),true)
+	_expect(game.forecast_hint.contains("1 sin salida"),"Bad seat warns of blocked next departure")
+	await _snapshot("02-forecast")
+	_touch(_position(4),false,true)
+	_tap_board(7)
+	_expect(not game.ready_button.disabled,"Continue only after the platform is empty")
+	_press(game.peek_button)
+	await _snapshot("03-next-platform")
+	_expect(game.peek and game.status.text.begins_with("Próxima:") and not game.ready_button.disabled,"Forecast is explicit and doesn't disable a valid current departure")
+	_press(game.peek_button)
+	_press(game.ready_button)
+	_press(game.ready_button)
+	_tap_board(5)
+	_tap_board(9)
+	_press(game.ready_button)
+	_press(game.ready_button)
+	_expect(game.route.finished and game.shift_marks.has("0") and not game.dispatch_marks.has("0"),"Campaign completion records its own medal, not a Dispatch mark")
+	await _snapshot("04-service-complete")
+	_press(game.ready_button)
+	_expect(game.route.job_id==1 and not game.route.finished,"Arrival CTA queues the actual next service")
+	_press(game.dispatch_button)
+	_expect(game.dispatch_layer.visible and game.modal_shade.visible,"Service selection is modal and prevents anything behind it")
+	await _snapshot("05-service-board")
+	var modal: Dictionary=game.route.snapshot()
+	_press(game.ready_button)
+	_expect(game.route.snapshot()==modal,"Overlay blocks a departure underneath")
+	if not game.dispatch_layer.visible:
+		_press(game.dispatch_button)
+	_press(game.dispatch_layer.get_child(game.dispatch_layer.get_child_count()-1))
+	_expect(not (game.route is Shift) and game.route.stop==0,"Leaving service restores the original Classic checkpoint")
+	root.size=Vector2i(320,692)
+	await _settle(4)
+	_expect(game.ready_button.is_visible_in_tree() and game.view.size.x>=320,"320-pixel portrait retains the departure and full viewport")
+	await _snapshot("06-narrow")
+	print("Playable wayfinding UI: ", "PASS" if failures==0 else "FAIL")
+	quit(0 if failures==0 else 1)
+
+func _position(cell: int) -> Vector2:
+	var high:=.14 if game.route.cells[cell]<0 else .43
+	var local: Vector2=game.carriage.camera.unproject_position(game.carriage.spot(cell)+Vector3(0,high,0))
+	_expect(game.carriage.hit(local)==cell,"Projected seat %d has a precise hit target" % cell)
+	return game.view.get_global_transform_with_canvas()*local
+
+func _tap_board(cell: int) -> void:
+	var p:=_position(cell)
+	_touch(p,true)
+	_touch(p,false)
+
+func _touch(at: Vector2, down: bool, cancelled:=false) -> void:
+	var e:=InputEventScreenTouch.new()
+	e.position=at
+	e.index=0
+	e.pressed=down
+	e.canceled=cancelled
+	root.push_input(e,true)
+
+func _press(control: Control) -> void:
+	var p: Vector2=control.get_global_transform_with_canvas()*(control.size*.5)
+	var e:=InputEventMouseButton.new()
+	e.position=p
+	e.global_position=p
+	e.button_index=MOUSE_BUTTON_LEFT
+	e.pressed=true
+	root.push_input(e,true)
+	e.pressed=false
+	root.push_input(e,true)
+
+func _settle(frames: int) -> void:
+	for _i in range(frames):
+		await RenderingServer.frame_post_draw
+
+func _snapshot(stem: String) -> void:
+	await _settle(3)
+	if not output.is_empty():
+		root.get_texture().get_image().save_png(output.path_join(stem+".png"))
+
+func _expect(condition: bool, description: String) -> void:
+	if not condition:
+		failures+=1
+		printerr(description)
