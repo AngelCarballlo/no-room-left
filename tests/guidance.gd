@@ -20,6 +20,7 @@ func _exercise() -> void:
 		quit(1)
 		return
 	expect(game.status.text.begins_with("Deja bajar"),"first screen directly names its next physical action")
+	expect(game.track.station_names[3]=="Muelle" and game.track.station_names[4]=="Ribera","the service map matches ticket names without opening a different menu")
 	game.reduced=true
 	game._depart()
 	var before:Dictionary=game.route.snapshot()

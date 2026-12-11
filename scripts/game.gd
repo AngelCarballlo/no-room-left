@@ -481,8 +481,9 @@ func _refresh(message: String = "") -> void:
 	trip.add_theme_color_override("font_color",Color("#784710") if peek else INK)
 	var show_route_map:=not service or route is Shift
 	var first_stop:int=turn.first() if service else 0
-	track.size.x=154 if route is Shift else 252
-	track.refresh(stop,peek,lcol,route.finished,first_stop,last_stop)
+	track.size.x=178 if route is Shift else 252
+	trip.position.y=174 if route is Shift else 153
+	track.refresh(stop,peek,lcol,route.finished,first_stop,last_stop,line["short"] if route is Shift else [])
 	track.accessibility_name="Recorrido: " + ", ".join(line["stops"].slice(first_stop,last_stop+1))
 	track.visible=show_route_map
 	service_track.visible=service and not show_route_map
