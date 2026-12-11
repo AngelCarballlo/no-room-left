@@ -786,7 +786,7 @@ func highlight(cells: Array, selected: int, queue_selected: bool, current: int, 
 			elif guidance.is_empty():
 				_cylinder(marks,p+Vector3(0,.03,0),.095,.035,Color("#7fa35c"),14)
 		elif cells[i] == current:
-			_cylinder(marks,p-Vector3(0,.02,0),.50,.064,Color("#dc785c"),28)
+			_cylinder(marks,p-Vector3(0,.02,0),.50,.064,Color("#628fa0"),28)
 	_redraw_scene()
 
 func preview_drop(index: int, consequence:=0) -> void:

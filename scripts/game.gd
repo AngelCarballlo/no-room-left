@@ -639,7 +639,7 @@ func _boarding_guidance() -> Dictionary:
 func _show_boarding() -> void:
 	if route is Shift and route.job_id==0 and selected_queue>=0 and selected_queue<route.waiting.size():
 		status.text="Sube: "+str(route.spec()["short"][route.waiting[selected_queue]])
-		hint.text="Arrastra al viajero o toca un asiento."
+		hint.text="Triángulo naranja: atasco en la próxima salida." if _boarding_guidance().values().has(-1) else "Toca un asiento o arrastra al viajero."
 		return
 	status.text="Elige dos plazas juntas" if _is_paired(selected_queue) else "Elige un asiento"
 	if route is Shift:

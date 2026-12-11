@@ -36,6 +36,7 @@ func _exercise() -> void:
 	game._tap(3)
 	var second:Dictionary=game._boarding_guidance()
 	expect(second.get(4,0)==-1 and second.get(7,0)==1,"one unsafe and one safe seat stay visually distinct")
+	expect(game.hint.text.contains("Triángulo naranja"),"name the actual warning separately from the destination symbol")
 	var manifest=game.route.snapshot()
 	expect(game.carriage.waiting_visual_count()==1,"only the actual waiter remains visible at the track")
 	expect(game.route.snapshot()==manifest,"visual guidance cannot spend a ticket")
