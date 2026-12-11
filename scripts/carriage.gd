@@ -248,25 +248,74 @@ func _town_lantern(pos: Vector3) -> void:
 	_cylinder(exterior,pos+Vector3(0,1.55,0),.17,.085,Color("#615b4e"),6,.085)
 
 func _rain() -> void:
-	key.light_color=Color("#d2dedc")
-	key.light_energy=.65
-	ambient.ambient_light_color=Color("#c0d0ce")
-	_plinth(Color("#6f8280"),Color("#4a6364"))
-	_platform(Color("#91a09c"),Color("#6a7c7b"))
-	for point: Vector3 in [Vector3(3.03,0,3.74),Vector3(-3.17,0,-4.68),Vector3(3.17,0,-4.0)]:
-		_tree(point,false,Color("#5a735c"))
-	for point: Vector3 in [Vector3(3.07,.04,2.54),Vector3(3.12,.04,-2.62),Vector3(-2.75,.026,3.74)]:
-		_cylinder(exterior,point,.44,.026,Color("#526f79"),20).scale.z=.59
-		_cylinder(exterior,point+Vector3(.06,.018,.03),.17,.009,Color("#91a9ac"),20).scale.z=.53
-	for z: float in [-2.4,-3.87]:
-		_box(exterior,Vector3(-3.35,.67,z),Vector3(.077,1.32,.08),Color("#394e54"))
-	var shelter:=_box(exterior,Vector3(-3.12,1.35,-3.14),Vector3(1.16,.17,1.77),Color("#415c65"))
-	shelter.rotation.z=-.06
-	_box(exterior,Vector3(-3.31,.91,-3.14),Vector3(.039,.62,1.47),Color("#647f89"))
-	_box(exterior,Vector3(-3.30,1.18,-3.14),Vector3(.061,.039,1.52),Color("#a1b5b6"))
-	_box(exterior,Vector3(-2.83,1.26,-3.14),Vector3(.12,.05,.97),Color("#dbb976"))
-	_bench(Vector3(-3.18,0,-3.07),Color("#607e78"))
+	key.light_color=Color("#d6e0e0")
+	key.light_energy=.64
+	ambient.ambient_light_color=Color("#bfcdcd")
+	_plinth(Color("#788783"),Color("#4f6966"))
+	_platform(Color("#98a39b"),Color("#6b7a76"))
+	_river_walk()
+	_market_shelter(Vector3(-3.65,0,-3.85))
+	_tree(Vector3(3.21,0,4.2),false,Color("#59765c"))
+	_tree(Vector3(-4.22,0,-6.41),false,Color("#5a735c"))
+	_tree(Vector3(-3.99,0,5.85),false,Color("#567365"))
+	for point: Vector3 in [Vector3(3.12,.063,2.52),Vector3(3.20,.06,-2.62),Vector3(-3.35,.055,3.54)]:
+		_cylinder(exterior,point,.44,.026,Color("#4f6c75"),24).scale.z=.59
+		_cylinder(exterior,point+Vector3(.06,.018,.03),.17,.009,Color("#9eb2ad"),24).scale.z=.52
 	_precipitation(false)
+
+func _river_walk() -> void:
+	_box(exterior,Vector3(8.65,-.325,0),Vector3(8.38,.038,31),Color("#587d87"))
+	_box(exterior,Vector3(4.44,-.300,0),Vector3(.72,.15,31),Color("#746f65"))
+	_box(exterior,Vector3(4.25,-.205,0),Vector3(.38,.095,31),Color("#a3a293"))
+	_box(exterior,Vector3(4.74,-.255,0),Vector3(.17,.082,31),Color("#6b716b"))
+	var wet_steps: Array[Vector3]=[]
+	var posts: Array[Vector3]=[]
+	var marks_: Array[Vector3]=[]
+	for i in range(35):
+		var z:=float(i-17)*.78
+		wet_steps.append(Vector3(4.60,-.20,z))
+		if i not in [14,15,16,17]: posts.append(Vector3(4.27,.25,z))
+		if i%2==0:
+			marks_.append(Vector3(4.93+float(i%5)*.51,-.293,z+.24))
+			marks_.append(Vector3(6.6+float(i%4)*.35,-.293,z-.22))
+	_batch_boxes(exterior,wet_steps,Vector3(.52,.092,.744),Color("#828b83"))
+	_batch_boxes(exterior,posts,Vector3(.065,.65,.065),Color("#495956"))
+	_batch_boxes(exterior,marks_,Vector3(.54,.010,.030),Color("#8b9b97"))
+	for side: float in [-1,1]:
+		_box(exterior,Vector3(4.28,.53,signf(side)*7.7+1.6),Vector3(.05,.06,13.2),Color("#526562"))
+	_river_bridge(Vector3(6.45,.02,-.92))
+	var crate:=Vector3(-4.18,-.116,1.34)
+	_box(exterior,crate,Vector3(.46,.29,.45),Color("#82705b"))
+	_box(exterior,crate+Vector3(.13,.15,.02),Vector3(.033,.014,.41),Color("#aa9975"))
+	_box(exterior,crate+Vector3(-.14,.15,.02),Vector3(.033,.014,.41),Color("#aa9975"))
+
+func _river_bridge(pos: Vector3) -> void:
+	_box(exterior,pos,Vector3(4.10,.14,1.25),Color("#675c4d"))
+	var timber: Array[Vector3]=[]
+	for i in range(23):
+		timber.append(pos+Vector3(-1.96+float(i)*.177,.095,0))
+	_batch_boxes(exterior,timber,Vector3(.165,.042,1.18),Color("#947b58"))
+	for z: float in [-.60,.60]:
+		for x: float in [-1.93,-.70,.57,1.88]:
+			_box(exterior,pos+Vector3(x,.33,z),Vector3(.07,.59,.07),Color("#3d5253"))
+		_box(exterior,pos+Vector3(0,.61,z),Vector3(4.13,.052,.061),Color("#4e6563"))
+		_box(exterior,pos+Vector3(0,.37,z),Vector3(4.13,.042,.049),Color("#647471"))
+
+func _market_shelter(pos: Vector3) -> void:
+	_box(exterior,pos+Vector3(0,.03,0),Vector3(1.48,.15,2.31),Color("#83877d"))
+	for z: float in [-.94,.94]:
+		_box(exterior,pos+Vector3(-.54,.70,z),Vector3(.076,1.34,.075),Color("#394e54"))
+		_box(exterior,pos+Vector3(.54,.70,z),Vector3(.076,1.34,.075),Color("#394e54"))
+	var roof:=_box(exterior,pos+Vector3(0,1.4,0),Vector3(1.69,.13,2.57),Color("#415c65"))
+	roof.rotation.z=-.064
+	var ribs: Array[Vector3]=[]
+	for i in range(13):
+		ribs.append(pos+Vector3(0,1.47,-1.16+float(i)*.185))
+	_batch_boxes(exterior,ribs,Vector3(1.68,.016,.027),Color("#58737b"))
+	_box(exterior,pos+Vector3(-.58,.81,0),Vector3(.041,.61,1.91),Color("#748f96"))
+	_box(exterior,pos+Vector3(-.55,1.11,0),Vector3(.062,.04,1.96),Color("#a1b5b6"))
+	_box(exterior,pos+Vector3(.55,1.29,-.19),Vector3(.129,.05,.97),Color("#ccb681"))
+	_bench(pos+Vector3(-.28,0,0),Color("#607e78"))
 
 func _snow() -> void:
 	key.light_color=Color("#e2e8fc")
