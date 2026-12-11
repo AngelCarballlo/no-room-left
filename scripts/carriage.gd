@@ -319,20 +319,67 @@ func _market_shelter(pos: Vector3) -> void:
 
 func _snow() -> void:
 	key.light_color=Color("#e2e8fc")
-	key.light_energy=.69
+	key.light_energy=.68
 	ambient.ambient_light_color=Color("#d2dbed")
-	_plinth(Color("#bbc8ca"),Color("#78909a"))
-	_platform(Color("#acbcc3"),Color("#8d9fa8"))
-	for point: Vector3 in [Vector3(3.06,0,3.86),Vector3(-3.2,0,-4.58),Vector3(3.13,0,-3.83)]:
-		_tree(point,true,Color("#4e6d63"))
-	for point: Vector3 in [Vector3(3.06,-.21,2.65),Vector3(3.0,-.22,-2.30),Vector3(-3.07,-.20,4.40)]:
-		_sphere(exterior,point,.55,Color("#dce4e5")).scale=Vector3(1.14,.42,.81)
-	_bench(Vector3(-2.95,0,2.64),Color("#77919a"))
-	for pos: Vector3 in [Vector3(-3.38,0,3.45),Vector3(3.39,0,-2.33)]:
-		_cylinder(exterior,pos+Vector3(0,.56,0),.043,1.12,Color("#4a5d6b"),10)
-		_box(exterior,pos+Vector3(0,1.13,0),Vector3(.22,.28,.22),Color("#d8b27d"))
-		_box(exterior,pos+Vector3(0,1.30,0),Vector3(.28,.067,.28),Color("#53646d"))
+	_plinth(Color("#b8c5c6"),Color("#7e9095"))
+	_platform(Color("#a9b8bf"),Color("#889da5"))
+	_alpine_cuts()
+	_alpine_shed(Vector3(-3.85,-.12,-4.59))
+	for point: Vector3 in [Vector3(3.64,-.10,3.98),Vector3(-3.91,-.10,-7.10),Vector3(3.28,-.10,-4.16),Vector3(4.79,-.08,5.14),Vector3(-4.3,-.08,5.77)]:
+		_tree(point,true,Color("#4c6b65"))
+	for point: Vector3 in [Vector3(3.21,-.217,2.77),Vector3(3.18,-.21,-2.36),Vector3(-3.21,-.21,4.52)]:
+		_sphere(exterior,point,.55,Color("#d8e1e2")).scale=Vector3(1.14,.42,.81)
+	_bench(Vector3(-3.36,-.06,2.64),Color("#738a94"))
+	for pos: Vector3 in [Vector3(-3.64,-.12,3.55),Vector3(3.71,-.12,-2.42)]:
+		_cylinder(exterior,pos+Vector3(0,.61,0),.043,1.22,Color("#4a5d6b"),10)
+		_box(exterior,pos+Vector3(0,1.21,0),Vector3(.22,.26,.22),Color("#d8b27d"))
+		_box(exterior,pos+Vector3(0,1.38,0),Vector3(.33,.07,.29),Color("#53646d"))
+		_box(exterior,pos+Vector3(.029,1.427,.024),Vector3(.24,.027,.20),Color("#dce4e4"))
 	_precipitation(true)
+
+func _alpine_cuts() -> void:
+	var grit: Array[Vector3]=[]
+	var ice: Array[Vector3]=[]
+	var compact_snow:=Color("#d1dad9")
+	for i in range(34):
+		var z:=float(i-17)*.72
+		var sway:=sin(float(i)*.45)*.13
+		grit.append(Vector3(2.40+sway,-.255,z))
+		grit.append(Vector3(-2.39-sway,-.257,z))
+		if i%2==0:
+			ice.append(Vector3(3.04+sway,-.262,z))
+			ice.append(Vector3(-3.06-sway,-.261,z))
+	_batch_boxes(exterior,grit,Vector3(.29,.042,.69),Color("#7d8990"))
+	_batch_boxes(exterior,ice,Vector3(.82,.031,.69),compact_snow)
+	for side: float in [-1,1]:
+		for i in range(6):
+			var z:=float(i-2)*2.21+.53*side
+			var x:=side*(4.27+.23*cos(float(i)*1.17))
+			_sphere(exterior,Vector3(x,-.20,z),.73,Color("#8d9ba4")).scale=Vector3(1.19,.74,.85)
+			_sphere(exterior,Vector3(x-.13*side,.06,z+.055),.65,compact_snow).scale=Vector3(1.15,.42,.89)
+		for z: float in [-8.71,7.47]:
+			_cylinder(exterior,Vector3(3.79*side,.31,z),.055,1.09,Color("#706759"),8)
+			var sign_:=_box(exterior,Vector3(3.79*side,.79,z),Vector3(.39,.091,.33),Color("#bc855c"))
+			sign_.rotation.z=.22*side
+
+func _alpine_shed(pos: Vector3) -> void:
+	_box(exterior,pos+Vector3(0,.50,0),Vector3(1.46,1.08,2.01),Color("#786d5e"))
+	_box(exterior,pos+Vector3(.741,.56,0),Vector3(.025,.75,.56),Color("#5a635f"))
+	_box(exterior,pos+Vector3(.754,.61,-.58),Vector3(.026,.38,.35),Color("#cba773"))
+	_box(exterior,pos+Vector3(.755,.61,.58),Vector3(.026,.38,.35),Color("#cba773"))
+	var boards: Array[Vector3]=[]
+	for i in range(7):
+		boards.append(pos+Vector3(.752,.25+float(i)*.114,.621))
+		boards.append(pos+Vector3(.752,.25+float(i)*.114,-.621))
+	_batch_boxes(exterior,boards,Vector3(.026,.028,.75),Color("#675f55"))
+	for side: float in [-1,1]:
+		var roof:=_box(exterior,pos+Vector3(side*.43,1.13,0),Vector3(.92,.14,2.28),Color("#4f5c5d"))
+		roof.rotation.z=-side*.37
+		var cap:=_box(exterior,pos+Vector3(side*.42,1.217,-.024),Vector3(.86,.06,2.23),Color("#dae3e1"))
+		cap.rotation.z=-side*.37
+	_box(exterior,pos+Vector3(-.25,1.38,.67),Vector3(.24,.66,.28),Color("#73756d"))
+	_box(exterior,pos+Vector3(-.25,1.733,.67),Vector3(.31,.073,.33),Color("#aebdbc"))
+	_box(exterior,pos+Vector3(.85,.002,.025),Vector3(.35,.076,1.14),Color("#92a1a1"))
 
 func _planter(pos: Vector3, clay: Color, leaves: Color) -> void:
 	_cylinder(exterior,pos+Vector3(0,.117,0),.18,.24,clay,10,.23)
