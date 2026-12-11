@@ -1,5 +1,7 @@
 extends SceneTree
 
+const Shift=preload("res://scripts/shift.gd")
+
 var failures := 0
 
 func _initialize() -> void:
@@ -14,6 +16,8 @@ func _roundtrip() -> void:
 	var scene: PackedScene = load("res://main.tscn")
 	var game: Control = scene.instantiate()
 	root.add_child(game)
+	expect(game.route is Shift and game.route.job_id==0, "A fresh local profile starts on the first service")
+	game._leave_dispatch()
 	game.reduced=true
 	game.music_on=false
 	game.best=500
@@ -74,6 +78,23 @@ func _roundtrip() -> void:
 	restored=scene.instantiate()
 	root.add_child(restored)
 	expect(restored.route.snapshot()==paseo_state and restored.dispatch_marks.get("0",-1)==1 and restored.express_marks.get("1",-1)==1,"Reload keeps classic and separate normal/express marks")
+	restored._choose_shift(0)
+	var new_routes: Array=JSON.parse_string(FileAccess.get_file_as_string("res://tests/shift-routes.json"))
+	for step: Array in new_routes[0]:
+		if step[0]=="d":
+			restored._depart()
+		elif step[0]=="b":
+			restored.route.board(step[2],step[1])
+		else:
+			restored.route.move(step[1],step[2])
+	expect(restored.route.finished and restored.shift_marks.get("0",-1)==0, "New service marks are saved separately")
+	restored.queue_free()
+	await process_frame
+	restored=scene.instantiate()
+	root.add_child(restored)
+	expect(restored.route is Shift and restored.route.job_id==1 and restored.shift_marks.get("0",-1)==0, "Returning after a completed service starts the next service without losing its mark")
+	restored._leave_dispatch()
+	expect(restored.route.snapshot()==paseo_state and restored.best==700, "Campaign did not overwrite old Classic save")
 	var corrupt := FileAccess.open(restored.SAVE_FILE,FileAccess.WRITE)
 	corrupt.store_string("{invalid")
 	corrupt.close()
@@ -81,7 +102,7 @@ func _roundtrip() -> void:
 	await process_frame
 	var fallback: Control = scene.instantiate()
 	root.add_child(fallback)
-	expect(fallback.route.stop==0 and fallback.route.cells.count(-1)==12, "Invalid local JSON returns to the authored first stop")
+	expect(fallback.route is Shift and fallback.route.job_id==0, "Invalid local JSON returns to the authored first service")
 	print("Local save checks: ", "PASS" if failures==0 else "FAILED")
 	quit(0 if failures==0 else 1)
 
