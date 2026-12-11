@@ -750,6 +750,7 @@ func _preview_boarding(index: int) -> void:
 	var paired:=_is_paired(held_ticket)
 	var partner: int=route.pair_partner(held_ticket,index) if paired else -1
 	if result.x<0:
+		carriage.show_future_paths({})
 		forecast_hint="Necesitan 2 plazas juntas." if paired and index>=0 else ""
 		_show_second_seat(-1)
 		carriage.preview_drop(index if paired else -1,-1)
@@ -763,6 +764,8 @@ func _preview_boarding(index: int) -> void:
 	hint.text=forecast_hint
 	carriage.preview_drop(index,-1 if worse else 1)
 	_show_second_seat(partner,worse)
+	if route is Shift:
+		carriage.show_future_paths(route.forecast_exit_paths(held_ticket,index))
 
 func _drop(at: Vector2, id: int) -> void:
 	if pointer!=id:
@@ -792,6 +795,7 @@ func _cancel_drag() -> void:
 	forecast_hint=""
 	forecast_cell=-2
 	_show_second_seat(-1)
+	carriage.show_future_paths({})
 	carriage.preview_drop(-1)
 	if restore_hint and route is Dispatch:
 		_refresh()

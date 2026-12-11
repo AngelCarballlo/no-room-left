@@ -125,17 +125,30 @@ func board(target: int, queue_index: int=0) -> bool:
 	cells[neighbor]=destination
 	return true
 
-func forecast_board(queue_index: int, target: int) -> Vector2i:
+func _proposed_board(queue_index: int, target: int) -> Array:
 	if phase()!="load" or not _valid_cell(target) or cells[target]!=EMPTY or queue_index<0 or queue_index>=waiting.size():
-		return Vector2i(-1,-1)
+		return []
 	var board_after:=cells.duplicate()
 	board_after[target]=waiting[queue_index]
 	if is_paired(queue_index):
 		var partner:=pair_partner(queue_index,target)
 		if partner<0:
-			return Vector2i(-1,-1)
+			return []
 		board_after[partner]=waiting[queue_index]
+	return board_after
+
+
+func forecast_board(queue_index: int, target: int) -> Vector2i:
+	var board_after:=_proposed_board(queue_index,target)
+	if board_after.is_empty():
+		return Vector2i(-1,-1)
 	return Vector2i(blocked_on(stop,board_after),blocked_on(stop+1,board_after) if stop<final_stop() else -1)
+
+func forecast_exit_paths(queue_index: int, target: int) -> Dictionary:
+	if stop>=final_stop():
+		return {}
+	var board_after:=_proposed_board(queue_index,target)
+	return {} if board_after.is_empty() else preview(stop+1,board_after)
 
 # A shift can be signed off after using its recovery margin, but mastering it
 # means matching the best certified relocation count. Counts don't depend on time.

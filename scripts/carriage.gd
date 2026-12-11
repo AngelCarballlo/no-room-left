@@ -40,6 +40,8 @@ var material_cache := {}
 var biome := -1
 var slides: Dictionary = {}
 var gait: Dictionary = {}
+var future_overlay: MeshInstance3D
+var future_material: StandardMaterial3D
 var drop_marker: MeshInstance3D
 var drag_target := -1
 
@@ -62,6 +64,15 @@ func _ready() -> void:
 	marks=Node3D.new()
 	marks.name="TravelDecisionMarks"
 	tram.add_child(marks)
+	future_overlay=MeshInstance3D.new()
+	future_overlay.name="ExpectedPlatformPaths"
+	future_overlay.mesh=ImmediateMesh.new()
+	future_overlay.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	tram.add_child(future_overlay)
+	future_overlay.hide()
+	future_material=StandardMaterial3D.new()
+	future_material.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+	future_material.vertex_color_use_as_albedo=true
 	drop_marker=_cylinder(tram,Vector3.ZERO,.29,.038,Color("#398457"),28)
 	drop_marker.hide()
 	camera = Camera3D.new()
@@ -748,6 +759,37 @@ func preview_drop(index: int, consequence:=0) -> void:
 	_redraw_scene()
 
 # Two logical door cells per side share the center opening in the 3D carriage.
+func show_future_paths(paths: Dictionary) -> void:
+	if paths.is_empty() and not future_overlay.visible:
+		return
+	var mesh := future_overlay.mesh as ImmediateMesh
+	mesh.clear_surfaces()
+	future_overlay.visible=not paths.is_empty()
+	if future_overlay.visible:
+		mesh.surface_begin(Mesh.PRIMITIVE_LINES,future_material)
+		var up:=Vector3(0,.40,0)
+		for index: int in paths:
+			var route_: Array=paths[index]
+			if route_.is_empty():
+				var p:=spot(index)+up
+				var x:=Vector3(.18,0,.18)
+				var y:=Vector3(.18,0,-.18)
+				for arm: Vector3 in [x,y]:
+					mesh.surface_set_color(Color("#f07945"))
+					mesh.surface_add_vertex(p-arm)
+					mesh.surface_add_vertex(p+arm)
+				continue
+			var points:=exit_points(route_)
+			for i in range(points.size()-1):
+				var from_: Vector3=points[i]+up
+				var to_: Vector3=points[i+1]+up
+				for f: float in [0.0,.48]:
+					mesh.surface_set_color(Color("#b8e4a0"))
+					mesh.surface_add_vertex(from_.lerp(to_,f))
+					mesh.surface_add_vertex(from_.lerp(to_,f+.30))
+		mesh.surface_end()
+	_redraw_scene()
+
 func _threshold(door: int) -> Array[Vector3]:
 	var side:=signf(spot(door).x)
 	return [Vector3(side*1.52,1.49,0.0),Vector3(side*1.95,1.35,0.0),
