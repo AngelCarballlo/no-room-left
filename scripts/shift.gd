@@ -3,7 +3,7 @@ extends "res://scripts/dispatch.gd"
 # Nombre, línea, primera parada, cambios, viajeros en el vagón, cola por parada.
 # Los índices de los destinos son los de la línea; un tren puede seguir tras el relevo.
 const SERVICES := [
-	["Primer relevo","ribera",2,1,[-1,4,3,-1,-1,2,-1,-1,-1,-1,4,5],[[3,4],[4,4],[]]],
+	["Primer relevo","ribera",2,1,[-1,4,3,-1,-1,2,-1,-1,5,-1,4,5],[[3,4],[4,4],[]]],
 ]
 
 func configure(id: int, with_connection := false) -> bool:
@@ -46,3 +46,12 @@ func snapshot() -> Dictionary:
 
 func restore(data: Dictionary) -> bool:
 	return data.get("service")==true and super.restore(data)
+
+# Same forecast coordinates as a relocation: blocked riders on this and the next platform.
+# Both previews operate on a copy; they never consume a queue place or a ticket.
+func forecast_board(queue_index: int, target: int) -> Vector2i:
+	if phase()!="load" or not _valid_cell(target) or cells[target]!=EMPTY or queue_index<0 or queue_index>=waiting.size():
+		return Vector2i(-1,-1)
+	var board_after:=cells.duplicate()
+	board_after[target]=waiting[queue_index]
+	return Vector2i(blocked_on(stop,board_after),blocked_on(stop+1,board_after) if stop<final_stop() else -1)

@@ -19,11 +19,21 @@ func _initialize() -> void:
 	expect(model.depart() and model.phase()=="load", "Unload while staying at the initial station")
 	var loaded: Dictionary = model.snapshot()
 	expect(not model.depart() and model.snapshot()==loaded, "Cannot leave waiting riders at initial platform")
-	expect(model.board(3) and model.board(8) and model.depart(), "Board planned passengers and travel to Muelle")
+	if model.has_method("forecast_board"):
+		expect(model.board(3), "First rider boards near the upcoming left platform")
+		var one_boarded: Dictionary=model.snapshot()
+		expect(model.forecast_board(0,4)==Vector2i(0,1), "Crowding center blocks one next-stop exit")
+		expect(model.forecast_board(0,7)==Vector2i(0,0), "Saving center keeps the next exit clear")
+		expect(model.forecast_board(0,3)==Vector2i(-1,-1), "Cannot forecast an occupied destination")
+		expect(model.snapshot()==one_boarded and model.restore(loaded), "Boarding forecast is pure")
+	else:
+		expect(false, "No live boarding forecast")
+
+	expect(model.board(3) and model.board(7) and model.depart(), "Board planned passengers and travel to Muelle")
 	expect(model.phase()=="unload" and model.depart() and model.stop==3 and model.phase()=="load", "Unload then accept the authored transfer queue")
 	var transfer: Dictionary=model.snapshot()
 	expect(not model.depart() and model.snapshot()==transfer, "Intermediate queue is mandatory too")
-	expect(model.board(5) and model.board(7) and model.depart() and model.stop==4 and model.phase()=="unload", "The whole intermediate queue goes to Ribera")
+	expect(model.board(5) and model.board(9) and model.depart() and model.stop==4 and model.phase()=="unload", "The whole intermediate queue goes to Ribera")
 	expect(model.depart() and model.finished and model.delivered==model.total_passengers(), "Terminal unload completes the whole service")
 	expect(model.restore(transfer) and model.snapshot()==transfer and not model.finished, "Undo can restore a non-initial station")
 	expect(model.restore(loaded) and model.snapshot()==loaded, "Undo can cross multiple station boundaries")
