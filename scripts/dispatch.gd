@@ -158,10 +158,12 @@ func restore(data: Dictionary) -> bool:
 	if not queue is Array or not _integer(data.get("moves"),0,job()[3]):
 		return false
 	var authored:=queue_at(int(data["stop"]))
+	var normalized: Array[int]=[]
 	for rider: Variant in queue:
-		if not authored.has(rider):
+		if not _integer(rider,int(data["stop"])+1,STOPS.size()-1) or not authored.has(int(rider)):
 			return false
-		authored.erase(rider)
+		authored.erase(int(rider))
+		normalized.append(int(rider))
 	var regular:=data.duplicate()
 	regular["waiting"]=[]
 	var done: Variant=regular.get("finished")
@@ -170,6 +172,6 @@ func restore(data: Dictionary) -> bool:
 	regular["finished"]=false
 	if not super.restore(regular):
 		return false
-	waiting.assign(queue)
+	waiting.assign(normalized)
 	finished=done
 	return true

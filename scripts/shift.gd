@@ -56,8 +56,14 @@ func restore(data: Dictionary) -> bool:
 	var wait_data: Variant=data.get("waiting")
 	if not board_data is Array or not wait_data is Array or board_data.size()!=12 or wait_data.size()>queue_at(at).size():
 		return false
-	if wait_data.count(_paired_destination(at))==1:
-		return false
+	var paired_dest:=_paired_destination(at)
+	if paired_dest>=0:
+		var linked_waiting:=0
+		for value: Variant in wait_data:
+			if _integer(value,paired_dest,paired_dest):
+				linked_waiting+=1
+		if linked_waiting==1:
+			return false
 	var manifest := [0,0,0,0,0,0,0,0]
 	for rider: int in job()[4]:
 		if rider>=0: manifest[rider]+=1

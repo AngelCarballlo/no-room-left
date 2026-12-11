@@ -28,6 +28,12 @@ func _initialize() -> void:
 	tampered["cells"][3]=-1
 	tampered["waiting"]=[5]
 	expect(not service.restore(tampered),"A half-boarded pair cannot be restored")
+	var json_half: Dictionary=JSON.parse_string(JSON.stringify(tampered))
+	expect(not service.restore(json_half),"Numeric normalization cannot admit a serialized half-pair")
+	var json_fork: Dictionary=JSON.parse_string(JSON.stringify(fork))
+	expect(service.restore(json_fork) and service.snapshot()==fork,"JSON serializes the two waiting rider numbers losslessly")
+	expect(service.board(3),"Re-board the weaker anchor after serialization check")
+
 	expect(service.depart() and service.blocked()==1 and not service.depart(),"Choosing the weak anchor causes the forecasted jam")
 	expect(service.move(0,2) and service.depart() and service.board(0) and service.depart() and service.depart(),"A recovery ticket makes the weaker strategy viable")
 	expect(service.moves==3 and service.outlook()["badge"]==1,"Recoverable anchor earns completion")
