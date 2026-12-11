@@ -21,6 +21,9 @@ var gates: Dictionary={}
 var gates_open: Dictionary={}
 var gate_motion: Dictionary={}
 var motion_reduced:=false
+var station_pose: Tween
+var station_index:=-1
+var train_phase:="docked"
 var car: Node3D
 var exterior: Node3D
 var pawns := {}
@@ -121,7 +124,13 @@ static func variant(stop: int) -> int:
 	return 2
 
 func weather(stop: int, quiet: bool) -> void:
+	var previous:=station_index
+	station_index=stop
 	motion_reduced=quiet
+	if quiet or (previous>=0 and absi(stop-previous)>1):
+		_dock_train()
+	elif previous>=0 and stop!=previous:
+		_arrive(1.0 if stop>previous else -1.0)
 	var target := variant(stop)
 	if target != biome:
 		biome = target
@@ -208,6 +217,58 @@ func _gate(side: int, opened: bool) -> void:
 	for i in range(2):
 		movement.tween_property(leaves[i],"position:z",(-pull if i==0 else pull),.23).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	movement.chain().tween_callback(func(): gate_motion.erase(side))
+
+func station_phase() -> String:
+	return train_phase
+
+func _cancel_station_pose() -> void:
+	if station_pose!=null and station_pose.is_valid():
+		station_pose.kill()
+	station_pose=null
+
+func _dock_train() -> void:
+	_cancel_station_pose()
+	train_phase="docked"
+	tram.position=Vector3.ZERO
+	tram.rotation=Vector3.ZERO
+	marks.visible=true
+	if motion_reduced:
+		for side: int in [-1,1]:
+			_gate(side,gate_is_open(side))
+
+# Only a committed station change calls this, after the last departing rider has cleared the step.
+func departure(after: float) -> float:
+	if motion_reduced:
+		return 0.0
+	_cancel_station_pose()
+	train_phase="leaving"
+	var duration:=.27
+	var sequence:=create_tween()
+	station_pose=sequence
+	if after>0.0: sequence.tween_interval(after)
+	sequence.tween_callback(func():
+		marks.hide()
+		_gate(-1,false)
+		_gate(1,false))
+	sequence.tween_interval(.08)
+	sequence.tween_property(tram,"position:z",1.24,duration-.08).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+	return maxf(after,0.0)+duration
+
+func _arrive(direction: float) -> void:
+	_cancel_station_pose()
+	train_phase="arriving"
+	tram.position.z=-1.24*direction
+	tram.rotation.x=-.012*direction
+	marks.show()
+	var brake:=create_tween().set_parallel(true)
+	station_pose=brake
+	brake.tween_property(tram,"position:z",.035*direction,.27).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	brake.tween_property(tram,"rotation:x",.008*direction,.23).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	brake.chain().tween_property(tram,"position:z",0.0,.085).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	brake.parallel().tween_property(tram,"rotation:x",0.0,.085)
+	brake.chain().tween_callback(func():
+		station_pose=null
+		train_phase="docked")
 
 func _finish_shell(piece: Node) -> void:
 	if piece is MeshInstance3D:
@@ -500,6 +561,8 @@ func hit(point: Vector2) -> int:
 	return result
 
 func setup(cells: Array) -> void:
+	_dock_train()
+	station_index=-1
 	preview_drop(-1)
 	for p: Node3D in pawns.values():
 		_stop_slide(p)

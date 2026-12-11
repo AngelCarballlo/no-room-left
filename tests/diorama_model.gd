@@ -39,5 +39,14 @@ func exercise() -> void:
 	expect(scene.gate_is_open(1) and not scene.gate_is_open(-1) and is_equal_approx(scene.gate_leaf(-1).position.z,closed_latch),"Forecast swaps guide markings but never opens the current gate")
 	scene.show_flow({},[],[3,6],false)
 	expect(not scene.gate_is_open(1) and scene.gate_is_open(-1),"The opposite platform reuses the mechanism")
+	expect(scene.has_method("departure"),"Old-platform departure reveals in-world train travel")
+	if failures>0:
+		quit(1)
+		return
+	expect(scene.departure(.25)==0.0 and scene.station_phase()=="docked","Reduced motion never animates a departure")
+	scene.weather(3,false)
+	expect(scene.station_phase()=="arriving" and scene.tram.position.z < -.5,"Advancing to an adjacent station actually rolls the train toward its stop")
+	scene.weather(3,true)
+	expect(scene.station_phase()=="docked" and scene.tram.position.is_equal_approx(Vector3.ZERO),"Turning on reduced motion safely docks the carriage")
 	print("Diorama model checks: ", "PASS" if failures==0 else "FAILED")
 	quit(0 if failures==0 else 1)
