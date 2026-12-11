@@ -474,7 +474,7 @@ func _refresh(message: String = "") -> void:
 	if service and turn.express:
 		carriage.show_long_paths(turn.connection_late_cells(at,[],true))
 	reduce_button.text="Movimiento reducido: %s" % ("Sí" if reduced else "No")
-	music_button.text="Música: %s" % ("Sí" if music_on else "No")
+	music_button.text="Sonido: %s" % ("Sí" if music_on else "No")
 	if service:
 		_refresh_dispatch(turn,actual_blocked,blocked,at,message)
 		ready_button.visible=not ready_button.disabled
@@ -708,6 +708,7 @@ func _tap(index: int) -> void:
 		return
 	if route.cells[index]>=0:
 		if route is Dispatch and route.remaining()==0:
+			train_score.cue_event(&"blocked")
 			_refresh("Sin cambios disponibles")
 			return
 		selected=-1 if selected==index else index
@@ -720,9 +721,12 @@ func _tap(index: int) -> void:
 	elif selected_queue>=0 and route.board(index,selected_queue):
 		carriage.place(index,route.cells[index],route.boarding_door(index),reduced)
 	else:
+		if selected>=0 or selected_queue>=0:
+			train_score.cue_event(&"blocked")
 		if selected>=0 and route is Dispatch and route.remaining()==0:
 			_refresh("Sin cambios disponibles")
 		return
+	train_score.cue_event(&"seat")
 	_remember(before)
 	selected=-1
 	selected_queue=0 if route.waiting.size() else -1
@@ -755,6 +759,7 @@ func _depart() -> void:
 			if route.phase()=="load": failure="Nadie se queda en el andén"
 			elif route.express and route.stop>route.first() and route.blocked()==0 and route.connection_late_count()>0:
 				failure="Enlace demasiado lejos"
+		train_score.cue_event(&"blocked")
 		_refresh(failure)
 		return
 	if route is Dispatch:
@@ -766,6 +771,9 @@ func _depart() -> void:
 	selected_queue=0 if route.waiting.size() else -1
 	if route.finished:
 		_record_run()
+		train_score.cue_event(&"arrive")
+	else:
+		train_score.cue_event(&"doors")
 	var animation:=0.0
 	var leaving_order:=0
 	for i: int in paths:
@@ -776,12 +784,19 @@ func _depart() -> void:
 	_save()
 	if reduced or animation==0.0:
 		_refresh()
+		if not route.finished:
+			_arrival_cue(prior_stop)
 	if not reduced:
 		busy=true
 		get_tree().create_timer(maxf(.30,animation)).timeout.connect(func():
 			busy=false
 			if animation>0.0:
-				_refresh())
+				_refresh()
+				_arrival_cue(prior_stop))
+
+func _arrival_cue(prior_stop: int) -> void:
+	if not route.finished and route.stop!=prior_stop:
+		train_score.cue_event(&"arrive")
 
 func _undo() -> void:
 	if busy or history.is_empty() or pause_layer.visible or route_layer.visible or dispatch_layer.visible:
