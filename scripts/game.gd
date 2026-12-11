@@ -604,7 +604,14 @@ func _refresh_dispatch(turn: Dispatch, actual_blocked: int, shown_blocked: int, 
 		"advance":
 			ready_button.text="Cierra y sal  ›" if turn is Shift else "Siguiente parada  ›"
 			status.text="Todos a bordo"
-			hint.text="El tren sigue a "+turn.spec()["short"][turn.stop+1]+"." if turn is Shift and turn.stop<turn.final_stop() and turn.job_id==0 else ""
+			hint.text=""
+			if turn is Shift and turn.stop<turn.final_stop():
+				var next_stop: String=turn.spec()["short"][turn.stop+1]
+				var trapped: int=turn.blocked_on(turn.stop+1)
+				if trapped>0:
+					hint.text="%s: %d sin salida. Revisa antes de salir." % [next_stop,trapped]
+				elif turn.job_id==0:
+					hint.text="El tren sigue a "+next_stop+"."
 	if phase!="advance" and turn.remaining()==0 and not history.is_empty() and (actual_blocked>0 or late>0):
 		hint.text="Deshaz ↶ para recuperar un cambio."
 	if not message.is_empty():
