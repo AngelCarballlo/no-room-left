@@ -5,11 +5,19 @@ const Carriage = preload("res://scripts/carriage.gd")
 const RailMap = preload("res://scripts/rail_map.gd")
 const TrainScore = preload("res://scripts/train_score.gd")
 const Dispatch = preload("res://scripts/dispatch.gd")
-const INK := Color("#282f29")
-const MUTED := Color("#606553")
-const GREEN := Color("#566741")
+const BOARD := Color("#192823")
+const EDGE := Color("#33473e")
+const PAPER := Color("#f1e8cd")
+const BOARD_TEXT := Color("#f8f2de")
+const BOARD_MUTED := Color("#c1cdbd")
+const SIGNAL := Color("#e6bc62")
+const FONT_SIGN := preload("res://assets/wayfinding/DejaVuSansCondensed-Bold.ttf")
+const FONT_CODE := preload("res://assets/wayfinding/DejaVuSansMono-Bold.ttf")
+const INK := Color("#202b24")
+const MUTED := Color("#4c594d")
+const GREEN := Color("#335743")
 const EXPRESS_INK := Color("#694b79")
-const RUST := Color("#b95240")
+const RUST := Color("#a83f35")
 const PALETTES := [Color("#f8ecd5"),Color("#eaf0e0"),Color("#e6f0ee")]
 const SAVE_FILE := "user://metro.json"
 
@@ -733,6 +741,7 @@ func _label(pos: Vector2, dimensions: Vector2, content: String, size_: int, ink:
 	if centered:
 		item.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	item.add_theme_color_override("font_color",ink)
+	item.add_theme_font_override("font",FONT_SIGN)
 	item.add_theme_font_size_override("font_size",size_)
 	where.add_child(item)
 	return item
@@ -747,15 +756,18 @@ func _button(content: String, pos: Vector2, dimensions: Vector2, paper: Color, i
 	return item
 
 func _decoration(item: Button, paper: Color, ink: Color, size_: int) -> void:
+	item.add_theme_font_override("font",FONT_SIGN)
 	item.add_theme_font_size_override("font_size",size_)
 	item.add_theme_color_override("font_color",ink)
 	item.add_theme_color_override("font_hover_color",ink)
 	item.add_theme_color_override("font_focus_color",ink)
 	item.add_theme_color_override("font_pressed_color",ink)
-	item.add_theme_stylebox_override("normal",_style(paper,Color.TRANSPARENT,9))
-	item.add_theme_stylebox_override("hover",_style(paper.lightened(.08),Color.TRANSPARENT,9))
-	item.add_theme_stylebox_override("pressed",_style(paper.darkened(.05),Color.TRANSPARENT,9))
-	item.add_theme_stylebox_override("focus",_style(Color.TRANSPARENT,paper.darkened(.22),9))
+	item.add_theme_color_override("font_disabled_color",BOARD_MUTED)
+	item.add_theme_stylebox_override("normal",_style(paper,Color.TRANSPARENT,2))
+	item.add_theme_stylebox_override("hover",_style(paper.lerp(Color.WHITE,.08),Color.TRANSPARENT,2))
+	item.add_theme_stylebox_override("pressed",_style(paper.darkened(.13),Color.TRANSPARENT,2))
+	item.add_theme_stylebox_override("disabled",_style(BOARD,EDGE,2))
+	item.add_theme_stylebox_override("focus",_style(Color.TRANSPARENT,SIGNAL if ink==BOARD_TEXT else INK,2))
 
 func _style(paper: Color, border: Color, radius: int) -> StyleBoxFlat:
 	var style := StyleBoxFlat.new()
