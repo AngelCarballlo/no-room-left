@@ -34,6 +34,7 @@ jobs:
           platform="Web"
           runnable=true
           export_filter="all_resources"
+          include_filter=""
           exclude_filter="docs/*,design/*,tests/*,tools/*"
 
           [preset.0.options]
@@ -64,6 +65,7 @@ jobs:
           else
             test "$?" -eq 2
           fi
+          git restore --source=HEAD --staged --worktree .
           git switch --orphan arcade-build
           git --git-dir="$GITHUB_WORKSPACE/.git" --work-tree="$RUNNER_TEMP/web" add -f --all
           git -c user.name='Gherkin Games' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m "Browser build for $GITHUB_SHA"
