@@ -48,5 +48,15 @@ func exercise() -> void:
 	expect(scene.station_phase()=="arriving" and scene.tram.position.z < -.5,"Advancing to an adjacent station actually rolls the train toward its stop")
 	scene.weather(3,true)
 	expect(scene.station_phase()=="docked" and scene.tram.position.is_equal_approx(Vector3.ZERO),"Turning on reduced motion safely docks the carriage")
+	var walker: Node3D=scene.pawns[0]
+	var rig: Array=walker.get_meta("rig")
+	expect(rig.size()>=9,"Passenger has distinct foot, shin and thigh visuals")
+	if failures>0:
+		quit(1)
+		return
+	scene._pose(walker,.38)
+	expect(absf(rig[1].position.z-rig[2].position.z)>.1 and (rig[1].position.y<.03 or rig[2].position.y<.03),"Alternating steps include a planted support foot")
+	scene._pose(walker,0.0,true)
+	expect(is_zero_approx(rig[1].position.z) and is_zero_approx(rig[2].position.z),"Reversing or reducing movement settles to authentic idle")
 	print("Diorama model checks: ", "PASS" if failures==0 else "FAILED")
 	quit(0 if failures==0 else 1)

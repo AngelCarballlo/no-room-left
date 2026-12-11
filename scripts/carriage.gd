@@ -96,25 +96,54 @@ func _process(dt: float) -> void:
 			continue
 		var amount:=1.0-exp(-maxf(dt,0)*26.0)
 		passenger.rotation.y=lerp_angle(passenger.rotation.y,atan2(direction.x,direction.y),amount)
-		walk[1]=float(walk[1])+minf(dt,.06)*TAU*5.2
-		_pose(passenger,sin(walk[1]))
+		walk[1]=fposmod(float(walk[1])+minf(direction.length()/1.07,.19),1.0)
+		_pose(passenger,float(walk[1]))
 
-func _pose(passenger: Node3D, step: float) -> void:
+func _pose(passenger: Node3D, phase: float, still:=false) -> void:
 	var rig: Array=passenger.get_meta("rig")
 	var body: Node3D=rig[0]
-	body.position.y=absf(step)*.055
+	body.position.y=0.0 if still else .023*(1.0-cos(phase*TAU*2.0))
+	body.rotation.z=0.0 if still else sin(phase*TAU)*.045
 	for i in range(2):
 		var leg: Node3D=rig[i+1]
 		var arm: Node3D=rig[i+3]
-		var stride:=step*(1 if i==0 else -1)
-		leg.position.z=stride*.17
-		leg.position.y=maxf(0.0,stride)*.09
-		arm.rotation.x=stride*.36
+		var cycle:=fposmod(phase+float(i)*.50,1.0)
+		var reach:=.168
+		var forward:=0.0
+		var lift:=0.0
+		var boot:=0.0
+		if not still:
+			if cycle<.59:
+				forward=lerpf(reach,-reach,cycle/.59)
+			else:
+				var recover:=(cycle-.59)/.41
+				forward=lerpf(-reach,reach,smoothstep(0.0,1.0,recover))
+				lift=sin(recover*PI)*.106
+				boot=sin(recover*TAU)*.22
+		leg.position.z=forward
+		leg.position.y=lift
+		leg.rotation.x=boot
+		arm.rotation.x=forward*1.98
+		var hip:=Vector3(leg.position.x,.352+body.position.y,0.0)
+		var ankle:=leg.position+Vector3(0,.096,0.0)
+		var tangent:=ankle-hip
+		var down:=tangent.normalized()
+		var knee_axis:=Vector3(0,down.z,-down.y)
+		var bend:=sqrt(maxf(.0039,.155*.155-.25*tangent.length_squared()))
+		var knee:Vector3=hip+down*(tangent.length()*.5)+knee_axis*bend
+		_limb(rig[i+5],hip,knee)
+		_limb(rig[i+7],knee,ankle)
+
+func _limb(part: Node3D, first: Vector3, last: Vector3) -> void:
+	var span:=last-first
+	part.position=(first+last)*.5
+	part.quaternion=Quaternion(Vector3.UP,span.normalized())
+	part.scale.y=span.length()/.17
 
 func _rest(passenger: Node3D) -> void:
 	if not gait.erase(passenger):
 		return
-	_pose(passenger,0.0)
+	_pose(passenger,0.0,true)
 	passenger.rotation_degrees.y=-10.0
 	set_process(not gait.is_empty())
 
@@ -668,7 +697,7 @@ func exit_route(cells: Array, quiet: bool, delay: float) -> float:
 func _travel(p: Node3D, path: Array[Vector3], duration: float, delay:=0.0, leaves:=false) -> void:
 	var t:=p.create_tween()
 	slides[p]=t
-	gait[p]=[p.position,0.0]
+	gait[p]=[p.position,.19]
 	set_process(true)
 	if delay>0.0:
 		t.tween_interval(delay)
@@ -698,62 +727,95 @@ func _stop_slide(p: Node3D) -> void:
 	_rest(p)
 
 func _slide(p: Node3D, at: Vector3, duration: float) -> void:
-	var t := p.create_tween()
-	slides[p]=t
-	var mid := p.position.lerp(at,.53)+Vector3(0,.18,0)
-	t.tween_property(p,"position",mid,duration*.43).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	t.tween_property(p,"position",at,duration*.57).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	t.tween_callback(func(): slides.erase(p))
+	var mid:=p.position.lerp(at,.53)+Vector3(0,.068,0)
+	_travel(p,[p.position,mid,at],duration)
 
 func _figure(destination: int, index: int) -> Node3D:
-	var p := Node3D.new()
+	var p:=Node3D.new()
+	p.name="Traveler_%d_%d" % [destination,index]
 	tram.add_child(p)
-	p.rotation_degrees.y = -10
-	var dark := Color("#273138")
-	var skin: Color = [Color("#e4a77d"),Color("#b87959"),Color("#885940"),Color("#eeb89a")][(index+destination)%4]
-	var hair: Color = [Color("#542f28"),Color("#292931"),Color("#774631")][(index*2+destination)%3]
-	var coat: Color = COLORS[destination]
+	p.rotation_degrees.y=-10
+	var dark:=Color("#343940")
+	var boot:=Color("#5a4940")
+	var skin: Color=[Color("#dca382"),Color("#bd8868"),Color("#8f654f"),Color("#e4b298")][destination%4]
+	var hair: Color=[Color("#5f483a"),Color("#3b3b40"),Color("#865d41")][destination%3]
+	var coat: Color=COLORS[destination].darkened(.07)
+	var fabric:=coat.darkened(.15)
+	var cuff:=coat.lightened(.18)
 	var body:=Node3D.new()
 	p.add_child(body)
 	var rig: Array=[body]
+	var thighs: Array[Node3D]=[]
+	var shins: Array[Node3D]=[]
 	for x: float in [-.16,.16]:
 		var leg:=Node3D.new()
 		p.add_child(leg)
 		leg.position.x=x
-		_box(leg,Vector3(0,.14,.02),Vector3(.23,.25,.30),dark)
-		_sphere(leg,Vector3(0,.075,.075),.136,dark).scale=Vector3(1,.55,1.42)
+		_sphere(leg,Vector3(0,.072,.052),.132,boot).scale=Vector3(1,.57,1.29)
+		_sphere(leg,Vector3(0,.03,.056),.127,dark).scale=Vector3(1.02,.29,1.31)
+		_box(leg,Vector3(0,.092,.108),Vector3(.158,.024,.044),boot.lightened(.20))
+		thighs.append(_cylinder(p,Vector3.ZERO,.097,.17,dark,12,.108))
+		shins.append(_cylinder(p,Vector3.ZERO,.085,.17,dark,12,.097))
 		rig.append(leg)
-	_sphere(body,Vector3(0,.48,0),.33,coat).scale=Vector3(1.06,1.12,.77)
-	_sphere(body,Vector3(0,.25,.16),.042,coat.lightened(.36))
+	_sphere(body,Vector3(0,.535,0),.33,coat).scale=Vector3(1.04,1.09,.77)
+	_sphere(body,Vector3(0,.398,.041),.280,fabric).scale=Vector3(1.09,.36,.78)
+	_cylinder(body,Vector3(0,.772,0),.167,.078,cuff,16,.146)
+	_box(body,Vector3(0,.60,.24),Vector3(.035,.31,.043),fabric)
+	for z: float in [.208,.236,.195]:
+		var snap:=_cylinder(body,Vector3(0,.42+z*.70,z),.023,.024,Color("#d3b67d"),8)
+		snap.rotation.x=PI*.5
 	for x: float in [-.29,.29]:
 		var arm:=Node3D.new()
 		body.add_child(arm)
-		arm.position=Vector3(x,.46,.01)
-		_sphere(arm,Vector3.ZERO,.132,coat)
-		_sphere(arm,Vector3(0,-.09,.09),.078,skin)
+		arm.position=Vector3(x,.516,.01)
+		_sphere(arm,Vector3.ZERO,.126,coat).scale=Vector3(1,1.22,1)
+		_sphere(arm,Vector3(0,-.116,.056),.097,fabric).scale=Vector3(1,1.16,1)
+		_sphere(arm,Vector3(0,-.175,.105),.065,skin)
 		rig.append(arm)
-	_sphere(body,Vector3(0,.89,.035),.27,skin)
-	if index%3==0:
-		_sphere(body,Vector3(0,1.04,-.015),.257,hair).scale.y=.58
-		_box(body,Vector3(0,1.00,.20),Vector3(.52,.05,.22),hair)
-	elif index%3==1:
-		for q: Vector3 in [Vector3(.165,1.06,0),Vector3(-.16,1.05,-.02),Vector3(.02,1.13,.037)]:
-			_sphere(body,q,.141,hair)
-	else:
-		_sphere(body,Vector3(-.055,1.048,-.058),.256,hair).scale.y=.67
-	for x: float in [-.077,.077]:
-		_sphere(body,Vector3(x,.899,.278),.017,dark)
+	_sphere(body,Vector3(0,.916,.035),.259,skin)
+	for x: float in [-.245,.245]:
+		_sphere(body,Vector3(x,.912,.029),.053,skin.darkened(.035)).scale.y=1.14
+	match destination%4:
+		0:
+			_sphere(body,Vector3(0,1.043,.005),.251,hair).scale.y=.57
+			_box(body,Vector3(0,1.024,.2),Vector3(.486,.05,.22),hair)
+			_box(body,Vector3(.27,.443,-.111),Vector3(.194,.211,.177),Color("#8d7452"))
+		1:
+			_sphere(body,Vector3(0,1.080,.017),.253,Color("#544c3e")).scale.y=.55
+			_cylinder(body,Vector3(0,1.075,.021),.258,.084,Color("#75694c"),18)
+			_sphere(body,Vector3(0,1.245,.009),.063,Color("#9a7951"))
+		2:
+			for q: Vector3 in [Vector3(.171,1.072,.009),Vector3(-.171,1.075,-.021),Vector3(.028,1.162,.017)]:
+				_sphere(body,q,.122,hair)
+			var strap:=_box(body,Vector3(.121,.606,.224),Vector3(.044,.30,.043),Color("#977a4e"))
+			strap.rotation.z=.51
+			var tote:=_box(body,Vector3(.289,.39,-.101),Vector3(.16,.29,.26),Color("#8d754f"))
+			tote.rotation.z=.12
+		3:
+			_sphere(body,Vector3(-.052,1.068,-.061),.244,hair).scale.y=.69
+			var scarf:=_box(body,Vector3(.139,.698,.223),Vector3(.075,.24,.055),Color("#b98054"))
+			scarf.rotation.z=-.28
+			_box(body,Vector3(0,.950,.274),Vector3(.113,.023,.026),dark)
+	for x: float in [-.080,.080]:
+		_sphere(body,Vector3(x,.948,.273),.022,dark)
+		_sphere(body,Vector3(x-.006,.954,.290),.005,Color("#e9d8b5"))
+		_sphere(body,Vector3(x*1.44,.899,.250),.027,skin.darkened(.085)).scale.y=.57
+	_sphere(body,Vector3(0,.915,.285),.028,skin.darkened(.065))
+	_box(body,Vector3(0,.875,.270),Vector3(.08,.013,.018),hair)
+	rig.append_array(thighs)
+	rig.append_array(shins)
 	p.set_meta("rig",rig)
-	var pin := Label3D.new()
-	pin.text = MARKS[destination]
-	pin.pixel_size = .012
-	pin.font_size = 27
-	pin.outline_size = 6
-	pin.modulate = Color("#fff7db")
-	pin.outline_modulate = coat.darkened(.46)
-	pin.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	pin.position = Vector3(.31,1.08,.33)
-	pin.no_depth_test = true
+	_pose(p,0.0,true)
+	var pin:=Label3D.new()
+	pin.text=MARKS[destination]
+	pin.pixel_size=.011
+	pin.font_size=29
+	pin.outline_size=7
+	pin.modulate=Color("#fff6d8")
+	pin.outline_modulate=coat.darkened(.55)
+	pin.billboard=BaseMaterial3D.BILLBOARD_ENABLED
+	pin.position=Vector3(.284,1.073,.32)
+	pin.no_depth_test=true
 	p.add_child(pin)
 	return p
 
