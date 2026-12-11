@@ -407,7 +407,7 @@ func _refresh(message: String = "") -> void:
 	var lcol:=Color(line["color"])
 	meta.text="%s %02d   %d/%d" % ["Exprés" if turn.express else ("Servicio" if route is Shift else "Turno"),turn.job_id+1,stop-turn.first()+1,_service_end(turn)-turn.first()+1] if service else "Línea %s  /  %s" % [line["badge"],"Terminal" if route.finished else "%d de 8" % (stop+1)]
 	dispatch_button.text="Turnos"
-	route_button.text=line["badge"]
+	route_button.text="L%s" % line["badge"]
 	_decoration(route_button,lcol,Color("#fff9e9"),17)
 	title_label.text=name_
 	title_label.add_theme_font_size_override("font_size",29 if title_label.text.length()>14 else 34)
@@ -437,6 +437,8 @@ func _refresh(message: String = "") -> void:
 		var last: int=_service_end(turn)
 		service_track.text="%s → %s" % [line["short"][turn.first()],line["short"][last]]
 		tickets.text="✓" if turn.finished else "◆ %d/%d" % [turn.remaining(),turn.job()[3]]
+		if turn is Shift and not turn.finished:
+			tickets.text="%d %s" % [turn.remaining(),"cambio" if turn.remaining()==1 else "cambios"]
 		tickets.tooltip_text="Cambios restantes"
 		tickets.add_theme_color_override("font_color",GREEN if turn.finished else (RUST if turn.remaining()==0 else INK))
 	peek_button.text="‹ Actual" if peek else "Siguiente ›"
@@ -472,8 +474,10 @@ func _refresh(message: String = "") -> void:
 	music_button.text="Música: %s" % ("Sí" if music_on else "No")
 	if service:
 		_refresh_dispatch(turn,actual_blocked,blocked,at,message)
+		ready_button.visible=not ready_button.disabled
 		return
 	ready_button.disabled=actual_blocked>0 and not route.finished
+	ready_button.visible=not ready_button.disabled
 	ready_button.text="Salida bloqueada" if actual_blocked else "Cerrar puertas  ›"
 	if route.finished:
 		status.text=["Fin de línea","Trayecto cumplido","Vagón completo","Línea dominada"][route.medal()]
@@ -739,7 +743,8 @@ func _depart() -> void:
 			_replay()
 		return
 	_cancel_drag()
-	var paths: Dictionary=route.preview(route.stop)
+	var prior_stop:int=route.stop
+	var paths: Dictionary=route.preview(prior_stop)
 	var before:=route.snapshot() if route is Dispatch else {}
 	if not route.depart():
 		var failure:="Hay viajeros atrapados"
@@ -763,6 +768,8 @@ func _depart() -> void:
 	for i: int in paths:
 		animation=maxf(animation,carriage.exit_route(paths[i],reduced,minf(.075,.019*leaving_order)))
 		leaving_order+=1
+	if not reduced and not route.finished and route.stop!=prior_stop and carriage.has_method("departure"):
+		animation=maxf(animation,carriage.departure(animation))
 	_save()
 	if reduced or animation==0.0:
 		_refresh()
