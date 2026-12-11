@@ -30,6 +30,7 @@ var classic_history: Array[Dictionary] = []
 var dispatch_marks := {}
 var shift_marks := {}
 var resume_service := 0
+var resume_revision := ""
 var resume_state: Dictionary={}
 var resume_undo: Array=[]
 var service_menu := false
@@ -942,6 +943,7 @@ func _save() -> void:
 	if route is Shift:
 		save_data["service_cursor"]=mini(route.job_id+1,Shift.SERVICES.size()-1) if route.finished else route.job_id
 		if not OS.has_feature("web") and not route.finished:
+			save_data["service_revision"]=route.revision()
 			save_data["service_state"]=route.snapshot()
 			save_data["service_undo"]=history
 	file.store_string(JSON.stringify(save_data))
@@ -964,6 +966,8 @@ func _load() -> void:
 			resume_service=int(service_cursor)
 			if not OS.has_feature("web") and json.get("service_state") is Dictionary:
 				resume_state=json["service_state"]
+				if json.get("service_revision") is String:
+					resume_revision=json["service_revision"]
 				if json.get("service_undo") is Array:
 					resume_undo=json["service_undo"]
 		_load_dispatch_marks(json.get("services"),shift_marks,Shift.SERVICES)
@@ -994,7 +998,7 @@ func _load() -> void:
 func _restore_shift_session(turn: Shift) -> void:
 	# Active service is optional in old format-2 saves. Scores and Classic
 	# remain readable even when the new optional board or history is stale.
-	if resume_state.get("finished")!=false or not turn.restore(resume_state):
+	if resume_revision!=turn.revision() or resume_state.get("finished")!=false or not turn.restore(resume_state):
 		return
 	if resume_undo.size()>HISTORY_LIMIT:
 		return

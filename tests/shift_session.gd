@@ -73,6 +73,19 @@ func exercise() -> void:
 	fresh.configure(0)
 	expect(game.route.snapshot()==fresh.snapshot() and game.history.is_empty(),"Mismatched service ID discards its board and starts the chosen route cleanly")
 	expect(game.classic.snapshot()==classic,"Invalid active shift never overwrites Classic")
+	game._depart()
+	game.selected_queue=0
+	game._tap(3)
+	game.selected_queue=0
+	game._tap(4)
+	game._depart()
+	alter(game,func(json: Dictionary):
+		json["service_revision"]="another-authored-version")
+	game.queue_free()
+	await process_frame
+	game=launch()
+	expect(game.route.snapshot()==fresh.snapshot() and game.history.is_empty(),"A stale authored version falls back even if all seats and identifiers are otherwise valid")
+
 	game._leave_dispatch()
 	expect(game.route.snapshot()==classic,"Returning to Classic still restores the original board")
 	game._choose_shift(4)

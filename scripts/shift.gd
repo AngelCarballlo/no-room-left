@@ -21,6 +21,12 @@ func configure(id: int, with_connection := false) -> bool:
 func job() -> Array:
 	return SERVICES[job_id]
 
+func revision() -> String:
+	# Titles can change without invalidating a local mid-shift position.
+	var rules:=job().slice(1)
+	rules.append(spec()["sides"])
+	return JSON.stringify(rules).sha256_text()
+
 func final_stop() -> int:
 	return first()+job()[5].size()-1
 
