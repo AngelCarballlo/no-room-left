@@ -73,9 +73,23 @@ async function ending(p,expected){
     assert.equal(await p.locator('[data-unit="captive"] .meter').getAttribute('value'),'27');
     assert.ok(commitBox.y+commitBox.height<=568,'First compact turn button must fit: '+JSON.stringify(commitBox));
 
+    await order(p,'guard');
+    assert.match(await p.locator('[data-forecast="watch"]').textContent(),/Ascua −5/);
+    assert.match(await p.locator('[data-forecast="captive"]').textContent(),/Ascua −4/);
+    assert.equal(await p.locator('[data-unit="coal"] .meter').getAttribute('value'),'36');
+    const plannedTurn=await p.locator('[data-commit]').boundingBox();
+    assert.ok(plannedTurn.y+plannedTurn.height<=568,'Forecast cannot push turn off screen.');
+    await p.screenshot({path:path.join(out,'forecast-320.png')});
+    await touch(p,'[data-actor="0"]');
     await order(p,'cut',1); await order(p,'anchor',0); await commit(p);
     assert.match(await p.locator('[data-unit="captive"] .unit-tag').textContent(),/12 \/ 34/);
-    await order(p,'unhook',1); await order(p,'anchor',0); await commit(p);
+    await order(p,'unhook',1);
+    assert.match(await p.locator('[data-forecast="captive"]').textContent(),/Liberar evita el ataque/);
+    assert.equal(await p.locator('[data-unit="captive"].freed').count(),0);
+    await order(p,'anchor',0);
+    await touch(p,'[data-actor="1"]'); await action(p,'anchor');
+    assert.ok(await p.locator('[data-commit]').isDisabled(),'Do not use the older order while choosing a replacement target.');
+    await target(p,0); await commit(p);
     assert.equal(await p.locator('[data-unit="captive"].freed').count(),1);
     await order(p,'cut',0); await order(p,'anchor',0); await commit(p);
     await p.screenshot({path:path.join(out,'rescued-320.png')});

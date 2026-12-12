@@ -45,7 +45,7 @@
     }
   }
   function battle(){
-    const forecast=G.intentions(game);
+    const forecast=plan.some(Boolean)?G.preview(game,plan):G.intentions(game);
     const routeName=selectedRoute==='drain'?'DESAGÜE':'CABINA';
     const planned=game.allies.reduce((n,a,i)=>n+(alive(a)&&plan[i]?1:0),0), required=game.allies.filter(alive).length;
     const person=game.allies[actor];
@@ -56,7 +56,12 @@
       '</div>'+
       '<div class="forecast" aria-label="Intenciones enemigas">'+(forecast.length?forecast.map(e=>{
         const target=e.targets.map(i=>names(game.allies[i])).join(' + ');
-        return '<div data-forecast="'+game.foes[e.foe].id+'"><span>'+names(game.foes[e.foe])+' · '+e.title+'</span><b>'+target+' <i>−'+e.power+'</i></b></div>';
+        let danger=target+' <i>−'+e.power+'</i>';
+        if(e.interrupted) danger='<strong class="averted">'+(e.interrupted==='freed'?'Liberar evita el ataque':'Ataque interrumpido')+'</strong>';
+        else if(e.hits && (e.hits.length!==e.targets.length || e.hits.some(h=>h.loss!==e.power))){
+          danger=e.hits.length?e.hits.map(h=>names(game.allies[h.target])+' <i>−'+h.loss+'</i>').join(' · '):'Sin blanco';
+        }
+        return '<div data-forecast="'+game.foes[e.foe].id+'"><span>'+names(game.foes[e.foe])+' · '+e.title+'</span><b>'+danger+'</b></div>';
       }).join(''):'<div><b>Fin del combate</b></div>')+'</div>'+
       '<div class="battle-message '+ (game.turn>1?'has-result':'') +'" role="status">'+
       (game.turn===1?(game.route==='drain'?'La compuerta del desagüe aflojó la cadena.':'La cabina cargó el pulso de Bruma.'):game.log.join(' · '))+'</div>'+
@@ -66,7 +71,7 @@
           '<small>'+(alive(u)?(plan[i]?G.skills[plan[i].id].name:u.focus+' pulso'+(u.focus===1?'':'s')):'Fuera de combate')+'</small></button>'
         ).join('')+'</div>'+
         (pending?targetOptions():actionOptions(person))+
-        '<button class="commit primary" data-commit="1" '+(planned!==required||showing?'disabled':'')+'>'+(showing?'En curso…':'Ejecutar turno')+
+        '<button class="commit primary" data-commit="1" '+(planned!==required||showing||pending?'disabled':'')+'>'+(showing?'En curso…':'Ejecutar turno')+
         '<span>'+planned+' / '+required+'</span></button></div>')+
     '</section>';
   }
@@ -116,7 +121,7 @@
     else if(d.skill) { if(G.skills[d.skill].target){ pending=d.skill; draw(); }else choose(d.skill); }
     else if(d.target!=null&&pending) choose(pending,Number(d.target));
     else if(d.back) { pending=''; draw(); }
-    else if(d.commit&&G.play(game,plan)) {
+    else if(d.commit&&!pending&&G.play(game,plan)) {
       showing=true; pending=''; lastEvents=game.events.slice();
       lastEvents.slice(0,6).forEach((item,i)=>note(item.kind==='rescue'?440:item.kind==='guard'?160:94+i*18,i*.065,item.kind==='attack'?'triangle':'sine',.16));
       actor=game.allies.findIndex(alive); if(actor<0)actor=0;

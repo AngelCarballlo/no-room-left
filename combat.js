@@ -55,7 +55,17 @@
   function play(s,plan){
     if(result(s)!==null||!Array.isArray(plan)||plan.length!==2) return false;
     if(!s.allies.every((a,i)=>up(a)?!!plan[i]&&can(s,i,plan[i].id,plan[i].target):plan[i]===null)) return false;
-    const forecast=intentions(s); const guard=[false,false], notes=[], events=[];
+    resolve(s,plan);
+    return true;
+  }
+  function preview(s,plan){
+    if(result(s)!==null) return [];
+    const copy={...s,allies:s.allies.map(x=>({...x})),foes:s.foes.map(x=>({...x}))};
+    const orders=s.allies.map((_,i)=>plan[i]&&can(s,i,plan[i].id,plan[i].target)?plan[i]:null);
+    return resolve(copy,orders);
+  }
+  function resolve(s,plan){
+    const forecast=intentions(s); const guard=[false,false], notes=[], events=[], threatened=[];
     const name=x=>units[x.id].name;
     function impact(by,victim,k,hits,ally){
       if(!up(victim)) return;
@@ -88,9 +98,14 @@
     }
     for(const command of forecast){
       const enemy=s.foes[command.foe];
+      const hits=[];
+      threatened.push({...command,hits,interrupted:up(enemy)?null:enemy.state});
       if(!up(enemy)) continue;
       for(const i of command.targets) {
         const damage=guard[i]?Math.ceil(command.power*.43):command.power;
+        const loss=up(s.allies[i])?Math.min(s.allies[i].hp,damage):0;
+        if(!loss) continue;
+        hits.push({target:i,loss});
         impact(enemy,s.allies[i],'attack',damage,false);
       }
     }
@@ -98,7 +113,7 @@
     s.log=notes;
     s.events=events;
     s.turn++;
-    return true;
+    return threatened;
   }
-  return {units,sets,skills,up,start,play,intentions,can,result};
+  return {units,sets,skills,up,start,play,intentions,preview,can,result};
 });

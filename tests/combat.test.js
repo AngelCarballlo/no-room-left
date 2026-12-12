@@ -65,3 +65,36 @@ test('Bruma can spend pulses to heal a real ally before forecast damage', () => 
   assert.ok(heal.events.some(e=>e.kind==='heal'&&e.target==='coal'&&e.amount===14));
   assert.equal(heal.allies[1].focus,2);
 });
+
+test('partial cover predicts both enemies without playing the turn', () => {
+  const s=start('drain'), prior=JSON.stringify(s);
+  const a=game.preview(s,[{id:'guard'},null]);
+  assert.deepEqual(a.map(x=>x.hits),[[{target:0,loss:5},{target:1,loss:10}],[{target:0,loss:4}]]);
+  assert.equal(JSON.stringify(s),prior);
+  play(s,[{id:'guard'},{id:'anchor',target:0}]);
+  assert.deepEqual(s.allies.map(x=>x.hp),[27,34]);
+});
+
+test('plan can avert an attack by rescue, but never changes the creature before execution', () => {
+  const s=start('drain');
+  play(s,[{id:'cut',target:1},{id:'anchor',target:0}]);
+  const prior=JSON.stringify(s);
+  const a=game.preview(s,[{id:'unhook',target:1},null]);
+  assert.equal(a[1].interrupted,'freed');
+  assert.deepEqual(a[1].hits,[]);
+  assert.equal(JSON.stringify(s),prior);
+  assert.equal(s.foes[1].state,'up');
+});
+
+test('two converging hits preview the cancelled foe action, matching the played turn', () => {
+  const s=start('signal'), attack=[{id:'cut',target:0},{id:'anchor',target:0}];
+  play(s,attack);
+  const a=game.preview(s,attack);
+  assert.equal(a[0].interrupted,'down');
+  assert.deepEqual(a[0].hits,[]);
+  assert.equal(s.foes[0].hp,22);
+  play(s,attack);
+  assert.equal(s.foes[0].state,'down');
+  assert.ok(!s.events.some(e=>e.actor==='watch'));
+  assert.deepEqual(s.events.filter(e=>!e.ally&&e.kind==='attack').map(e=>e.amount),a[1].hits.map(h=>h.loss));
+});

@@ -74,6 +74,7 @@ blockquote{border-left:2px solid #d0a876;color:#d7d4be;margin:.88rem 0 1.15rem;p
 .forecast span,.forecast b{display:block;font-size:.71rem}
 .forecast span{color:#dacbaa;margin-bottom:2px;}
 .forecast b{color:#ede5c9}
+.forecast .averted{color:#b9e6af}
 .forecast i{font-style:normal;color:#fac094}
 .battle-message{grid-column:1;line-height:1.35;color:#c4c9b0;font-size:.73rem;min-height:34px;padding:5px 3px 2px;}
 .battle-message.has-result{max-height:3.3em;overflow:auto;overscroll-behavior:contain}
