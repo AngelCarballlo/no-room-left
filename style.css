@@ -309,3 +309,24 @@ blockquote{border-left:2px solid #d0a876;color:#d7d4be;margin:.88rem 0 1.15rem;p
 .spool-report p{margin:4px 0 0;line-height:1.32;color:#e4ddc3}
 .spool-replay{min-height:44px}
 @media(max-width:740px){.spool-coda .spool-scene{height:clamp(104px,29vw,184px)}}
+.chain-badge{grid-column:1/-1;color:#e8c99a;font:750 clamp(.55rem,1.52vw,.68rem) ui-monospace,monospace;line-height:1.04;white-space:nowrap;margin-top:3px}
+.chain-badge[data-chain-state=loose],.chain-badge[data-chain-state=freed],.chain-badge[data-chain-plan=freed]{color:#c4e7a5}
+.chain-badge[data-chain-plan=down]{color:#ffb194}
+.chain-badge[data-chain-plan=loose]{color:#f3d9a1}
+.chain-badge[data-chain-state=down]{color:#c2b9a2}
+.chain-link{position:absolute;left:34%;top:23%;width:46%;height:28%;z-index:0;pointer-events:none;filter:drop-shadow(0 1px 2px #12201f)}
+.chain-link path{fill:none;stroke:#e6bc8a;stroke-width:2;stroke-dasharray:3 2;vector-effect:non-scaling-stroke}
+.chain-link[data-chain-link=loose] path{stroke:#b3ca8e}
+.chain-link[data-chain-link=down] path{opacity:.42}
+.chain-link path{stroke-width:2.4;stroke-linecap:round}
+.chain-link circle{fill:#4a4b3b;stroke:#e6bc8a;stroke-width:1;vector-effect:non-scaling-stroke}
+.chain-link[data-chain-link=loose] circle{stroke:#b3ca8e}
+.chain-link[data-chain-link=down] circle{opacity:.42}
+@media(max-width:365px){
+ .station-combat .arena{height:172px}
+ .station-combat .battle-message.has-result{max-height:29px}
+}
+.figurine[data-unit=captive] .unit-tag{min-width:86px}
+@media(max-width:365px){
+ .station-combat .battle-message.has-result{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+}

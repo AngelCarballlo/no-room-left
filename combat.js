@@ -11,6 +11,7 @@
   const sets=[['cut','storm','guard','unhook'],['anchor','mend','ward','unhook']];
   const actions=(s,who)=>s.stage==='pier'?[...sets[who].slice(0,-1),'winch']:
     s.stage==='shore'?[...sets[who].slice(0,-1),s.route==='east'?'echo':'moor']:sets[who];
+  const releaseAt=16;
   const skills={
     cut:{name:'Tajo brasa', help:'15 daño · un blanco', target:true, cost:0, kind:'attack', power:15},
     storm:{name:'Abanico', help:'11 daño por rival', cost:2, kind:'attack', power:11},
@@ -18,7 +19,7 @@
     moor:{name:'Amarrar barca', help:'Frena el primer golpe', cost:0, kind:'tactic'},
     winch:{name:'Girar grúa', help:'Cuenta si sobrevives', cost:0, kind:'winch'},
     guard:{name:'Cubrirse', help:'Reduce daño recibido', cost:0, kind:'guard'},
-    unhook:{name:'Liberar', help:'Lumbre: 16 PV o menos', target:true, cost:1, kind:'rescue'},
+    unhook:{name:'Liberar', help:'Lumbre: '+releaseAt+' PV o menos', target:true, cost:1, kind:'rescue'},
     anchor:{name:'Golpe de marea', help:'11 daño · un blanco', target:true, cost:0, kind:'attack', power:11},
     mend:{name:'Restituir', help:'+14 PV a un aliado', target:true, cost:2, kind:'heal', power:14},
     ward:{name:'Dar cobertura', help:'Protege a los dos', cost:2, kind:'ward'}
@@ -43,6 +44,11 @@
       foes:[unit('crusher'),unit('trawl')],turn:1,log:[],events:[]};
   }
   const up=x=>!!x&&x.state==='up'&&x.hp>0;
+  const chainState=s=>{
+    const unit=s.foes[1];
+    if(unit.id!=='captive')return null;
+    return up(unit)?unit.hp<=releaseAt?'loose':'taut':unit.state;
+  };
   const amount=(x,n)=>{const prev=x.hp; x.hp=Math.max(0, Math.min(x.max,x.hp+n)); if(x.hp===0) x.state='down'; return Math.abs(x.hp-prev);};
   function result(s){
     if(!s.allies.some(up)) return 'defeat';
@@ -79,7 +85,7 @@
     const actor=s.allies[who], k=skills[id];
     if(result(s)!==null||!up(actor)||!k||!actions(s,who).includes(id)||k.cost>actor.focus) return false;
     if(k.kind==='tactic'&&(s.used||(id==='echo'&&!s.foes.every(up)))) return false;
-    if(k.kind==='rescue') return target===1&&up(s.foes[1])&&s.foes[1].hp<=16;
+    if(k.kind==='rescue') return target===1&&chainState(s)==='loose';
     if(!k.target) return true;
     return up((k.kind==='heal'?s.allies:s.foes)[target]);
   }
@@ -91,7 +97,7 @@
     return true;
   }
   function forecast(s,plan){
-    if(result(s)!==null) return {threats:[],winch:null};
+    if(result(s)!==null) return {threats:[],winch:null,chain:chainState(s)};
     const copy={...s,allies:s.allies.map(x=>({...x})),foes:s.foes.map(x=>({...x}))};
     const orders=s.allies.map((_,i)=>plan[i]&&can(s,i,plan[i].id,plan[i].target)?plan[i]:null);
     const threats=resolve(copy,orders);
@@ -99,7 +105,7 @@
     const winch=operator<0||orders.every(p=>p?.id==='winch')?null:{
       actor:copy.allies[operator].id, hp:copy.allies[operator].hp, advances:copy.progress>s.progress
     };
-    return {threats,winch};
+    return {threats,winch,chain:chainState(copy)};
   }
   const preview=(s,plan)=>forecast(s,plan).threats;
   function resolve(s,plan){
@@ -235,5 +241,5 @@
     }
     return {start,power,result,can,play,goal};
   })();
-  return {units,sets,actions,skills,up,start,startPier,startBreakwater,craneGoal,shared,play,intentions,forecast,preview,can,result,lookout,beacon};
+  return {units,sets,actions,skills,up,start,startPier,startBreakwater,craneGoal,shared,play,intentions,forecast,preview,can,result,chainState,lookout,beacon};
 });

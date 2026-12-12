@@ -266,3 +266,20 @@ test('the boat route remains viable without radio and its amarre blocks only the
   for(let i=0;i<2;i++) assert.ok(game.play(s,[{id:'cut',target:0},{id:'anchor',target:0}]));
   assert.equal(game.result(s),'shore');
 });
+
+test('the opening chain distinguishes a live rescue window from a projected knockout', () => {
+  const s=game.start('drain');
+  assert.equal(typeof game.chainState,'function');
+  assert.equal(game.chainState(s),'taut');
+  assert.ok(game.play(s,[{id:'cut',target:1},{id:'anchor',target:0}]));
+  assert.equal(s.foes[1].hp,12);
+  assert.equal(game.chainState(s),'loose');
+  const snapshot=JSON.stringify(s);
+  assert.equal(game.forecast(s,[{id:'cut',target:1},null]).chain,'down');
+  assert.equal(game.forecast(s,[{id:'unhook',target:1},null]).chain,'freed');
+  assert.equal(game.forecast(s,[{id:'guard'},null]).chain,'loose');
+  assert.equal(JSON.stringify(s),snapshot);
+  assert.ok(game.play(s,[{id:'unhook',target:1},{id:'anchor',target:0}]));
+  assert.equal(game.chainState(s),'freed');
+  assert.equal(game.chainState(game.startPier(true)),null);
+});

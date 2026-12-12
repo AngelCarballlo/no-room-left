@@ -51,11 +51,19 @@
   };
   const svg=(id,cls='')=>'<img class="'+cls+'" src="'+(globalThis.MAREA_ART?.[id]||'art/'+id+'.svg')+'" alt="" draggable="false">';
   const bar=u=>'<progress class="meter" aria-hidden="true" value="'+u.hp+'" max="'+u.max+'"></progress>';
-  const position=(u,slot)=> {
+  const chainBadge=(state,plan)=>{
+    const label={taut:'Cadena tensa',loose:'Cierre cede',freed:'Cadena rota',down:'No responde'};
+    const predicted={loose:'Cedería',freed:'Quedaría libre',down:'Caería'}[plan];
+    return '<small class="chain-badge" data-chain-state="'+state+'"'+(predicted?' data-chain-plan="'+plan+'"':'')+'>'+
+      (predicted||label[state])+'</small>';
+  };
+  const chainLink=state=>state&&state!=='freed'?'<svg class="chain-link" data-chain-link="'+state+'" viewBox="0 0 100 48" preserveAspectRatio="none" aria-hidden="true"><path d="'+
+    (state==='taut'?'M2 12 L98 15':'M2 12 C24 31 64 44 98 15')+'"/><circle cx="2" cy="12" r="2"/><circle cx="98" cy="15" r="2"/></svg>':'';
+  const position=(u,slot,chain)=> {
     const event=lastEvents.filter(e=>e.target===u.id).at(-1);
     const cue=event ? (event.kind==='rescue'?'LIBRE':(event.kind==='heal'?'+':'−')+event.amount) : '';
     return '<div class="figurine '+slot+' '+u.state+(event?' effect '+event.kind:'')+'" data-unit="'+u.id+'">'+
-      '<div class="unit-tag"><b>'+names(u)+'</b><span>'+ (u.state==='freed'?'Libre':u.hp+' / '+u.max)+'</span>'+bar(u)+'</div>'+
+      '<div class="unit-tag"><b>'+names(u)+'</b><span>'+ (u.state==='freed'?'Libre':u.hp+' / '+u.max)+'</span>'+bar(u)+(chain||'')+'</div>'+
       svg(u.id,'sprite')+(cue?'<i class="impact" aria-hidden="true">'+cue+'</i>':'')+'</div>';
   };
   const header=(sup,title)=>'<div class="scene-heading"><p class="eyebrow">'+sup+'</p><h1>'+title+'</h1></div>';
@@ -67,7 +75,7 @@
     } else if(phase==='yard'){
       host.innerHTML='<section class="story yard"><div class="hero-scene"><span class="plate">ESTACIÓN 07 / VÍA DE CARGA</span>'+svg('captive','hero-captive')+'</div><article>'+
         header('ANDÉN DE CARGA','La reja')+'<p class="lede">Un Vigía cierra el paso. La cadena que arrastra Lumbre va soldada a su armadura.</p>'+
-        '<blockquote>'+(seenClue?'«Si se agota, deja de forcejear. En ese momento se abre el cierre».':'«Dos caminos. Los dos llegan al mismo vagón».')+'</blockquote>'+
+        '<blockquote>'+(seenClue?'«No derribes a Lumbre. Cuando cede la cadena, se abre el cierre».':'«Dos caminos. Los dos llegan al mismo vagón».')+'</blockquote>'+
         '<button class="quiet" data-clue="1" aria-pressed="'+seenClue+'">▱ '+(seenClue?'Interfono escuchado':'Escuchar interfono')+'</button>'+
         '<div class="routes"><button data-route="drain"><b>Desagüe</b><small>'+hints.drain+'</small></button><button data-route="signal"><b>Cabina de señales</b><small>'+hints.signal+'</small></button></div></article></section>';
     } else if(phase==='pier-end'){
@@ -265,6 +273,7 @@
     const projected=visibleOrders.some(Boolean)?G.forecast(game,visibleOrders):null;
     const forecast=projected?.threats||G.intentions(game);
     const winch=projected?.winch;
+    const chain=G.chainState(game), chainPlan=projected?.chain!==chain?projected?.chain:null;
     const objective=winch?'<strong class="winch-preview" data-winch-preview="'+(winch.advances?'safe':'risk')+'">'+
       (winch.advances?'Giro viable':'Giro en riesgo')+'<span class="winch-detail">. '+G.units[winch.actor].name+': '+winch.hp+' PV previstos.</span></strong>':'PASARELA';
     const routeName=selectedRoute==='drain'?'DESAGÜE':'CABINA';
@@ -272,12 +281,12 @@
     const person=game.allies[actor];
     const ended=!!G.result(game);
     const turn=String(game.turn).padStart(2,'0');
-    host.innerHTML='<section class="combat'+(pier?' pier-combat':shore?' shore-combat':'')+'"><header class="encounter"><div><p class="eyebrow">'+
+    host.innerHTML='<section class="combat'+(pier?' pier-combat':shore?' shore-combat':' station-combat')+'"><header class="encounter"><div><p class="eyebrow">'+
       (pier?'TURNO '+turn+' / '+objective:shore?'CAPÍTULO 02 / COSTA':'EST. 07 / '+routeName)+'</p><h1>'+(pier?'Muelle 04':shore?(game.route==='east'?'Rompiente Este':'Costa baja'):'Vía de carga')+'</h1></div>'+
       (pier?'<span class="turn crane" data-grua aria-label="Progreso de la grúa">Grúa <b>'+game.progress+' / '+G.craneGoal+'</b></span>':
         '<span class="turn">Turno <b>'+turn+'</b></span>')+'</header>'+
       '<div class="arena" aria-label="'+(pier?'Muelle con dos compañeros y dos rivales':shore?'Costa con dos compañeros y dos rivales':'Andén con dos compañeros y dos rivales')+'">'+
-        '<span class="field-mark">'+(pier?'GRÚA 6 / REMOLCADOR':shore?'BAJAMAR':'P-03 / 07')+'</span>'+position(game.foes[0],'far-left')+position(game.foes[1],'far-right')+position(game.allies[0],'near-left')+position(game.allies[1],'near-right')+
+        '<span class="field-mark">'+(pier?'GRÚA 6 / REMOLCADOR':shore?'BAJAMAR':'P-03 / 07')+'</span>'+chainLink(chain)+position(game.foes[0],'far-left')+position(game.foes[1],'far-right',chain?chainBadge(chain,chainPlan):'')+position(game.allies[0],'near-left')+position(game.allies[1],'near-right')+
       '</div>'+
       '<div class="forecast" aria-label="Intenciones enemigas">'+(forecast.length?forecast.map(e=>{
         const target=e.targets.map(i=>names(game.allies[i])).join(' + ');
