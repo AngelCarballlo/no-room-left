@@ -31,11 +31,61 @@ async function intro(p,route){
   assert.match(await p.locator('blockquote').textContent(),/abre el cierre/);
   await touch(p,'[data-route="'+route+'"]');
 }
-async function ending(p,expected){
+async function aboveFold(page, selector) {
+  const box=await page.locator(selector).boundingBox({timeout:3000});
+  assert.ok(box && box.y+box.height<=568,selector+' must fit on 320×568: '+JSON.stringify(box));
+}
+async function ending(p,expected,route,rescued=false) {
   await touch(p,'[data-go="ending"]');
   assert.match(await p.locator('.epilogue h1').textContent(),expected);
+  if(route){
+    assert.equal(await p.locator('[data-destination]').count(),2,'Victory presents two playable destinations.');
+    await aboveFold(p,'[data-destination="station"]');
+    assert.equal(await p.locator('[data-go="restart"]').count(),0);
+    const other=route==='train'?'station':'train';
+    await touch(p,'[data-destination="'+other+'"]');
+    assert.equal(await p.locator('[data-work="'+other+'"]').count(),1);
+    await touch(p,'[data-destination="'+route+'"]');
+    assert.equal(await p.locator('[data-destination="'+route+'"]').getAttribute('aria-pressed'),'true');
+    const work=p.locator('[data-work="'+route+'"]');
+    await aboveFold(p,'[data-work="'+route+'"]');
+    assert.equal(await work.isDisabled(),!rescued);
+    assert.equal(await p.locator('[data-interlock]').getAttribute('data-interlock'),rescued?'held':'free');
+    if(!rescued){
+      await touch(p,'[data-wedge]');
+      assert.equal(await p.locator('[data-interlock]').getAttribute('data-interlock'),'wedged');
+      assert.ok(await work.isEnabled());
+    } else assert.equal(await p.locator('[data-wedge]').count(),0);
+    if(process.env.QA_OUT) await p.screenshot({path:path.join(process.env.QA_OUT,route+'-'+(rescued?'supported':'wedged')+'.png')});
+    await work.tap({timeout:3000});
+    assert.equal(await p.locator('[data-finale]').getAttribute('data-finale'),route);
+    assert.match(await p.locator('[data-finale]').textContent(),route==='train'?/Subiste al tren/:/Andén protegido/);
+    assert.match(await p.locator('.signal-board .green').textContent(),route==='train'?/Vía de servicio/:/Barrera cerrada/);
+    assert.match(await p.locator('[data-finale] .lede').textContent(),rescued?/Lumbre (sube|escolta)/:/cierre de Lumbre|desagüe/);
+    assert.equal(await p.locator('[data-destination]').count(),0);
+    await aboveFold(p,'[data-go="restart"]');
+    if(process.env.QA_OUT) await p.screenshot({path:path.join(process.env.QA_OUT,route+'-'+(rescued?'rescue':'empty')+'.png')});
+  }else assert.equal(await p.locator('[data-destination]').count(),0);
   await touch(p,'[data-go="restart"]');
   assert.equal(await p.locator('[data-go="yard"]').count(),1);
+  assert.equal(await p.locator('[data-interlock]').count(),0);
+}
+async function rescue(p){
+  await intro(p,'drain');
+  await order(p,'cut',1); await order(p,'anchor',0); await commit(p);
+  await order(p,'unhook',1); await order(p,'anchor',0); await commit(p);
+  await order(p,'cut',0); await order(p,'anchor',0); await commit(p);
+}
+async function empty(p){
+  await intro(p,'signal');
+  await order(p,'cut',1); await order(p,'anchor',1); await commit(p);
+  await order(p,'cut',1); await order(p,'anchor',0); await commit(p);
+  assert.equal(await p.locator('[data-unit="captive"].down').count(),1);
+  for(let i=0;i<5 && await p.locator('[data-go="ending"]').count()===0;i++){
+    if(await p.locator('[data-actor="0"]').isEnabled()) await order(p,'cut',0);
+    if(await p.locator('[data-actor="1"]').isEnabled()) await order(p,'anchor',0);
+    await commit(p);
+  }
 }
 (async()=>{
   await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
@@ -93,18 +143,13 @@ async function ending(p,expected){
     assert.equal(await p.locator('[data-unit="captive"].freed').count(),1);
     await order(p,'cut',0); await order(p,'anchor',0); await commit(p);
     await p.screenshot({path:path.join(out,'rescued-320.png')});
-    await ending(p,/Dos golpes/);
-
-    await intro(p,'signal');
-    await order(p,'cut',1); await order(p,'anchor',1); await commit(p);
-    await order(p,'cut',1); await order(p,'anchor',0); await commit(p);
-    assert.equal(await p.locator('[data-unit="captive"].down').count(),1);
-    for(let i=0;i<5 && await p.locator('[data-go="ending"]').count()===0;i++){
-      if(await p.locator('[data-actor="0"]').isEnabled()) await order(p,'cut',0);
-      if(await p.locator('[data-actor="1"]').isEnabled()) await order(p,'anchor',0);
-      await commit(p);
-    }
-    await ending(p,/Un asiento vacío/);
+    await ending(p,/Dos golpes/,'train',true);
+    await empty(p);
+    await ending(p,/Un asiento vacío/,'station');
+    await rescue(p);
+    await ending(p,/Dos golpes/,'station',true);
+    await empty(p);
+    await ending(p,/Un asiento vacío/,'train');
 
     await intro(p,'signal');
     for(let i=0;i<20 && await p.locator('[data-go="ending"]').count()===0;i++){
@@ -116,19 +161,28 @@ async function ending(p,expected){
       await commit(p);
     }
     await ending(p,/La puerta no se abre/);
+    await intro(p,'drain');
+    await order(p,'cut',1);
+    await p.reload();
+    assert.equal(await p.locator('[data-go="yard"]').count(),1);
+    assert.deepEqual(await p.evaluate(()=>[localStorage.length,sessionStorage.length]),[0,0]);
+    assert.deepEqual(await compact.cookies(),[]);
     assert.deepEqual(errors,[]);
     assert.ok(localRequests.every(r=>r.startsWith(url())),'no remote requests');
     await compact.close();
 
-    const offline=await wk.newContext({offline:true});
+    const offline=await wk.newContext({...devices['iPhone 13'], viewport:{width:320,height:568},
+      screen:{width:320,height:568}, deviceScaleFactor:1, reducedMotion:'reduce', offline:true});
     const local=await offline.newPage();
     const offlineRequests=[];
+    const offlineErrors=[];
+    local.on('pageerror',err=>offlineErrors.push(err.message));
     local.on('request',request=>offlineRequests.push(request.url()));
     await local.setContent(await fs.readFile(path.join(root,'dist','marea-ciega.html'),'utf8'),{waitUntil:'load'});
-    await local.locator('[data-go="yard"]').click();
-    await local.locator('[data-route="drain"]').click();
-    assert.equal(await local.locator('[data-unit]').count(),4,'Offline standalone HTML plays without a server.');
+    await rescue(local);
+    await ending(local,/Dos golpes/,'station',true);
     assert.deepEqual(offlineRequests.filter(x=>/^https?:/.test(x)),[]);
-    console.log('PASS WPE real touch 320×568: both routes, combat, rescue, empty victory, defeat/restart, opt-in audio; offline embedded build (zero HTTP requests)');
+    assert.deepEqual(offlineErrors,[]);
+    console.log('PASS WebKit touch emulation 320×568: both combat routes, all four victory outcomes and defeat, restart, opt-in audio, zero storage; standalone file plays offline through rescue and station finale (zero HTTP requests).');
   } finally {await wk.close();server.close();}
 })().catch(err=>{console.error(err); server.close(); process.exitCode=1;});

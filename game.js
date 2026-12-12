@@ -3,15 +3,24 @@
   const G=globalThis.Marea;
   const host=document.getElementById('game'), audio=document.getElementById('audio');
   let phase='intro', selectedRoute='', game=null, plan=[], actor=0, pending='', showing=false,
-      sound=false, ctx=null, seenClue=false, lastEvents=[];
+      sound=false, ctx=null, seenClue=false, lastEvents=[], departure=null;
   const names=x=>G.units[x.id].name, alive=x=>G.up(x);
   const reduce=matchMedia('(prefers-reduced-motion: reduce)');
   const icons={attack:'✷',guard:'◇',ward:'◇',heal:'＋',rescue:'↔'};
   const E={
-    rescue:{label:'LUMBRE A SALVO',head:'Dos golpes en el cristal',body:'Lumbre vuelve al riel antes de que arranque el último tren. No entra al vagón. Desde el andén, golpea dos veces el cristal con la frente. Dos veces: como en la grabación de tu hermana.',quote:'Ascua: «No era el único que nos estaba esperando».',art:'captive'},
-    empty:{label:'SALIDA SIN LUMBRE',head:'Un asiento vacío',body:'El último tren se lleva una caja cerrada. Pasas por el lugar de Lumbre y recoges el cierre roto. Detrás del metal sigue grabada una dirección.',quote:'Bruma: «Ganamos un andén. No confundas eso con haber llegado».',art:'watch'},
+    rescue:{label:'LUMBRE A SALVO',head:'Dos golpes en el cristal',body:'Lumbre golpea dos veces el cristal. Es la señal de la cinta de tu hermana.'},
+    empty:{label:'SALIDA SIN LUMBRE',head:'Un asiento vacío',body:'Recoges el cierre roto de Lumbre. Al dorso, una dirección: Muelle 04.'},
     defeat:{label:'MISIÓN INTERRUMPIDA',head:'La puerta no se abre',body:'Bruma te arrastra hacia la primera salida antes de que baje la reja. Al otro lado de las vías, una voz golpea el cristal dos veces.',quote:'Ascua: «La próxima vez no le dejamos escoger el terreno».',art:'mist'}
   };
+  const destinations={
+    train:{label:'Seguir el tren',work:'Cambiar la aguja',circuit:'Vía de servicio',done:'Subiste al tren',
+      rescue:'Lumbre sube contigo. Golpea dos veces la puerta del siguiente vagón.',
+      empty:'Llevas el cierre de Lumbre. El siguiente vagón va precintado.'},
+    station:{label:'Proteger el andén',work:'Bajar la barrera',circuit:'Andén de carga',done:'Andén protegido',
+      rescue:'La verja cubre la salida y Lumbre escolta a los rezagados.',
+      empty:'Cierras la verja sobre el carril del Vigía. Los rezagados salen por el desagüe.'}
+  };
+  const restart='<button class="primary" data-go="restart">Volver a la estación <span>↺</span></button>';
   const hints={
     drain:'Lumbre comienza con 27 / 34 PV. Bruma llega con 1 pulso.',
     signal:'Bruma comienza con 3 pulsos. Lumbre conserva 34 / 34 PV.'
@@ -37,12 +46,28 @@
         '<blockquote>'+(seenClue?'«Si se agota, deja de forcejear. En ese momento se abre el cierre».':'«Dos caminos. Los dos llegan al mismo vagón».')+'</blockquote>'+
         '<button class="quiet" data-clue="1" aria-pressed="'+seenClue+'">▱ '+(seenClue?'Interfono escuchado':'Escuchar interfono')+'</button>'+
         '<div class="routes"><button data-route="drain"><b>Desagüe</b><small>'+hints.drain+'</small></button><button data-route="signal"><b>Cabina de señales</b><small>'+hints.signal+'</small></button></div></article></section>';
+    } else if(departure){
+      epilogue();
     } else {
-      const ending=E[G.result(game)];
+      const ending=E.defeat;
       host.innerHTML='<section class="story epilogue"><div class="hero-scene">'+svg(ending.art,'hero-ending')+'<span class="plate">ESTACIÓN 07 / EPÍLOGO</span></div><article>'+
-        header(ending.label,ending.head)+'<p class="lede">'+ending.body+'</p><blockquote>'+ending.quote+'</blockquote>'+
-        '<button class="primary" data-go="restart">Volver a la estación <span>↺</span></button></article></section>';
+        header(ending.label,ending.head)+'<p class="lede">'+ending.body+'</p><blockquote>'+ending.quote+'</blockquote>'+restart+'</article></section>';
     }
+  }
+  function epilogue(){
+    const {outcome,route,interlock,done}=departure;
+    const ending=E[outcome], destination=destinations[route], rescued=outcome==='rescue';
+    const lockLabel={free:'Sin apoyo',held:'Lo sujeta Lumbre',wedged:'Calzado'}[interlock];
+    host.innerHTML='<section class="story epilogue departure"><div class="hero-scene departure-scene">'+(rescued?svg('captive','hero-ending'):'')+
+      '<div class="signal-board" aria-label="Panel de señales"><span'+(done&&route==='train'?' class="green"':'')+'>'+ (done&&route==='train'?'Vía de servicio':'Vía principal') +'</span><span'+(done&&route==='station'?' class="green"':'')+'>Barrera '+(done&&route==='station'?'cerrada':'abierta')+'</span></div><span class="plate">ESTACIÓN 07 / CONTROL MANUAL</span></div><article>'+
+      (done?'<div class="departure-finale" data-finale="'+route+'">'+header(destination.circuit,destination.done)+'<p class="lede">'+destination[outcome]+'</p>'+restart+'</div>':
+        header(ending.label,ending.head)+'<p class="lede">'+ending.body+'</p>'+
+        '<div class="destinations" role="group" aria-label="Destino">'+Object.entries(destinations).map(([id,item])=>
+          '<button data-destination="'+id+'" aria-pressed="'+(route===id)+'">'+item.label+'</button>').join('')+'</div>'+
+        (destination?'<div class="switchgear"><div class="interlock" data-interlock="'+interlock+'"><b>Contrapeso</b><span>'+lockLabel+'</span></div>'+
+          (interlock==='free'?'<button data-wedge="1">Calzar contrapeso</button>':'')+
+          '<button class="primary" data-work="'+route+'" '+(interlock==='free'?'disabled':'')+'>'+destination.work+' <span>→</span></button></div>':'')
+      )+'</article></section>';
   }
   function battle(){
     const forecast=plan.some(Boolean)?G.preview(game,plan):G.intentions(game);
@@ -105,13 +130,31 @@
     if(next>=0) actor=next;
     pending=''; note(293.66); draw();
   }
+  function redrawFocus(selector){
+    draw();
+    host.querySelector(selector)?.focus({preventScroll:true});
+  }
   host.addEventListener('click',e=>{
     const button=e.target.closest('button');
     if(!button||button.disabled||showing)return;
     const d=button.dataset;
     if(d.go==='yard') { phase='yard'; note(196); draw(); }
-    else if(d.go==='restart') { phase='intro'; selectedRoute=''; game=null; seenClue=false; lastEvents=[]; draw(); window.scrollTo(0,0); }
-    else if(d.go==='ending') { phase='epilogue'; draw(); window.scrollTo(0,0); }
+    else if(d.go==='restart') { phase='intro'; selectedRoute=''; game=null; seenClue=false; lastEvents=[]; departure=null; redrawFocus('[data-go="yard"]'); window.scrollTo(0,0); }
+    else if(d.go==='ending') {
+      const outcome=G.result(game);
+      if(!outcome)return;
+      if(outcome!=='defeat') departure={outcome,route:'',interlock:outcome==='rescue'?'held':'free',done:false};
+      phase='epilogue'; redrawFocus(outcome==='defeat'?'[data-go="restart"]':'[data-destination]'); window.scrollTo(0,0);
+    }
+    else if(d.destination&&departure&&!departure.done&&Object.hasOwn(destinations,d.destination)){
+      departure.route=d.destination; note(196); redrawFocus('[data-destination="'+d.destination+'"]');
+    }
+    else if(d.wedge&&departure?.route&&departure.interlock==='free'){
+      departure.interlock='wedged'; note(155); redrawFocus('[data-work]');
+    }
+    else if(d.work&&departure?.route===d.work&&!departure.done&&departure.interlock!=='free'){
+      departure.done=true; note(294); note(392,.12); redrawFocus('[data-go="restart"]');
+    }
     else if(d.clue) { seenClue=!seenClue; note(208); draw(); }
     else if(d.route) {
       selectedRoute=d.route; game=G.start(d.route); phase='battle'; actor=0; pending=''; plan=[null,null]; lastEvents=[];

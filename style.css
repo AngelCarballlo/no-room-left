@@ -127,3 +127,19 @@ blockquote{border-left:2px solid #d0a876;color:#d7d4be;margin:.88rem 0 1.15rem;p
   .encounter .eyebrow{margin-bottom:2px}
 }
 @media(prefers-reduced-motion:reduce){*,*::after,*::before{animation:none!important;transition:none!important}}
+.departure h1{font-size:clamp(34px,5vw,63px)}
+.departure .lede{margin:.75rem 0 1rem}
+.signal-board{position:absolute;z-index:3;top:14px;right:14px;display:grid;min-width:9.5rem;background:#13221fee;border:1px solid #53675a;padding:8px 10px;gap:6px;box-shadow:0 3px 12px #0f191699}
+.signal-board span{display:flex;align-items:center;gap:8px;font:700 .65rem ui-monospace,monospace;text-transform:uppercase;letter-spacing:.055em;color:#e4d8bd}
+.signal-board span::before,.interlock span::before{content:"";width:.55em;height:.55em;flex:none;border-radius:50%;background:#dfad73}
+.signal-board .green::before,.interlock:not([data-interlock=free]) span::before{background:#ace3a7;box-shadow:0 0 7px #bde8a86b}
+.destinations{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.destinations button{font-weight:750;font-size:.88rem}
+.switchgear{display:grid;gap:6px;margin-top:8px;border-top:1px solid var(--edge);padding-top:7px}
+.switchgear button,.switchgear .primary:not(.commit){max-width:none;width:100%}
+.interlock{display:flex;justify-content:space-between;align-items:center;gap:6px;font-size:.78rem;color:var(--quiet)}
+.interlock span{display:inline-flex;align-items:center;gap:7px}
+@media(max-width:740px){
+ .departure-scene{height:clamp(108px,25vw,170px)}
+ .departure-scene .hero-ending{left:10%;width:min(36%,105px);bottom:7%}
+}
