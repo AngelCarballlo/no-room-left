@@ -155,3 +155,45 @@ test('crane preview warns of a knocked-out operator and cover changes the result
   assert.equal(result(s),'escaped');
   assert.equal(game.forecast(s,[winch,ward]).winch,null);
 });
+
+test('the tidal post telegraphs the next beam and each companion opens a different route', () => {
+  const watch=game.lookout;
+  assert.ok(watch,'chapter two needs a deterministic lookout model');
+  const coal=watch.start('coal',false), mist=watch.start('mist',false);
+  assert.throws(()=>watch.start('captive',false),/Guía/);
+  const captive=watch.start('captive',true);
+  assert.equal(watch.light(coal),4);
+  assert.equal(watch.play(coal,'tile',2),false);
+  assert.equal(coal.turn,0);
+  assert.equal(watch.play(coal,'talent'),false);
+  assert.ok(watch.play(coal,'tile',7));
+  assert.ok(watch.play(coal,'tile',8));
+  assert.ok(watch.play(coal,'talent'));
+  assert.equal(coal.at,5);
+  assert.equal(coal.gate,true);
+  assert.ok(watch.play(coal,'tile',2));
+  assert.equal(coal.done,true);
+  for(const s of [mist,watch.start('mist',false)]){
+    watch.play(s,'tile',3);
+    watch.play(s,'tile',0);
+    assert.equal(watch.light(s),1);
+    if(s===mist){
+      assert.ok(watch.play(s,'talent'));
+      assert.equal(s.at,0);
+      assert.equal(s.turn,2);
+    }
+    assert.ok(watch.play(s,'tile',1));
+    assert.equal(s.caught,s!==mist);
+    if(s!==mist) assert.equal(watch.play(s,'tile',2),false);
+  }
+  assert.equal(mist.shroud,false);
+  assert.ok(watch.play(mist,'tile',2));
+  assert.equal(mist.done,true);
+  assert.ok(watch.play(captive,'talent'));
+  assert.equal(captive.at,0);
+  assert.equal(captive.turn,1);
+  assert.equal(watch.play(captive,'talent'),false);
+  assert.ok(watch.play(captive,'tile',1));
+  assert.ok(watch.play(captive,'tile',2));
+  assert.equal(captive.done,true);
+});

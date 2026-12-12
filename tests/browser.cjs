@@ -35,7 +35,64 @@ async function aboveFold(page, selector) {
   const box=await page.locator(selector).boundingBox({timeout:3000});
   assert.ok(box && box.y+box.height<=568,selector+' must fit on 320×568: '+JSON.stringify(box));
 }
-async function cross(p,history,firstSkiff=false){
+async function tidalPost(p,rescued,guide,catchFirst=false){
+  const next=p.locator('[data-go="refuge"]');
+  assert.equal(await next.count(),1,'The completed chapter offers an optional playable Chapter 2 opening.');
+  assert.equal(await next.evaluate(el=>el===document.activeElement),true);
+  await aboveFold(p,'[data-go="refuge"]');
+  await touch(p,'[data-go="refuge"]');
+  assert.match(await p.locator('.refuge h1').textContent(),/Puesto de mareas/);
+  assert.equal(await p.locator('[data-guide="captive"]').count(),rescued?1:0);
+  assert.ok(await p.locator('.refuge img').first().evaluate(async img=>{await img.decode(); return img.naturalWidth>0;}));
+  await aboveFold(p,'[data-guide="'+guide+'"]');
+  await touch(p,'[data-guide="'+guide+'"]');
+  const tile=i=>'[data-watch-tile="'+i+'"]';
+  const player=()=>p.locator('[data-watch-cell][data-here="true"]').getAttribute('data-watch-cell');
+  const light=()=>p.locator('[data-watch-cell][data-lit="true"]').getAttribute('data-watch-cell');
+  const talent='[data-watch-talent]';
+  assert.equal(await player(),'6');
+  assert.equal(await light(),'4');
+  assert.ok(await p.locator(tile(2)).isDisabled());
+  await aboveFold(p,'[data-watch-wait]');
+  await aboveFold(p,talent);
+  if(guide==='coal'){
+    assert.ok(await p.locator(talent).isDisabled());
+    await touch(p,tile(7)); await touch(p,tile(8));
+    assert.ok(await p.locator(tile(5)).isDisabled());
+    await touch(p,talent);
+    assert.equal(await player(),'5');
+    assert.equal(await p.locator('[data-watch-cell="5"]').getAttribute('data-gate'),'open');
+  }else if(guide==='captive'){
+    await touch(p,talent);
+    assert.equal(await player(),'0');
+    assert.equal(await p.locator(tile(5)).isDisabled(),true);
+    await touch(p,tile(1));
+  }else{
+    await touch(p,tile(3)); await touch(p,tile(0));
+    assert.equal(await light(),'1');
+    if(catchFirst){
+      await touch(p,tile(1));
+      assert.match(await p.locator('.watch-status').textContent(),/Te vieron/);
+      assert.equal(await p.locator('[data-tidal-end]').count(),0);
+      await touch(p,'[data-watch-retry]');
+      assert.equal(await player(),'6');
+      await touch(p,tile(3)); await touch(p,tile(0));
+    }
+    await touch(p,talent);
+    assert.equal(await player(),'0');
+    assert.equal(await light(),'1');
+    await touch(p,tile(1));
+    assert.equal(await player(),'1');
+    assert.ok(await p.locator(talent).isDisabled());
+    assert.match(await p.locator('.watch-status').textContent(),/Bruma/);
+  }
+  if(process.env.QA_OUT) await p.screenshot({path:path.join(process.env.QA_OUT,'tidal-'+guide+'.png')});
+  await touch(p,tile(2));
+  assert.match(await p.locator('[data-tidal-end]').textContent(),/Baliza Norte/);
+  assert.equal(await p.locator('[data-watch-tile]').count(),0);
+  await aboveFold(p,'[data-go="restart"]');
+}
+async function cross(p,history,firstSkiff=false,rescued=true){
   const special={
     train:['Reproducir la cinta','Remolcador',3,3],
     canal:['Vendar al barquero','Lancha',3,6],
@@ -80,6 +137,7 @@ async function cross(p,history,firstSkiff=false){
   assert.match(await p.locator('[data-chapter-end]').textContent(),/tu hermana volvió/i);
   assert.equal(await p.locator('[data-voyage]').count(),0);
   if(process.env.QA_OUT) await p.screenshot({path:path.join(process.env.QA_OUT,'estuary-end-'+history+'.png')});
+  await tidalPost(p,rescued,history==='train'?'coal':history==='canal'&&rescued?'captive':'mist',history==='customs');
 }
 async function evacuate(p,rescued,side,guide){
   assert.equal(await p.locator('[data-go="evac"]').count(),1,'Protecting the station opens a playable evacuation.');
@@ -122,7 +180,7 @@ async function evacuate(p,rescued,side,guide){
   assert.equal(await p.locator(pick(side)).count(),0);
   assert.equal(await p.locator('[data-go="pier"],[data-go="freight"]').count(),0);
   if(process.env.QA_OUT) await p.screenshot({path:path.join(process.env.QA_OUT,'evac-end-'+side+'.png')});
-  await cross(p,side,side==='customs');
+  await cross(p,side,side==='customs',rescued);
 }
 async function ending(p,expected,route,rescued=false,pierPlan='protect',exit=rescued?'canal':'customs',guide) {
   await touch(p,'[data-go="ending"]');
@@ -243,7 +301,7 @@ async function ending(p,expected,route,rescued=false,pierPlan='protect',exit=res
         if(pierPlan==='protect') assert.equal(await p.locator('[data-unit="clamp"].up,[data-unit="lantern"].up').count(),2);
         await touch(p,'[data-go="pier-end"]');
         assert.match(await p.locator('.pier-finale h1').textContent(),/Pasarela abajo/);
-        await cross(p,'train',pierPlan==='clear');
+        await cross(p,'train',pierPlan==='clear',rescued);
       }
       if(process.env.QA_OUT) await p.screenshot({path:path.join(process.env.QA_OUT,'pier-'+pierPlan+'-'+(rescued?'rescued':'empty')+'.png')});
 

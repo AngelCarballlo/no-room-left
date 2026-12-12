@@ -3,7 +3,7 @@ const path = require('node:path');
 const crypto = require('node:crypto');
 const root = __dirname;
 const read = file => fs.readFileSync(path.join(root,file));
-const artNames = ['arena','coal','mist','watch','captive','pier','clamp','lantern','evac','crossing'];
+const artNames = ['arena','coal','mist','watch','captive','pier','clamp','lantern','evac','crossing','refuge'];
 const files = ['index.html','style.css','combat.js','game.js',...artNames.map(name=>'art/'+name+'.svg')];
 const art = Object.fromEntries(artNames.map(name=>[name,'data:image/svg+xml;base64,'+read('art/'+name+'.svg').toString('base64')]));
 const js = name => read(name).toString().replaceAll('</script','<\\/script');

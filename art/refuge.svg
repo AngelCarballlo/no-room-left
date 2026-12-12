@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 152">
+<title>Puesto de mareas después del estuario</title>
+<defs><linearGradient id="sky" x1="0" x2="0" y1="0" y2="1"><stop stop-color="#293b4b"/><stop offset="1" stop-color="#a08e72"/></linearGradient><pattern id="roof" width="12" height="6" patternUnits="userSpaceOnUse"><path d="M0 5h12m-5-5v5" stroke="#84766c" opacity=".56" fill="none"/></pattern></defs>
+<path d="M0 0h360v152H0z" fill="url(#sky)"/>
+<path fill="#435354" d="M0 72 33 51l44 16 28-21 49 24 33-15 39 15 34-17 63 17h37v82H0z"/>
+<path fill="#293d43" d="M0 104h360v48H0z"/>
+<path fill="none" stroke="#8a9990" stroke-opacity=".5" stroke-width="1" d="M0 111h60m14 11H2m4 10h94m207-18h47m-64 12h70m-66 12h57"/>
+<path fill="#3c4842" stroke="#263c3f" stroke-width="2" d="M57 115 147 73l102 14 65 42-96 23H63z"/>
+<path fill="#505a50" stroke="#273d3f" stroke-width="2" d="M140 47h84v65l-45 21-39-19z"/>
+<path fill="#657062" d="M141 48h38v84l-38-18z"/>
+<path fill="#534d48" stroke="#27373b" stroke-width="2" d="m125 48 44-27 56 10 14 20-60 20z"/>
+<path fill="url(#roof)" d="m125 48 44-27 56 10 14 20-60 20z"/>
+<path fill="#262b2c" d="m188 89 21-9v28l-21 10z"/>
+<path fill="#c9995d" d="m193 91 11-5v8l-11 5z"/>
+<path fill="#ce9d59" stroke="#38434a" stroke-width="2" d="m150 78 19 5v11l-19-5zm58-10 9-4v9l-9 4z"/>
+<path fill="#40515a" d="M254 34h6v63h-6zM248 35h18V24h-18z"/>
+<path fill="#f3c982" d="M251 26h11v5h-11z" opacity=".8"/>
+<path fill="#f3c982" d="m254 31 90 55-84-50z" opacity=".28"/>
+<path fill="none" stroke="#a19573" stroke-width="1.5" d="M86 118 130 97m103 9 40 23m-121 6 54-1"/>
+<path fill="#384b49" stroke="#26383d" stroke-width="2" d="M67 93h10v35H67zm229 8h9v31h-9z"/>
+<path d="M1 1h358v150H1z" fill="none" stroke="#839488" stroke-opacity=".68" stroke-width="1"/>
+</svg>

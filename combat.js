@@ -145,5 +145,46 @@
     s.turn++;
     return threatened;
   }
-  return {units,sets,actions,skills,up,start,startPier,craneGoal,play,intentions,forecast,preview,can,result};
+  const lookout=(()=>{
+    const beam=[4,7,1];
+    const roster=rescued=>rescued?['coal','mist','captive']:['coal','mist'];
+    const adjacent=(a,b)=>Math.abs(a%3-b%3)+Math.abs(Math.floor(a/3)-Math.floor(b/3))===1;
+    const light=s=>beam[s.turn%beam.length];
+    function start(guide,rescued){
+      if(!roster(rescued).includes(guide)) throw Error('Guía no disponible');
+      return {guide, at:6, turn:0, gate:false, shroud:false, spent:false, caught:false, done:false, cue:''};
+    }
+    function can(s,kind,target){
+      if(s.caught||s.done)return false;
+      if(kind==='tile')return Number.isInteger(target)&&target>=0&&target<9&&adjacent(s.at,target)&&(s.gate||target!==5);
+      if(kind==='wait')return true;
+      if(kind!=='talent'||s.spent)return false;
+      if(s.guide==='coal')return !s.gate&&adjacent(s.at,5);
+      if(s.guide==='captive')return s.at===6;
+      return true;
+    }
+    function play(s,kind,target){
+      if(!can(s,kind,target))return false;
+      s.cue='';
+      if(kind==='talent'){
+        s.spent=true;
+        if(s.guide==='mist'){s.shroud=true;s.cue='Bruma cubre el siguiente paso.';return true;}
+        if(s.guide==='coal'){s.gate=true;s.at=5;s.cue='Ascua abre la reja.';}
+        else {s.at=0;s.cue='Lumbre te guía por el desagüe.';}
+      } else if(kind==='tile'){
+        s.at=target;
+      }
+      const covered=kind==='tile'&&s.shroud;
+      if(s.at===light(s)){
+        if(covered)s.cue='Bruma te cubrió del foco.';
+        else s.caught=true;
+      }
+      if(kind==='tile')s.shroud=false;
+      s.turn++;
+      s.done=!s.caught&&s.at===2;
+      return true;
+    }
+    return {start,roster,light,can,play};
+  })();
+  return {units,sets,actions,skills,up,start,startPier,craneGoal,play,intentions,forecast,preview,can,result,lookout};
 });

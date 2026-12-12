@@ -36,6 +36,14 @@
     canal:{action:'Vendar al barquero',clue:'El barquero ya puede llevar su lancha.',name:'Lancha',seats:3}
   };
   const skiff={name:'Bote de servicio',seats:2};
+  const refugeEntrance='<button class="primary" data-go="refuge">Seguir la firma <span>→</span></button>';
+  const chapterReturn='<button class="quiet chapter-return" data-go="restart">Volver a la estación ↺</button>';
+  const talents={
+    coal:{label:'Cortar reja',hint:'Abre el paso al este'},
+    mist:{label:'Cubrir el paso',hint:'Oculta un paso bajo el foco'},
+    captive:{label:'Usar desagüe',hint:'Atajo desde el refugio'}
+  };
+  const court=['Pasillo','Patio alto','Archivo','Soportal','Patio','Reja','Refugio','Rampa','Cobertizo'];
   const restart='<button class="primary" data-go="restart">Volver a la estación <span>↺</span></button>';
   const hints={
     drain:'Lumbre comienza con 27 / 34 PV. Bruma llega con 1 pulso.',
@@ -64,6 +72,10 @@
         '<div class="routes"><button data-route="drain"><b>Desagüe</b><small>'+hints.drain+'</small></button><button data-route="signal"><b>Cabina de señales</b><small>'+hints.signal+'</small></button></div></article></section>';
     } else if(phase==='pier-end'){
       pierEnd();
+    } else if(phase==='refuge'){
+      refuge();
+    } else if(phase==='lookout'){
+      lookout();
     } else if(phase==='crossing'){
       crossing();
     } else if(phase==='evac'){
@@ -143,10 +155,40 @@
       (last?'<svg class="cross-boat '+last+'" aria-hidden="true" viewBox="0 0 64 32"><path d="M4 20h56l-10 9H14zM22 18V8h20v10m-13-8V5h6v5"/><path class="boat-light" d="M28 12h8"/></svg>':'')+
       '</div></div><article>'+header(done?'CAPÍTULO 01 / A SALVO':'ÚLTIMO ATRAQUE',done?'La otra orilla':'El estuario')+
       '<p class="cross-status" role="status">'+safe+' de '+total+' a salvo</p>'+
-      (done?'<p class="chapter-note" data-chapter-end>En el libro del refugio está su firma: tu hermana volvió por los rezagados.</p>'+restart:
+      (done?'<p class="chapter-note" data-chapter-end>En el libro del refugio está su firma: tu hermana volvió por los rezagados.</p>'+refugeEntrance+chapterReturn:
         (ready?'<p class="ferry-clue">'+boat.clue+'</p>':'<button class="quiet cross-use" data-use-crossing="1">'+boat.action+'</button>')+
         '<div class="cross-boats" role="group" aria-label="Llevar pasajeros a la otra orilla">'+voyage('skiff',skiff)+(ready?voyage('special',boat):'')+'</div>')+
       '</article></section>';
+  }
+  function refuge(){
+    const roster=G.lookout.roster(departure.outcome==='rescue');
+    host.innerHTML='<section class="story refuge"><div class="refuge-art">'+svg('refuge','refuge-drawing')+'</div><article>'+
+      header('CAPÍTULO 02 / AL ALBA','Puesto de mareas')+
+      '<p class="lede">La firma apunta al archivo del otro lado del patio. Elige quién te acompaña.</p>'+
+      '<div class="refuge-guides" role="group" aria-label="Guía">'+roster.map(id=>
+       '<button data-guide="'+id+'">'+svg(id,'guide-portrait')+'<b>'+G.units[id].name+'</b><small>'+talents[id].hint+'</small></button>').join('')+
+      '</div>'+chapterReturn+'</article></section>';
+  }
+  function lookout(){
+    const state=departure.lookout, {guide,at,gate,caught,done,spent,shroud,cue}=state;
+    const light=G.lookout.light(state);
+    const status=caught?'Te vieron desde el puesto.':cue||'El foco se mueve tras cada paso.';
+    const board='<div class="watch-grid" aria-label="Patio">'+court.map((name,i)=>{
+      const label=name+(i===at?' · Estás aquí':'')+(i===light&&!caught?' · Próximo foco':'');
+      return '<button data-watch-cell="'+i+'" data-watch-tile="'+i+'" data-here="'+(i===at)+'" data-lit="'+(i===light&&!caught)+'"'+
+        (i===5?' data-gate="'+(gate?'open':'locked')+'"':'')+' aria-label="'+label+'" '+(G.lookout.can(state,'tile',i)?'':'disabled')+'><b>'+name+'</b>'+
+        (i===at?'<i>●</i>':i===light&&!caught?'<i>FOCO</i>':i===5&&!gate?'<i>CERRADA</i>':'')+'</button>';
+    }).join('')+'</div>';
+    host.innerHTML='<section class="lookout"><header class="encounter"><div>'+
+      header('CAPÍTULO 02 / '+G.units[guide].name,done?'Archivo abierto':'Cruzar el patio')+'</div><span class="watch-guide">'+svg(guide,'guide-portrait')+'</span></header>'+
+      (done?'<div class="tidal-end"><div class="refuge-art">'+svg('refuge','refuge-drawing')+'</div><p data-tidal-end><b>Baliza Norte</b><br>La tablilla marca la próxima parada de tu hermana.</p>'+restart+'</div>':
+        '<p class="watch-forecast">'+(caught?'Patio bajo vigilancia':'Próximo foco: '+court[light])+'</p>'+board+
+        '<div class="watch-status" role="status">'+status+'</div>'+
+        (caught?'<button class="primary" data-watch-retry="1">Reintentar el cruce <span>↺</span></button><button class="quiet chapter-return" data-go="refuge">Cambiar de guía</button>':
+          '<div class="watch-controls"><button class="quiet" data-watch-wait="1">Esperar</button>'+
+          '<button class="quiet" data-watch-talent="1" '+(G.lookout.can(state,'talent')?'':'disabled')+'>'+
+          (shroud?'Paso cubierto':spent?'Ayuda usada':talents[guide].label)+'</button></div>'))+
+      '</section>';
   }
   function battle(){
     const pier=game.stage==='pier';
@@ -280,7 +322,24 @@
       if(!craft||trip.safe===trip.total)return;
       trip.safe=Math.min(trip.total,trip.safe+craft.seats); trip.last=d.voyage;
       note(195,0,'triangle',.18);
-      redrawFocus(trip.safe===trip.total?'[data-go="restart"]':'[data-voyage="'+d.voyage+'"]');
+      redrawFocus(trip.safe===trip.total?'[data-go="refuge"]':'[data-voyage="'+d.voyage+'"]');
+    }
+    else if(d.go==='refuge'&&departure?.crossing?.safe===departure?.crossing?.total&&departure?.crossing){
+      phase='refuge'; redrawFocus('[data-guide]'); window.scrollTo(0,0);
+    }
+    else if(d.guide&&phase==='refuge'&&G.lookout.roster(departure.outcome==='rescue').includes(d.guide)){
+      departure.lookout=G.lookout.start(d.guide,departure.outcome==='rescue');
+      phase='lookout'; redrawFocus('[data-watch-tile]:not([disabled])'); window.scrollTo(0,0);
+    }
+    else if(d.watchRetry&&phase==='lookout'&&departure.lookout.caught){
+      departure.lookout=G.lookout.start(departure.lookout.guide,departure.outcome==='rescue');
+      redrawFocus('[data-watch-tile]:not([disabled])');
+    }
+    else if(phase==='lookout'&&(d.watchTile!=null||d.watchWait||d.watchTalent)){
+      const state=departure.lookout, kind=d.watchTile!=null?'tile':d.watchWait?'wait':'talent';
+      if(!G.lookout.play(state,kind,Number(d.watchTile)))return;
+      note(state.caught?104:231);
+      redrawFocus(state.done?'[data-go="restart"]':state.caught?'[data-watch-retry]':'[data-watch-tile]:not([disabled])');
     }
     else if(d.go==='freight'&&departure?.done&&departure.route==='train'){
       Object.assign(departure,{knockCount:0,knockMiss:false,knockClue:false});
