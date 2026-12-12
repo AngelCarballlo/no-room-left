@@ -398,12 +398,49 @@ async function empty(p){
     await commit(p);
   }
 }
+async function decisiveTouch(p){
+  await intro(p,'drain');
+  await order(p,'cut',1); await order(p,'anchor',0); await touch(p,'[data-commit]');
+  assert.ok(await p.locator('[data-commit]').isDisabled(),'Ordinary turns cannot be committed twice during feedback.');
+  await p.waitForFunction(()=>!!document.querySelector('[data-actor]:not([disabled])'),{},{timeout:3000});
+  await order(p,'unhook',1); await order(p,'anchor',0); await commit(p);
+  await order(p,'cut',0); await order(p,'anchor',0);
+  await p.evaluate(()=>{
+    window.turnTouchTimes=[];
+    document.addEventListener('click',event=>{
+      if(event.target.closest('[data-commit],[data-go="ending"]')){
+        window.turnTouchTimes.push({stamp:performance.now(),trusted:event.isTrusted});
+      }
+    },true);
+  });
+  await touch(p,'[data-commit]');
+  assert.ok(await p.locator('.figurine.effect').count()>0,'The decisive turn is still animating.');
+  await touch(p,'[data-go="ending"]');
+  assert.equal(await p.locator('.epilogue h1').count(),1,'A visible Continue must accept the first tap while hit feedback plays.');
+  assert.match(await p.locator('.epilogue h1').textContent(),/Dos golpes/);
+  const [turn,next]=await p.evaluate(()=>window.turnTouchTimes);
+  assert.ok(turn.trusted&&next.trusted,'The interactions must be real browser taps.');
+  assert.ok(next.stamp-turn.stamp<470,'Continuation was tapped before the original feedback timeout.');
+  assert.equal(await p.locator('[data-destination="train"]').evaluate(el=>el===document.activeElement),true);
+  await touch(p,'[data-destination="station"]');
+  await p.waitForTimeout(600);
+  assert.equal(await p.locator('[data-destination="station"]').getAttribute('aria-pressed'),'true');
+  assert.equal(await p.locator('[data-destination="station"]').evaluate(el=>el===document.activeElement),true,'The old turn animation must not redraw the next scene.');
+  console.log('PASS normal-motion decisive touch: first trusted tap at '+Math.round(next.stamp-turn.stamp)+' ms advances and retains next-scene selection/focus after the 470 ms timeout.');
+}
+
 (async()=>{
   await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
   const wk=await webkit.launch();
   const out=process.env.QA_OUT||'/tmp/marea-ciega-proof';
   await fs.mkdir(out,{recursive:true});
   try {
+    const normal=await wk.newContext({...devices['iPhone 13'], viewport:{width:320,height:568},
+      screen:{width:320,height:568}, deviceScaleFactor:1, reducedMotion:'no-preference'});
+    const moving=await normal.newPage(); await moving.goto(url());
+    await decisiveTouch(moving);
+    await normal.close();
+
     const wide=await wk.newContext({viewport:{width:1280,height:800}});
     const screen=await wide.newPage();
     await screen.goto(url()); await screen.locator('.hero-scene img').first().waitFor();

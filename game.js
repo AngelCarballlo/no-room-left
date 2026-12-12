@@ -2,7 +2,7 @@
   'use strict';
   const G=globalThis.Marea;
   const host=document.getElementById('game'), audio=document.getElementById('audio');
-  let phase='intro', selectedRoute='', game=null, plan=[], actor=0, pending='', showing=false,
+  let phase='intro', selectedRoute='', game=null, plan=[], actor=0, pending='', showing=false, feedbackTimer=0,
       sound=false, ctx=null, seenClue=false, lastEvents=[], departure=null;
   const names=x=>G.units[x.id].name, alive=x=>G.up(x);
   const reduce=matchMedia('(prefers-reduced-motion: reduce)');
@@ -230,6 +230,13 @@
         '<p class="lede">La barca vuelve a la baliza sin el carrete.</p><button class="primary" data-go="shore">Reintentar desde la costa <span>↺</span></button>'+chapterReturn)+
       '</article></section>';
   }
+  const battleExit=()=>game.stage==='pier'?'pier-end':game.stage==='shore'?'shore-end':'ending';
+  function stopFeedback(){
+    clearTimeout(feedbackTimer);
+    feedbackTimer=0;
+    showing=false;
+    lastEvents=[];
+  }
   function battle(){
     const pier=game.stage==='pier', shore=game.stage==='shore';
     const visibleOrders=pending?plan.map((step,i)=>i===actor?null:step):plan;
@@ -262,7 +269,7 @@
       }).join(''):'<div><b>'+(pier&&!ended?'Sin ataques enemigos':'Fin del combate')+'</b></div>')+'</div>'+
       '<div class="battle-message '+ (game.turn>1?'has-result':'') +'" role="status">'+
       (game.turn===1?(pier?'Baja la pasarela: tres giros, uno por turno.':shore?'Recupera el carrete. Tu táctica se usa una vez.':game.route==='drain'?'La compuerta del desagüe aflojó la cadena.':'La cabina cargó el pulso de Bruma.'):game.log.join(' · '))+'</div>'+
-      (ended?'<div class="panel finale"><button class="primary" data-go="'+(pier?'pier-end':shore?'shore-end':'ending')+'">Continuar <span>→</span></button></div>':
+      (ended?'<div class="panel finale"><button class="primary" data-go="'+battleExit()+'">Continuar <span>→</span></button></div>':
         '<div class="panel orders"><div class="team">'+game.allies.map((u,i)=>
           '<button data-actor="'+i+'" aria-pressed="'+(actor===i)+'" '+(!alive(u)||showing?'disabled':'')+'><span>'+svg(u.id)+'<b>'+names(u)+'</b></span>'+
           '<small>'+(alive(u)?(plan[i]?G.skills[plan[i].id].name:u.focus+' pulso'+(u.focus===1?'':'s')):'Fuera de combate')+'</small></button>'
@@ -308,8 +315,12 @@
   }
   host.addEventListener('click',e=>{
     const button=e.target.closest('button');
-    if(!button||button.disabled||showing)return;
+    if(!button||button.disabled)return;
     const d=button.dataset;
+    if(showing){
+      if(phase!=='battle'||d.go!==battleExit()||!G.result(game))return;
+      stopFeedback();
+    }
     if(d.go==='yard') { phase='yard'; note(196); draw(); }
     else if(d.go==='restart') { phase='intro'; selectedRoute=''; game=null; seenClue=false; lastEvents=[]; departure=null; redrawFocus('[data-go="yard"]'); window.scrollTo(0,0); }
     else if(d.go==='ending') {
@@ -440,7 +451,7 @@
       lastEvents.slice(0,6).forEach((item,i)=>note(item.kind==='rescue'?440:item.kind==='guard'?160:94+i*18,i*.065,item.kind==='attack'?'triangle':'sine',.16));
       actor=game.allies.findIndex(alive); if(actor<0)actor=0;
       plan=[null,null]; draw();
-      setTimeout(()=>{showing=false; lastEvents=[]; draw();},reduce.matches?0:470);
+      feedbackTimer=setTimeout(()=>{stopFeedback(); draw();},reduce.matches?0:470);
     }
   });
   audio.addEventListener('click',()=>{
