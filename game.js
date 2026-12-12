@@ -20,6 +20,8 @@
       rescue:'La verja cubre la salida y Lumbre escolta a los rezagados.',
       empty:'Cierras la verja sobre el carril del Vigía. Los rezagados salen por el desagüe.'}
   };
+  const knocks=['short','long'];
+  const freightEntrance='<button class="primary" data-go="freight">Ir al postigo <span>→</span></button>';
   const restart='<button class="primary" data-go="restart">Volver a la estación <span>↺</span></button>';
   const hints={
     drain:'Lumbre comienza con 27 / 34 PV. Bruma llega con 1 pulso.',
@@ -46,6 +48,8 @@
         '<blockquote>'+(seenClue?'«Si se agota, deja de forcejear. En ese momento se abre el cierre».':'«Dos caminos. Los dos llegan al mismo vagón».')+'</blockquote>'+
         '<button class="quiet" data-clue="1" aria-pressed="'+seenClue+'">▱ '+(seenClue?'Interfono escuchado':'Escuchar interfono')+'</button>'+
         '<div class="routes"><button data-route="drain"><b>Desagüe</b><small>'+hints.drain+'</small></button><button data-route="signal"><b>Cabina de señales</b><small>'+hints.signal+'</small></button></div></article></section>';
+    } else if(phase==='freight'){
+      freight();
     } else if(departure){
       epilogue();
     } else {
@@ -60,7 +64,7 @@
     const lockLabel={free:'Sin apoyo',held:'Lo sujeta Lumbre',wedged:'Calzado'}[interlock];
     host.innerHTML='<section class="story epilogue departure"><div class="hero-scene departure-scene">'+(rescued?svg('captive','hero-ending'):'')+
       '<div class="signal-board" aria-label="Panel de señales"><span'+(done&&route==='train'?' class="green"':'')+'>'+ (done&&route==='train'?'Vía de servicio':'Vía principal') +'</span><span'+(done&&route==='station'?' class="green"':'')+'>Barrera '+(done&&route==='station'?'cerrada':'abierta')+'</span></div><span class="plate">ESTACIÓN 07 / CONTROL MANUAL</span></div><article>'+
-      (done?'<div class="departure-finale" data-finale="'+route+'">'+header(destination.circuit,destination.done)+'<p class="lede">'+destination[outcome]+'</p>'+restart+'</div>':
+      (done?'<div class="departure-finale" data-finale="'+route+'">'+header(destination.circuit,destination.done)+'<p class="lede">'+destination[outcome]+'</p>'+(route==='train'?freightEntrance:restart)+'</div>':
         header(ending.label,ending.head)+'<p class="lede">'+ending.body+'</p>'+
         '<div class="destinations" role="group" aria-label="Destino">'+Object.entries(destinations).map(([id,item])=>
           '<button data-destination="'+id+'" aria-pressed="'+(route===id)+'">'+item.label+'</button>').join('')+'</div>'+
@@ -68,6 +72,21 @@
           (interlock==='free'?'<button data-wedge="1">Calzar contrapeso</button>':'')+
           '<button class="primary" data-work="'+route+'" '+(interlock==='free'?'disabled':'')+'>'+destination.work+' <span>→</span></button></div>':'')
       )+'</article></section>';
+  }
+  function freight(){
+    const {outcome,knockCount,knockMiss,knockClue}=departure;
+    const rescued=outcome==='rescue', open=knockCount===knocks.length;
+    const message=open?'Postigo abierto.':knockMiss?'Sin respuesta. Prueba desde el primer golpe.':knockCount?'Se encendió el primer testigo.':'El cierre escucha dos golpes.';
+    const clue=rescued?'Lumbre lo repite: un golpe corto y otro largo.':'Bajo el óxido hay dos marcas: un trazo corto, seguido de uno largo.';
+    host.innerHTML='<section class="story freight"><div class="freight-art" aria-hidden="true"><div class="hatch '+(open?'open':'')+'"></div><span class="plate">VAGÓN 04 / POSTIGO</span></div><article>'+
+      header('VÍA DE SERVICIO','Postigo')+
+      '<ol class="knock-track" aria-label="Testigos del cierre">'+knocks.map((_,i)=>'<li data-lit="'+(i<knockCount)+'"><span>'+(i<knockCount?'✓':'·')+'</span> Golpe '+(i+1)+'</li>').join('')+'</ol>'+
+      '<p class="knock-status" role="status" data-knock-status>'+message+'</p>'+
+      (open?'<div class="cargo-label" data-cargo><b>Muelle 04 · Grúa 6</b><p>El sello lleva el número de la cinta de tu hermana.</p></div>':
+        '<div class="knock-keys" role="group" aria-label="Golpear el metal"><button data-knock="short"><span aria-hidden="true">·</span> Golpe corto</button><button data-knock="long"><span aria-hidden="true">—</span> Golpe largo</button></div>'+
+        '<button class="quiet knock-read" data-read-knocks="1" aria-expanded="'+knockClue+'">'+(rescued?'Escuchar a Lumbre':'Mirar el cierre')+'</button>'+
+        (knockClue?'<p class="knock-clue" data-knock-clue>'+clue+'</p>':''))+
+      (open?restart:'<button class="quiet freight-return" data-go="restart">Volver a la estación ↺</button>')+'</article></section>';
   }
   function battle(){
     const forecast=plan.some(Boolean)?G.preview(game,plan):G.intentions(game);
@@ -153,7 +172,23 @@
       departure.interlock='wedged'; note(155); redrawFocus('[data-work]');
     }
     else if(d.work&&departure?.route===d.work&&!departure.done&&departure.interlock!=='free'){
-      departure.done=true; note(294); note(392,.12); redrawFocus('[data-go="restart"]');
+      departure.done=true; note(294); note(392,.12); redrawFocus(d.work==='train'?'[data-go="freight"]':'[data-go="restart"]');
+    }
+    else if(d.go==='freight'&&departure?.done&&departure.route==='train'){
+      Object.assign(departure,{knockCount:0,knockMiss:false,knockClue:false});
+      phase='freight'; redrawFocus('[data-knock="short"]'); window.scrollTo(0,0);
+    }
+    else if(d.readKnocks&&phase==='freight'){
+      departure.knockClue=!departure.knockClue; note(168,0,'triangle',.09); note(154,.2,'triangle',.24);
+      redrawFocus('[data-read-knocks]');
+    }
+    else if(d.knock&&phase==='freight'&&departure.knockCount<knocks.length){
+      departure.knockMiss=d.knock!==knocks[departure.knockCount];
+      departure.knockCount=departure.knockMiss?0:departure.knockCount+1;
+      const open=departure.knockCount===knocks.length;
+      note(d.knock==='short'?168:154,0,'triangle',d.knock==='short'?.09:.24);
+      if(open) note(260,.16,'triangle',.28);
+      redrawFocus(open?'[data-go="restart"]':'[data-knock="'+d.knock+'"]');
     }
     else if(d.clue) { seenClue=!seenClue; note(208); draw(); }
     else if(d.route) {

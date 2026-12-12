@@ -143,3 +143,26 @@ blockquote{border-left:2px solid #d0a876;color:#d7d4be;margin:.88rem 0 1.15rem;p
  .departure-scene{height:clamp(108px,25vw,170px)}
  .departure-scene .hero-ending{left:10%;width:min(36%,105px);bottom:7%}
 }
+.freight{background:linear-gradient(115deg,#27332f,#172622)}
+.freight h1{font-size:clamp(39px,6vw,78px)}
+.freight-art{position:relative;display:grid;place-items:center;min-height:180px;background:repeating-linear-gradient(90deg,#2c3c36 0 38px,#161e1c 39px 41px,#526054 42px,#2c3c36 44px);box-shadow:inset 0 0 65px #111914}
+.hatch{position:relative;isolation:isolate;width:min(64%,300px);height:min(68%,240px);min-height:58px;background:#141d17;border:5px solid #625c46;box-shadow:0 6px 21px #101714,inset 0 0 19px #120e09}
+.hatch::before{content:"";position:absolute;inset:0;background:linear-gradient(#99916d,#625e48);box-shadow:inset 0 0 0 2px #464332;transform-origin:top;transition:transform .28s}
+.hatch::after{content:"";position:absolute;z-index:-1;inset:20% 28%;background:#cbb57a;box-shadow:0 0 22px #caa36744;transform:rotate(-5deg)}
+.hatch.open::before{transform:scaleY(.16)}
+.knock-track{display:grid;grid-template-columns:1fr 1fr;gap:7px;list-style:none;padding:0;margin:13px 0 5px}
+.knock-track li{padding:7px 8px;border:1px solid var(--edge);background:#192822;color:var(--quiet);font:700 .72rem ui-monospace,monospace}
+.knock-track span{display:inline-block;width:1em;font-size:1.04em}
+.knock-track [data-lit=true]{color:#ceebaa;border-color:#78906c;background:#314638}
+.knock-status,.knock-clue,.cargo-label p{font-size:.83rem;color:#ddd9c3;margin:.55rem 0;line-height:1.32}
+.knock-keys{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+.knock-keys button{min-height:48px;font-weight:750;font-size:.81rem;padding:.5rem}
+.knock-keys span{color:var(--straw);font-weight:900;margin-right:2px}
+.knock-read,.freight-return{margin-top:7px;min-height:44px}
+.freight-return{display:block}
+.cargo-label{padding:10px 12px;margin:12px 0 14px;background:#b9a77a;color:#271f14;border:1px dashed #5e4d31}
+.cargo-label b{font:800 .91rem ui-monospace,monospace}
+.cargo-label p{color:#362b1f;margin-bottom:0}
+@media(max-width:740px){
+ .freight-art{height:clamp(90px,24vw,180px);min-height:0}
+}

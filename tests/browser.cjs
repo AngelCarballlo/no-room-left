@@ -63,6 +63,34 @@ async function ending(p,expected,route,rescued=false) {
     assert.match(await p.locator('.signal-board .green').textContent(),route==='train'?/Vía de servicio/:/Barrera cerrada/);
     assert.match(await p.locator('[data-finale] .lede').textContent(),rescued?/Lumbre (sube|escolta)/:/cierre de Lumbre|desagüe/);
     assert.equal(await p.locator('[data-destination]').count(),0);
+    if(route==='train'){
+      assert.equal(await p.locator('[data-go="freight"]').count(),1,'Boarding opens the playable freight-car scene.');
+      await aboveFold(p,'[data-go="freight"]');
+      await touch(p,'[data-go="freight"]');
+      assert.match(await p.locator('.freight h1').textContent(),/Postigo/);
+      assert.equal(await p.locator('.knock-track [data-lit="true"]').count(),0);
+      assert.equal(await p.locator('[data-cargo]').count(),0);
+      assert.equal(await p.locator('[data-knock-clue]').count(),0);
+      assert.match(await p.locator('[data-read-knocks]').textContent(),rescued?/Escuchar a Lumbre/:/Mirar el cierre/);
+      await touch(p,'[data-read-knocks]');
+      assert.match(await p.locator('[data-knock-clue]').textContent(),/corto.*largo/i);
+      await aboveFold(p,'[data-knock="long"]');
+      await aboveFold(p,'[data-go="restart"]');
+      if(process.env.QA_OUT) await p.screenshot({path:path.join(process.env.QA_OUT,'knocks-'+(rescued?'rescued':'empty')+'.png')});
+      await touch(p,'[data-knock="short"]');
+      assert.equal(await p.locator('.knock-track [data-lit="true"]').count(),1);
+      await touch(p,'[data-knock="short"]');
+      assert.equal(await p.locator('.knock-track [data-lit="true"]').count(),0);
+      assert.match(await p.locator('[data-knock-status]').textContent(),/Sin respuesta/);
+      assert.equal(await p.locator('[data-cargo]').count(),0);
+      await touch(p,'[data-knock="short"]');
+      await touch(p,'[data-knock="long"]');
+      assert.equal(await p.locator('.knock-track [data-lit="true"]').count(),2);
+      assert.match(await p.locator('[data-cargo]').textContent(),/Muelle 04/);
+      assert.match(await p.locator('[data-cargo]').textContent(),/cinta/i);
+      assert.equal(await p.locator('[data-knock]').count(),0);
+      if(process.env.QA_OUT) await p.screenshot({path:path.join(process.env.QA_OUT,'freight-'+(rescued?'rescued':'empty')+'.png')});
+    }
     await aboveFold(p,'[data-go="restart"]');
     if(process.env.QA_OUT) await p.screenshot({path:path.join(process.env.QA_OUT,route+'-'+(rescued?'rescue':'empty')+'.png')});
   }else assert.equal(await p.locator('[data-destination]').count(),0);
@@ -161,8 +189,9 @@ async function empty(p){
       await commit(p);
     }
     await ending(p,/La puerta no se abre/);
-    await intro(p,'drain');
-    await order(p,'cut',1);
+    await rescue(p);
+    for(const key of ['[data-go="ending"]','[data-destination="train"]','[data-work="train"]','[data-go="freight"]','[data-knock="short"]']) await touch(p,key);
+    assert.equal(await p.locator('.knock-track [data-lit="true"]').count(),1);
     await p.reload();
     assert.equal(await p.locator('[data-go="yard"]').count(),1);
     assert.deepEqual(await p.evaluate(()=>[localStorage.length,sessionStorage.length]),[0,0]);
@@ -180,9 +209,9 @@ async function empty(p){
     local.on('request',request=>offlineRequests.push(request.url()));
     await local.setContent(await fs.readFile(path.join(root,'dist','marea-ciega.html'),'utf8'),{waitUntil:'load'});
     await rescue(local);
-    await ending(local,/Dos golpes/,'station',true);
+    await ending(local,/Dos golpes/,'train',true);
     assert.deepEqual(offlineRequests.filter(x=>/^https?:/.test(x)),[]);
     assert.deepEqual(offlineErrors,[]);
-    console.log('PASS WebKit touch emulation 320×568: both combat routes, all four victory outcomes and defeat, restart, opt-in audio, zero storage; standalone file plays offline through rescue and station finale (zero HTTP requests).');
+    console.log('PASS WebKit touch emulation 320×568: both combat routes, all four victory outcomes and defeat, restart, opt-in audio, zero storage; standalone file plays offline through rescue and freight-car puzzle (zero HTTP requests).');
   } finally {await wk.close();server.close();}
 })().catch(err=>{console.error(err); server.close(); process.exitCode=1;});
