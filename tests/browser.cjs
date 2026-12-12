@@ -35,6 +35,52 @@ async function aboveFold(page, selector) {
   const box=await page.locator(selector).boundingBox({timeout:3000});
   assert.ok(box && box.y+box.height<=568,selector+' must fit on 320×568: '+JSON.stringify(box));
 }
+async function cross(p,history,firstSkiff=false){
+  const special={
+    train:['Reproducir la cinta','Remolcador',3,3],
+    canal:['Vendar al barquero','Lancha',3,6],
+    customs:['Mostrar el registro','Barca 17',6,6]
+  }[history];
+  const [action,boat,seats,total]=special;
+  const entry=p.locator('[data-go="crossing"]');
+  assert.equal(await entry.count(),1,'Finishing a route opens the playable estuary crossing.');
+  assert.equal(await entry.evaluate(el=>el===document.activeElement),true);
+  await aboveFold(p,'[data-go="crossing"]');
+  await touch(p,'[data-go="crossing"]');
+  assert.match(await p.locator('.crossing h1').textContent(),/El estuario/);
+  const shore=p.locator('[data-bank="safe"]');
+  assert.equal(await shore.textContent(),'0');
+  assert.equal(await p.locator('[data-bank="waiting"]').textContent(),String(total));
+  assert.equal(await p.locator('[data-voyage="special"]').count(),0);
+  assert.match(await p.locator('[data-use-crossing]').textContent(),new RegExp(action));
+  assert.ok(await p.locator('.cross-map img').evaluate(async img=>{await img.decode(); return img.naturalWidth>0;}));
+  assert.equal(await p.locator('[data-chapter-end]').count(),0);
+  await aboveFold(p,'[data-voyage="skiff"]');
+  let safe=0;
+  if(firstSkiff){
+    await touch(p,'[data-voyage="skiff"]'); safe=2;
+    assert.equal(await shore.textContent(),'2');
+    assert.equal(await p.locator('[data-chapter-end]').count(),0);
+  }
+  await touch(p,'[data-use-crossing]');
+  assert.equal(await p.locator('[data-use-crossing]').count(),0);
+  assert.match(await p.locator('[data-voyage="special"]').textContent(),new RegExp(boat));
+  assert.equal(await p.locator('[data-voyage="special"]').getAttribute('data-seats'),String(seats));
+  assert.equal(await shore.textContent(),String(safe),'Unlocking a boat does not magically move passengers.');
+  await aboveFold(p,'[data-voyage="special"]');
+  if(process.env.QA_OUT) await p.screenshot({path:path.join(process.env.QA_OUT,'estuary-ready-'+history+'.png')});
+  while(safe<total){
+    await touch(p,'[data-voyage="special"]');
+    safe=Math.min(total,safe+seats);
+    assert.equal(await shore.textContent(),String(safe));
+    assert.equal(await p.locator('[data-bank="waiting"]').textContent(),String(total-safe));
+    assert.equal(await p.locator('[data-chapter-end]').count(),safe===total?1:0);
+  }
+  assert.match(await p.locator('.crossing h1').textContent(),/La otra orilla/);
+  assert.match(await p.locator('[data-chapter-end]').textContent(),/tu hermana volvió/i);
+  assert.equal(await p.locator('[data-voyage]').count(),0);
+  if(process.env.QA_OUT) await p.screenshot({path:path.join(process.env.QA_OUT,'estuary-end-'+history+'.png')});
+}
 async function evacuate(p,rescued,side,guide){
   assert.equal(await p.locator('[data-go="evac"]').count(),1,'Protecting the station opens a playable evacuation.');
   assert.equal(await p.locator('[data-go="evac"]').evaluate(el=>el===document.activeElement),true);
@@ -75,8 +121,8 @@ async function evacuate(p,rescued,side,guide){
   assert.match(await p.locator('[data-evac-help]').textContent(),side==='canal'?/rezagados/:/Barca 17/);
   assert.equal(await p.locator(pick(side)).count(),0);
   assert.equal(await p.locator('[data-go="pier"],[data-go="freight"]').count(),0);
-  assert.equal(await p.locator('[data-go="restart"]').evaluate(el=>el===document.activeElement),true);
   if(process.env.QA_OUT) await p.screenshot({path:path.join(process.env.QA_OUT,'evac-end-'+side+'.png')});
+  await cross(p,side,side==='customs');
 }
 async function ending(p,expected,route,rescued=false,pierPlan='protect',exit=rescued?'canal':'customs',guide) {
   await touch(p,'[data-go="ending"]');
@@ -176,6 +222,7 @@ async function ending(p,expected,route,rescued=false,pierPlan='protect',exit=res
         if(pierPlan==='protect') assert.equal(await p.locator('[data-unit="clamp"].up,[data-unit="lantern"].up').count(),2);
         await touch(p,'[data-go="pier-end"]');
         assert.match(await p.locator('.pier-finale h1').textContent(),/Pasarela abajo/);
+        await cross(p,'train',pierPlan==='clear');
       }
       if(process.env.QA_OUT) await p.screenshot({path:path.join(process.env.QA_OUT,'pier-'+pierPlan+'-'+(rescued?'rescued':'empty')+'.png')});
 
@@ -319,6 +366,6 @@ async function empty(p){
     await ending(local,/Un asiento vacío/,'station',false,'protect','canal');
     assert.deepEqual(offlineRequests.filter(x=>/^https?:/.test(x)),[]);
     assert.deepEqual(offlineErrors,[]);
-    console.log('PASS WebKit touch emulation 320×568: both station routes with both histories and Bruma as sole survivor, freight puzzle, pier after clear and under fire, defeat, restart, opt-in audio, zero storage; exact offline through both branches (zero HTTP requests).');
+    console.log('PASS WebKit touch emulation 320×568: both station routes with both histories and Bruma as sole survivor, freight puzzle, pier after clear and under fire, defeat, restart, opt-in audio, zero storage; all three signed crossings, exact offline through both branches (zero HTTP requests).');
   } finally {await wk.close();server.close();}
 })().catch(err=>{console.error(err); server.close(); process.exitCode=1;});

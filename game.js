@@ -29,6 +29,13 @@
     customs:{name:'Aduana',via:'la aduana',item:'Registro de salidas',saved:'Registro recuperado',effect:'Barca 17 · Firma de tu hermana.',
       line:'M180 104 V76 H308 V52'}
   };
+  const crossingEntrance='<button class="primary" data-go="crossing">Ir al embarcadero <span>→</span></button>';
+  const ferry={
+    train:{action:'Reproducir la cinta',clue:'Dos golpes. El remolcador se acerca.',name:'Remolcador',seats:3},
+    customs:{action:'Mostrar el registro',clue:'La firma coincide. La Barca 17 toma el relevo.',name:'Barca 17',seats:6},
+    canal:{action:'Vendar al barquero',clue:'El barquero ya puede llevar su lancha.',name:'Lancha',seats:3}
+  };
+  const skiff={name:'Bote de servicio',seats:2};
   const restart='<button class="primary" data-go="restart">Volver a la estación <span>↺</span></button>';
   const hints={
     drain:'Lumbre comienza con 27 / 34 PV. Bruma llega con 1 pulso.',
@@ -57,6 +64,8 @@
         '<div class="routes"><button data-route="drain"><b>Desagüe</b><small>'+hints.drain+'</small></button><button data-route="signal"><b>Cabina de señales</b><small>'+hints.signal+'</small></button></div></article></section>';
     } else if(phase==='pier-end'){
       pierEnd();
+    } else if(phase==='crossing'){
+      crossing();
     } else if(phase==='evac'){
       evacuation();
     } else if(phase==='freight'){
@@ -95,7 +104,7 @@
       '</div></div><article>'+
       header('ANDÉN CERRADO',evacDone?'Seis a salvo':'Última salida')+
       '<p class="evac-roster">'+svg(guideId,'evac-guide')+'<span>'+guide+(evacDone?' guio al grupo por ':' guía a seis rezagados.')+(evacDone?exit.via+'.':'')+'</span></p>'+
-      (evacDone?'<div class="evac-stamp" data-evac-help><b>'+exit.saved+'</b><p>'+exit.effect+'</p></div>'+restart:
+      (evacDone?'<div class="evac-stamp" data-evac-help><b>'+exit.saved+'</b><p>'+exit.effect+'</p></div>'+crossingEntrance:
         '<div class="evac-exits" role="group" aria-label="Rutas de evacuación">'+Object.entries(exits).map(([id,path])=>
           '<button data-exit="'+id+'" aria-pressed="'+(evacPath===id)+'"><b>'+path.name+'</b><small>'+path.item+'</small></button>').join('')+'</div>'+
         '<button class="primary" data-escort="1" '+(exit?'':'disabled')+'>Evacuar <span>→</span></button>')+
@@ -119,10 +128,25 @@
   function pierEnd(){
     const escaped=G.result(game)==='escaped';
     const title=escaped?'Pasarela abajo':'La grúa se atasca';
-    const body=escaped?'La pasarela llega al remolcador. Del otro lado, alguien sujeta la cinta por el extremo que faltaba.':
+    const body=escaped?'Recuperas el fragmento de cinta del remolcador. Al final se oyen los dos golpes.':
       'La manivela se te escurre entre los dedos. Al otro lado de la pasarela, el remolcador suelta amarras.';
     host.innerHTML='<section class="story epilogue pier-finale"><div class="hero-scene"><span class="plate">MUELLE 04 / GRÚA 6</span></div><article>'+
-      header(escaped?'PASO ABIERTO':'A OSCURAS',title)+'<p class="lede">'+body+'</p>'+restart+'</article></section>';
+      header(escaped?'PASO ABIERTO':'A OSCURAS',title)+'<p class="lede">'+body+'</p>'+(escaped?crossingEntrance:restart)+'</article></section>';
+  }
+  function crossing(){
+    const {source,total,safe,ready,last}=departure.crossing;
+    const boat=ferry[source], done=safe===total;
+    const voyage=(id,craft)=>'<button data-voyage="'+id+'" data-seats="'+craft.seats+'"><b>'+craft.name+'</b><small>'+craft.seats+' plazas ↗</small></button>';
+    host.innerHTML='<section class="story crossing"><div class="cross-chart"><div class="cross-map">'+svg('crossing','cross-art')+
+      '<span class="cross-count left" data-bank="waiting" aria-label="Personas en el embarcadero">'+(total-safe)+'</span>'+
+      '<span class="cross-count right" data-bank="safe" aria-label="Personas a salvo">'+safe+'</span>'+
+      (last?'<svg class="cross-boat '+last+'" aria-hidden="true" viewBox="0 0 64 32"><path d="M4 20h56l-10 9H14zM22 18V8h20v10m-13-8V5h6v5"/><path class="boat-light" d="M28 12h8"/></svg>':'')+
+      '</div></div><article>'+header(done?'CAPÍTULO 01 / A SALVO':'ÚLTIMO ATRAQUE',done?'La otra orilla':'El estuario')+
+      '<p class="cross-status" role="status">'+safe+' de '+total+' a salvo</p>'+
+      (done?'<p class="chapter-note" data-chapter-end>En el libro del refugio está su firma: tu hermana volvió por los rezagados.</p>'+restart:
+        (ready?'<p class="ferry-clue">'+boat.clue+'</p>':'<button class="quiet cross-use" data-use-crossing="1">'+boat.action+'</button>')+
+        '<div class="cross-boats" role="group" aria-label="Llevar pasajeros a la otra orilla">'+voyage('skiff',skiff)+(ready?voyage('special',boat):'')+'</div>')+
+      '</article></section>';
   }
   function battle(){
     const pier=game.stage==='pier';
@@ -223,7 +247,7 @@
       departure.evacPath=d.exit; note(196); redrawFocus('[data-exit="'+d.exit+'"]');
     }
     else if(d.escort&&phase==='evac'&&departure.evacPath&&!departure.evacDone){
-      departure.evacDone=true; note(233); note(311,.14); redrawFocus('[data-go="restart"]');
+      departure.evacDone=true; note(233); note(311,.14); redrawFocus('[data-go="crossing"]');
     }
     else if(d.go==='pier'&&phase==='freight'&&departure.knockCount===knocks.length){
       game=G.startPier(departure.outcome==='rescue');
@@ -231,7 +255,27 @@
       note(120,0,'triangle',.29); redrawFocus('[data-actor="0"]'); window.scrollTo(0,0);
     }
     else if(d.go==='pier-end'&&game?.stage==='pier'&&G.result(game)){
-      phase='pier-end'; redrawFocus('[data-go="restart"]'); window.scrollTo(0,0);
+      phase='pier-end'; redrawFocus(G.result(game)==='escaped'?'[data-go="crossing"]':'[data-go="restart"]'); window.scrollTo(0,0);
+    }
+    else if(d.go==='crossing'){
+      const source=phase==='pier-end'&&G.result(game)==='escaped'?'train':phase==='evac'&&departure?.evacDone?departure.evacPath:'';
+      if(!Object.hasOwn(ferry,source))return;
+      departure.crossing={source,total:source==='train'?3:6,safe:0,ready:false,last:''};
+      phase='crossing'; redrawFocus('[data-use-crossing]'); window.scrollTo(0,0);
+    }
+    else if(d.useCrossing&&phase==='crossing'){
+      const trip=departure.crossing;
+      if(trip.ready||trip.safe===trip.total)return;
+      trip.ready=true;
+      note(168,0,'triangle',.09); note(154,.2,'triangle',.24);
+      redrawFocus('[data-voyage="special"]');
+    }
+    else if(d.voyage&&phase==='crossing'){
+      const trip=departure.crossing, craft=d.voyage==='skiff'?skiff:d.voyage==='special'&&trip.ready?ferry[trip.source]:null;
+      if(!craft||trip.safe===trip.total)return;
+      trip.safe=Math.min(trip.total,trip.safe+craft.seats); trip.last=d.voyage;
+      note(195,0,'triangle',.18);
+      redrawFocus(trip.safe===trip.total?'[data-go="restart"]':'[data-voyage="'+d.voyage+'"]');
     }
     else if(d.go==='freight'&&departure?.done&&departure.route==='train'){
       Object.assign(departure,{knockCount:0,knockMiss:false,knockClue:false});

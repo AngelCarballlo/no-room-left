@@ -199,3 +199,26 @@ blockquote{border-left:2px solid #d0a876;color:#d7d4be;margin:.88rem 0 1.15rem;p
 .evac-stamp b{font:800 .84rem ui-monospace,monospace;color:#d3ebaf}
 .evac-stamp p{margin:4px 0 0;color:#e5dfc7;font-size:.8rem;line-height:1.35}
 @media(max-width:740px){.evac-plan{border-right:0;border-bottom:1px solid #3c5447}}
+.crossing{background:linear-gradient(125deg,#203633,#142722)}
+.crossing h1{font-size:clamp(34px,5vw,67px)}
+.cross-chart{display:grid;align-content:center;padding:clamp(9px,2vw,24px);background:#193133;border-right:1px solid #3c5447}
+.cross-map{position:relative;isolation:isolate;width:100%;aspect-ratio:360/140}
+.cross-art{width:100%;height:100%;display:block}
+.cross-count{display:grid;place-items:center;position:absolute;top:48%;min-width:25px;min-height:25px;transform:translate(-50%,-50%);border-radius:50%;border:2px solid #cce3a7;background:#acce8d;color:#182a1f;font:800 .77rem ui-monospace,monospace}
+.cross-count.left{left:16%;border-color:#e4c589;background:#c4aa78}
+.cross-count.right{left:85%}
+.cross-boat{position:absolute;width:18%;max-width:70px;left:72%;top:43%;transform:translate(-50%,-50%);fill:#6b5d46;stroke:#e6c382;stroke-width:2;animation:cross-sail .38s ease-out both}
+.cross-boat.special{stroke:#d9ecb4;fill:#536d5e}
+.cross-boat .boat-light{stroke:#ffe8a0}
+@keyframes cross-sail{from{left:30%}to{left:72%}}
+.cross-status{margin:9px 0;color:#dce7bf;font:700 .8rem ui-monospace,monospace}
+.cross-use{width:100%;min-height:44px;margin:0 0 8px}
+.ferry-clue,.chapter-note{color:#e4dcc7;font-size:.84rem;line-height:1.35;margin:0 0 10px}
+.cross-boats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.cross-boats button{padding:7px 9px;min-height:54px}
+.cross-boats button:only-child{grid-column:1/-1}
+.cross-boats b,.cross-boats small{display:block}
+.cross-boats b{font-size:.84rem}
+.cross-boats small{font-size:.71rem;color:var(--quiet);margin-top:3px}
+.cross-boats [data-voyage=special]{border-color:#82996f;background:#304b3b}
+@media(max-width:740px){.cross-chart{border-right:0;border-bottom:1px solid #3c5447}}

@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 140">
+<title>Estuario entre el embarcadero y el refugio</title>
+<defs><linearGradient id="water" x1="0" x2="0" y1="0" y2="1"><stop stop-color="#214049"/><stop offset="1" stop-color="#14282f"/></linearGradient><pattern id="ripples" width="47" height="22" patternUnits="userSpaceOnUse"><path d="M3 7h20m10 11h11m2-3h4" fill="none" stroke="#81a4a0" stroke-opacity=".25" stroke-width=".8"/></pattern></defs>
+<path fill="url(#water)" d="M0 0h360v140H0z"/>
+<path fill="url(#ripples)" d="M0 0h360v140H0z"/>
+<path stroke="#705f4d" stroke-width="1.6" fill="#38433a" d="M0 0h35l24 17-11 20 17 36-9 13 11 25-15 29H0zm360 0h-47l-16 20 10 16-22 28 17 16-11 21 15 39h54z"/>
+<path fill="#626655" opacity=".8" d="M2 5h31l20 12-10 19 14 31 1 11-13-1-8-43 7-14-17-7H4zm355 1h-41L302 21l8 13-7 12 3 12 18-21-9-17 11-6 31 1z"/>
+<path fill="#7e7353" stroke="#233432" stroke-width="1.2" d="M0 55h86v24H0zM275 55h85v24h-85z"/>
+<path fill="none" stroke="#b09b70" stroke-width="1" opacity=".8" d="M3 59h79M3 67h79M3 74h79m196-15h79m-79 8h79m-79 7h79"/>
+<path fill="#ae9562" stroke="#263b32" stroke-width=".9" d="M42 52h4v30h-4zm33 0h4v30h-4zm206 0h4v30h-4zm29 0h4v30h-4z"/>
+<path fill="#715b43" stroke="#253833" stroke-width="1.5" d="M323 89h25v28h-25zm-5 0 18-13 17 13z"/>
+<path fill="#e1b572" d="M332 97h6v8h-6zM17 57h3v7h-3z"/>
+<path fill="none" stroke="#b1ae84" stroke-opacity=".6" stroke-dasharray="3 7" d="M91 68h177"/>
+<path fill="#bed1b7" opacity=".72" d="m171 58 10 5-10 5v-3h-6v-4h6z"/>
+<g fill="#e1d3ac" text-anchor="middle" font-family="monospace" font-size="8" font-weight="700" letter-spacing=".7">
+ <text x="54" y="103">EMBARCADERO</text><text x="305" y="48">REFUGIO</text><text x="180" y="20" opacity=".75">ESTUARIO</text>
+</g>
+<path fill="none" stroke="#789383" stroke-opacity=".65" stroke-width="1" d="M3 3h354v134H3z"/>
+</svg>
