@@ -10,11 +10,13 @@
   };
   const sets=[['cut','storm','guard','unhook'],['anchor','mend','ward','unhook']];
   const actions=(s,who)=>s.stage==='pier'?[...sets[who].slice(0,-1),'winch']:
-    s.stage==='shore'?[...sets[who].slice(0,-1),s.route==='east'?'echo':'moor']:sets[who];
+    s.stage==='shore'?[...sets[who].slice(0,-1),s.route==='east'?'echo':'moor']:
+    s.route==='signal'&&s.turn===1&&who===1?['anchor','ground','ward','unhook']:sets[who];
   const releaseAt=16;
   const skills={
     cut:{name:'Tajo brasa', help:'15 daño · un blanco', target:true, cost:0, kind:'attack', power:15},
     storm:{name:'Abanico', help:'11 daño por rival', cost:2, kind:'attack', power:11},
+    ground:{name:'Poner a tierra', help:'Turno 1 · sin herir', cost:3, kind:'ground'},
     echo:{name:'Eco cruzado', help:'Rebota al otro rival', target:true, cost:0, kind:'tactic'},
     moor:{name:'Amarrar barca', help:'Frena el primer golpe', cost:0, kind:'tactic'},
     winch:{name:'Girar grúa', help:'Cuenta si sobrevives', cost:0, kind:'winch'},
@@ -47,7 +49,7 @@
   const chainState=s=>{
     const unit=s.foes[1];
     if(unit.id!=='captive')return null;
-    return up(unit)?unit.hp<=releaseAt?'loose':'taut':unit.state;
+    return up(unit)?(s.grounded||unit.hp<=releaseAt?'loose':'taut'):unit.state;
   };
   const amount=(x,n)=>{const prev=x.hp; x.hp=Math.max(0, Math.min(x.max,x.hp+n)); if(x.hp===0) x.state='down'; return Math.abs(x.hp-prev);};
   function result(s){
@@ -118,7 +120,7 @@
       events.push({actor:by.id,target:victim.id,kind:k,amount:damage,ally});
     }
     const queue=plan.map((p,i)=>p?{...p,i}:null).filter(Boolean);
-    const priority={ward:0,guard:0,heal:1,rescue:2,tactic:2,attack:3,winch:4};
+    const priority={ward:0,guard:0,heal:1,ground:1,rescue:2,tactic:2,attack:3,winch:4};
     let echo=-1, moored=false;
     queue.sort((a,b)=>priority[skills[a.id].kind]-priority[skills[b.id].kind]);
     for(const {id,target,i} of queue){
@@ -128,6 +130,9 @@
         if(k.kind==='ward') guard.fill(true); else guard[i]=true;
         notes.push(name(actor)+' · '+k.name);
         events.push({actor:actor.id,kind:'guard'});
+      } else if(k.kind==='ground'){
+        s.grounded=true;
+        notes.push('Bruma afloja el cierre sin herir a Lumbre');
       } else if(k.kind==='heal'&&up(s.allies[target])){
         const patient=s.allies[target], healed=amount(patient,k.power);
         notes.push(name(patient)+' recupera '+healed+' PV');

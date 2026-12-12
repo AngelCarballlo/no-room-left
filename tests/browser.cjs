@@ -426,6 +426,35 @@ async function rescue(p){
   await order(p,'unhook',1); await order(p,'anchor',0); await commit(p);
   await order(p,'cut',0); await order(p,'anchor',0); await commit(p);
 }
+async function rescueGrounded(p){
+  await intro(p,'signal');
+  await order(p,'cut',0);
+  const skill=p.locator('[data-skill="ground"]');
+  assert.equal(await skill.count(),1,'Cabina offers Bruma a non-injury chain choice.');
+  assert.ok(await skill.isEnabled());
+  assert.match(await skill.textContent(),/Poner a tierra/);
+  assert.match(await skill.textContent(),/3◇/);
+  assert.match(await skill.textContent(),/Turno 1/);
+  await order(p,'ground');
+  const chain=p.locator('[data-unit="captive"] [data-chain-state]'), hp=p.locator('[data-unit="captive"] .meter');
+  assert.equal(await chain.getAttribute('data-chain-state'),'taut');
+  assert.equal(await chain.getAttribute('data-chain-plan'),'loose');
+  assert.equal(await hp.getAttribute('value'),'34');
+  await aboveFold(p,'[data-commit]');
+  if(process.env.QA_OUT) await p.screenshot({path:path.join(process.env.QA_OUT,'cabina-plan-320.png')});
+  await commit(p);
+  assert.equal(await chain.getAttribute('data-chain-state'),'loose');
+  assert.equal(await hp.getAttribute('value'),'34');
+  assert.equal(await p.locator('[data-unit="coal"] .meter').getAttribute('value'),'18','The enemy attack is not secretly cancelled.');
+  await order(p,'unhook',1);
+  assert.equal(await skill.count(),0);
+  assert.ok(await p.locator('[data-skill="mend"]').isDisabled(),'The diversion costs Bruma the next early heal.');
+  if(process.env.QA_OUT) await p.screenshot({path:path.join(process.env.QA_OUT,'cabina-full-health-rescue-320.png')});
+  await order(p,'anchor',0); await commit(p);
+  assert.equal(await chain.getAttribute('data-chain-state'),'freed');
+  assert.equal(await hp.getAttribute('value'),'34');
+  await order(p,'cut',0); await order(p,'anchor',0); await commit(p);
+}
 async function empty(p){
   await intro(p,'signal');
   await order(p,'cut',1); await order(p,'anchor',1); await commit(p);
@@ -480,6 +509,13 @@ async function decisiveTouch(p){
     const moving=await normal.newPage(); await moving.goto(url());
     await decisiveTouch(moving);
     await normal.close();
+
+    const testCabin=await wk.newContext({...devices['iPhone 13'], viewport:{width:320,height:568},
+      screen:{width:320,height:568}, deviceScaleFactor:1, reducedMotion:'reduce'});
+    const cabinPage=await testCabin.newPage(); await cabinPage.goto(url());
+    await rescueGrounded(cabinPage);
+    await ending(cabinPage,/Dos golpes/,'train',true);
+    await testCabin.close();
 
     const wide=await wk.newContext({viewport:{width:1280,height:800}});
     const screen=await wide.newPage();
@@ -608,7 +644,7 @@ async function decisiveTouch(p){
     local.on('pageerror',err=>offlineErrors.push(err.message));
     local.on('request',request=>offlineRequests.push(request.url()));
     await local.setContent(await fs.readFile(path.join(root,'dist','marea-ciega.html'),'utf8'),{waitUntil:'load'});
-    await rescue(local);
+    await rescueGrounded(local);
     await ending(local,/Dos golpes/,'train',true);
     await rescue(local);
     await ending(local,/Dos golpes/,'station',true,'protect','customs');

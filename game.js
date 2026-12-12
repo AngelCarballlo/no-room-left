@@ -6,7 +6,7 @@
       sound=false, ctx=null, seenClue=false, lastEvents=[], departure=null;
   const names=x=>G.units[x.id].name, alive=x=>G.up(x);
   const reduce=matchMedia('(prefers-reduced-motion: reduce)');
-  const icons={attack:'✷',guard:'◇',ward:'◇',heal:'＋',rescue:'↔',winch:'↻',tactic:'⌁'};
+  const icons={attack:'✷',guard:'◇',ward:'◇',heal:'＋',ground:'⌁',rescue:'↔',winch:'↻',tactic:'⌁'};
   const E={
     rescue:{label:'LUMBRE A SALVO',head:'Dos golpes en el cristal',body:'Lumbre golpea dos veces el cristal. Es la señal de la cinta de tu hermana.'},
     empty:{label:'SALIDA SIN LUMBRE',head:'Un asiento vacío',body:'Recoges el cierre roto de Lumbre. Al dorso, una dirección: Muelle 04.'},
@@ -47,7 +47,7 @@
   const restart='<button class="primary" data-go="restart">Volver a la estación <span>↺</span></button>';
   const hints={
     drain:'Lumbre comienza con 27 / 34 PV. Bruma llega con 1 pulso.',
-    signal:'Bruma comienza con 3 pulsos. Lumbre conserva 34 / 34 PV.'
+    signal:'Bruma puede gastar la carga de cabina para aflojar sin herir.'
   };
   const svg=(id,cls='')=>'<img class="'+cls+'" src="'+(globalThis.MAREA_ART?.[id]||'art/'+id+'.svg')+'" alt="" draggable="false">';
   const bar=u=>'<progress class="meter" aria-hidden="true" value="'+u.hp+'" max="'+u.max+'"></progress>';
@@ -299,7 +299,7 @@
         return '<div data-forecast="'+game.foes[e.foe].id+'"><span>'+names(game.foes[e.foe])+' · '+e.title+'</span><b>'+danger+'</b></div>';
       }).join(''):'<div><b>'+(pier&&!ended?'Sin ataques enemigos':'Fin del combate')+'</b></div>')+'</div>'+
       '<div class="battle-message '+ (game.turn>1?'has-result':'') +'" role="status">'+
-      (game.turn===1?(pier?'Baja la pasarela: tres giros, uno por turno.':shore?'Recupera el carrete. Tu táctica se usa una vez.':game.route==='drain'?'La compuerta del desagüe aflojó la cadena.':'La cabina cargó el pulso de Bruma.'):game.log.join(' · '))+'</div>'+
+      (game.turn===1?(pier?'Baja la pasarela: tres giros, uno por turno.':shore?'Recupera el carrete. Tu táctica se usa una vez.':game.route==='drain'?'La compuerta del desagüe aflojó la cadena.':'Bruma puede descargar la cabina en el cierre.'):game.log.join(' · '))+'</div>'+
       (ended?'<div class="panel finale"><button class="primary" data-go="'+battleExit()+'">Continuar <span>→</span></button></div>':
         '<div class="panel orders"><div class="team">'+game.allies.map((u,i)=>
           '<button data-actor="'+i+'" aria-pressed="'+(actor===i)+'" '+(!alive(u)||showing?'disabled':'')+'><span>'+svg(u.id)+'<b>'+names(u)+'</b></span>'+
@@ -314,8 +314,9 @@
     return '<div class="skills" aria-label="Acciones de '+names(u)+'">'+G.actions(game,actor).map(id=>{
       const k=G.skills[id], possible=k.target?Array.from({length:2},(_,i)=>G.can(game,actor,id,i)).some(Boolean):G.can(game,actor,id);
       const chosen=plan[actor]?.id===id, reserved=G.shared(id)&&G.shared(plan[1-actor]?.id);
+      const help=id==='unhook'&&game.grounded?'Cierre a tierra':k.help;
       return '<button data-skill="'+id+'" '+(!possible||showing||reserved?'disabled':'')+' aria-pressed="'+chosen+'"><span aria-hidden="true">'+icons[k.kind]+'</span><b>'+k.name+'</b>'+
-        (k.cost?'<em class="cost" aria-label="'+k.cost+' pulsos">'+k.cost+'◇</em>':'')+'<small>'+k.help+'</small></button>';
+        (k.cost?'<em class="cost" aria-label="'+k.cost+' pulsos">'+k.cost+'◇</em>':'')+'<small>'+help+'</small></button>';
     }).join('')+'</div>';
   }
   function targetOptions(){

@@ -283,3 +283,28 @@ test('the opening chain distinguishes a live rescue window from a projected knoc
   assert.equal(game.chainState(s),'freed');
   assert.equal(game.chainState(game.startPier(true)),null);
 });
+
+test('the signal booth can spend Bruma’s first full charge to open the chain without injury', () => {
+  const cabin=game.start('signal'), drain=game.start('drain');
+  const ground={id:'ground'}, cutWatch={id:'cut',target:0}, release={id:'unhook',target:1};
+  assert.ok(game.actions(cabin,1).includes('ground'),'Cabina should offer a distinct first order rather than just extra focus');
+  assert.equal(game.can(cabin,0,'ground'),false);
+  assert.equal(game.can(drain,1,'ground'),false);
+  assert.equal(game.can(cabin,0,release.id,release.target),false);
+  const old=JSON.stringify(cabin);
+  assert.equal(game.forecast(cabin,[cutWatch,ground]).chain,'loose');
+  assert.equal(JSON.stringify(cabin),old);
+  assert.ok(game.play(cabin,[cutWatch,ground]));
+  assert.equal(cabin.foes[1].hp,34);
+  assert.deepEqual(cabin.allies.map(x=>x.hp),[18,34]);
+  assert.equal(cabin.allies[1].focus,1);
+  assert.equal(game.chainState(cabin),'loose');
+  assert.ok(game.actions(cabin,1).includes('mend'));
+  assert.equal(game.can(cabin,1,'mend',0),false);
+  assert.equal(game.can(cabin,1,'ground'),false);
+  assert.ok(game.play(cabin,[release,{id:'anchor',target:0}]));
+  assert.equal(cabin.foes[1].state,'freed');
+  assert.equal(cabin.foes[1].hp,34);
+  assert.ok(game.play(cabin,[{id:'cut',target:0},{id:'anchor',target:0}]));
+  assert.equal(game.result(cabin),'rescue');
+});
