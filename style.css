@@ -276,3 +276,18 @@ blockquote{border-left:2px solid #d0a876;color:#d7d4be;margin:.88rem 0 1.15rem;p
 .beacon-result p{margin:5px 0 0}
 @media(max-width:740px){.beacon-art{min-height:0}.beacon-drawing{max-height:134px}}
 .beacon-telemetry [data-next-pulse]{font:700 .66rem ui-monospace,monospace;color:#c7cfad}
+.shore-entry .hero-scene,.shore-combat .arena{background:#324f53 url(art/breakwater.svg) 52% 56%/cover}
+.shore-entry h1{font-size:clamp(34px,5vw,71px)}
+.shore-routes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.shore-routes button{min-height:74px;padding:8px}
+.shore-routes button:only-child{grid-column:1/-1}
+.shore-routes b,.shore-routes small{display:block}
+.shore-routes b{font-size:.88rem}
+.shore-routes small{font-size:.71rem;line-height:1.28;margin-top:5px;color:var(--quiet)}
+.shore-combat .encounter h1{font-size:clamp(33px,5.3vw,58px)}
+[data-skill=echo] > span,[data-skill=moor] > span{color:#c2dfb7}
+@media(max-width:365px){.shore-combat .battle-message.has-result{max-height:29px}}
+@media(max-width:365px){
+ .shore-combat .arena{height:169px}
+ .shore-combat .encounter h1{font-size:31px}
+}

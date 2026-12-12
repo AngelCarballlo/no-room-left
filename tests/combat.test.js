@@ -225,3 +225,44 @@ test('the beacon rewards planning the tablet bypass for the weak pulse, not simp
   assert.equal(early.lamp,2);
   assert.equal(B.result(early),'missed');
 });
+
+test('East needs the reply and one tactical echo redirects the actual attack', () => {
+  const B=game.startBreakwater;
+  assert.equal(typeof B,'function');
+  assert.throws(()=>B('east',false),/Ruta/);
+  const s=B('east',true), echo={id:'echo',target:0}, strike={id:'anchor',target:1};
+  assert.equal(game.can(s,0,'moor'),false);
+  assert.equal(game.play(s,[echo,echo]),false);
+  const prior=JSON.stringify(s);
+  const f=game.preview(s,[echo,strike]);
+  assert.deepEqual(f[0].redirected,{foe:1,loss:16});
+  assert.equal(JSON.stringify(s),prior);
+  assert.ok(game.play(s,[echo,strike]));
+  assert.equal(s.foes[1].hp,1);
+  assert.equal(s.allies[0].hp,36);
+  assert.equal(game.can(s,0,'echo',0),false);
+  assert.ok(game.play(s,[{id:'cut',target:0},strike]));
+  assert.ok(game.play(s,[{id:'cut',target:0},{id:'anchor',target:0}]));
+  assert.equal(game.result(s),'shore');
+  const gone=B('east',true);
+  gone.foes[1].hp=11;
+  assert.equal(game.preview(gone,[echo,strike])[0].redirected,undefined);
+  assert.ok(game.play(gone,[echo,strike]));
+  assert.equal(gone.allies[0].hp,20);
+});
+
+test('the boat route remains viable without radio and its amarre blocks only the first attack', () => {
+  assert.equal(typeof game.startBreakwater,'function');
+  const s=game.startBreakwater('boat',false), moor={id:'moor'}, strike={id:'anchor',target:1};
+  assert.equal(game.can(s,0,'echo',0),false);
+  assert.equal(game.play(s,[moor,moor]),false);
+  const forecast=game.preview(s,[moor,strike]);
+  assert.equal(forecast[0].interrupted,'moor');
+  assert.notEqual(forecast[1].interrupted,'moor');
+  assert.ok(game.play(s,[moor,strike]));
+  assert.deepEqual(s.allies.map(x=>x.hp),[36,32]);
+  assert.equal(game.can(s,1,'moor'),false);
+  assert.ok(game.play(s,[{id:'cut',target:1},strike]));
+  for(let i=0;i<2;i++) assert.ok(game.play(s,[{id:'cut',target:0},{id:'anchor',target:0}]));
+  assert.equal(game.result(s),'shore');
+});

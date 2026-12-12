@@ -35,6 +35,33 @@ async function aboveFold(page, selector) {
   const box=await page.locator(selector).boundingBox({timeout:3000});
   assert.ok(box && box.y+box.height<=568,selector+' must fit on 320×568: '+JSON.stringify(box));
 }
+async function breakwater(p,reply){
+  const next=p.locator('[data-go="shore"]');
+  assert.equal(await next.count(),1,'The relay unlocks an actual coastal tactical encounter.');
+  assert.equal(await next.evaluate(el=>el===document.activeElement),true);
+  await aboveFold(p,'[data-go="shore"]');
+  await touch(p,'[data-go="shore"]');
+  assert.equal(await p.locator('[data-shore="east"]').count(),reply?1:0);
+  assert.equal(await p.locator('[data-shore="boat"]').count(),1);
+  await touch(p,'[data-shore="'+(reply?'east':'boat')+'"]');
+  assert.match(await p.locator('.encounter h1').textContent(),reply?/Rompiente Este/:/Costa baja/);
+  for(const id of ['crusher','trawl']) assert.ok(await p.locator('[data-unit="'+id+'"] img').evaluate(async img=>{await img.decode();return img.naturalWidth>0;}));
+  await aboveFold(p,'[data-commit]');
+  if(reply) await order(p,'echo',0); else await order(p,'moor');
+  assert.ok(await p.locator('[data-skill="'+(reply?'echo':'moor')+'"]').isDisabled());
+  assert.match(await p.locator('[data-forecast="crusher"]').textContent(),reply?/Rebota.*Rastra.*16/:/Barca cubre el golpe/);
+  await order(p,'anchor',1); await commit(p);
+  assert.equal(await p.locator('[data-unit="trawl"] .meter').getAttribute('value'),reply?'1':'17');
+  assert.equal(await p.locator('[data-unit="coal"] .meter').getAttribute('value'),'36');
+  assert.equal(await p.locator('[data-unit="mist"] .meter').getAttribute('value'),'32');
+  assert.ok(await p.locator('[data-skill="'+(reply?'echo':'moor')+'"]').isDisabled(),'The once-per-fight tactic is spent after executing.');
+  if(process.env.QA_OUT) await p.screenshot({path:path.join(process.env.QA_OUT,'shore-'+(reply?'east':'boat')+'.png')});
+  await order(p,'cut',reply?0:1); await order(p,'anchor',1); await commit(p);
+  for(let i=0;i<(reply?1:2);i++){await order(p,'cut',0); await order(p,'anchor',0); await commit(p);}
+  await touch(p,'[data-go="shore-end"]');
+  assert.match(await p.locator('[data-shore-end]').textContent(),/Carrete/);
+  await aboveFold(p,'[data-go="restart"]');
+}
 async function beacon(p,guide){
   const next=p.locator('[data-go="beacon"]');
   assert.equal(await next.count(),1,'The tablet opens a playable North Beacon relay.');
@@ -71,8 +98,8 @@ async function beacon(p,guide){
   assert.equal(await result.getAttribute('data-beacon-result'),guide==='captive'?'silent':'reply');
   assert.match(await result.textContent(),guide==='captive'?/Sin respuesta/:/Rompiente Este/);
   assert.equal(await p.locator('[data-route-power]').count(),0);
-  await aboveFold(p,'[data-go="restart"]');
   if(process.env.QA_OUT) await p.screenshot({path:path.join(process.env.QA_OUT,'beacon-end-'+guide+'.png')});
+  await breakwater(p,guide!=='captive');
 }
 async function tidalPost(p,rescued,guide,catchFirst=false){
   const next=p.locator('[data-go="refuge"]');

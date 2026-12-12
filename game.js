@@ -6,7 +6,7 @@
       sound=false, ctx=null, seenClue=false, lastEvents=[], departure=null;
   const names=x=>G.units[x.id].name, alive=x=>G.up(x);
   const reduce=matchMedia('(prefers-reduced-motion: reduce)');
-  const icons={attack:'✷',guard:'◇',ward:'◇',heal:'＋',rescue:'↔',winch:'↻'};
+  const icons={attack:'✷',guard:'◇',ward:'◇',heal:'＋',rescue:'↔',winch:'↻',tactic:'⌁'};
   const E={
     rescue:{label:'LUMBRE A SALVO',head:'Dos golpes en el cristal',body:'Lumbre golpea dos veces el cristal. Es la señal de la cinta de tu hermana.'},
     empty:{label:'SALIDA SIN LUMBRE',head:'Un asiento vacío',body:'Recoges el cierre roto de Lumbre. Al dorso, una dirección: Muelle 04.'},
@@ -74,6 +74,10 @@
       pierEnd();
     } else if(phase==='refuge'){
       refuge();
+    } else if(phase==='shore-entry'){
+      shoreEntry();
+    } else if(phase==='shore-end'){
+      shoreEnd();
     } else if(phase==='beacon'){
       beacon();
     } else if(phase==='lookout'){
@@ -204,14 +208,30 @@
       '<div class="beacon-telemetry"><div><b data-beacon-pulse="'+Math.min(2,s.turn+1)+'">'+(outcome?'PULSO 2 / 2':'PULSO '+(s.turn+1)+' / 2 · '+power+' de carga')+'</b>'+(next?'<small data-next-pulse>Luego: '+next+'</small>':'')+'</div>'+
       '<div><span>Faro <b data-lamp>'+s.lamp+' / '+G.beacon.goal+'</b></span><span>Radio <b>'+(s.heard?'Activa':'Apagada')+'</b></span></div></div>'+
       (outcome?'<div class="beacon-result" data-beacon-result="'+outcome+'"><b>'+stories[outcome][0]+'</b><p>'+stories[outcome][1]+'</p></div>'+
-        (outcome==='missed'?'<button class="primary" data-beacon-retry="1">Reintentar señal <span>↺</span></button>'+chapterReturn:restart):
+        (outcome==='missed'?'<button class="primary" data-beacon-retry="1">Reintentar señal <span>↺</span></button>'+chapterReturn:'<button class="primary" data-go="shore">Bajar a la costa <span>→</span></button>'+chapterReturn):
         '<p class="beacon-instruction">Guía la barca: 3 de luz antes de la ola. La tablilla permite derivar una vez.</p>'+
         '<div class="beacon-routes"><button data-route-power="lamp"><b>Enviar al faro</b><small>+'+power+' luz</small></button>'+
         '<button data-route-power="bridge" '+(G.beacon.can(s,'bridge')?'':'disabled')+'><b>Derivar con tablilla</b><small>'+(s.tablet?'+1 luz · oír radio':'Derivación usada')+'</small></button></div>')+
       '</article></section>';
   }
+  function shoreEntry(){
+    const heard=G.beacon.result(departure.beacon)==='reply';
+    host.innerHTML='<section class="story shore-entry"><div class="hero-scene"><span class="plate">COSTA / BAJAMAR</span></div><article>'+
+      header('CAPÍTULO 02 / BAJAMAR','Rumbo al carrete')+
+      '<p class="lede">La barca ha visto un carrete entre dos criaturas.</p><div class="shore-routes">'+
+      (heard?'<button data-shore="east"><b>Rompiente Este</b><small>La señal revela el eco de la roca. Rebota un golpe.</small></button>':'')+
+      '<button data-shore="boat"><b>Seguir la barca</b><small>El amarre cubre el primer golpe.</small></button></div>'+chapterReturn+'</article></section>';
+  }
+  function shoreEnd(){
+    const done=G.result(game)==='shore';
+    host.innerHTML='<section class="story shore-entry"><div class="hero-scene"><span class="plate">COSTA / BAJAMAR</span></div><article>'+
+      header(done?'COSTA DESPEJADA':'SUBE LA MAREA',done?'Carrete recuperado':'La orilla se cierra')+
+      (done?'<p class="lede" data-shore-end>Carrete de tu hermana. Aún lleva la marca del refugio.</p>'+restart:
+        '<p class="lede">La barca vuelve a la baliza sin el carrete.</p><button class="primary" data-go="shore">Reintentar desde la costa <span>↺</span></button>'+chapterReturn)+
+      '</article></section>';
+  }
   function battle(){
-    const pier=game.stage==='pier';
+    const pier=game.stage==='pier', shore=game.stage==='shore';
     const visibleOrders=pending?plan.map((step,i)=>i===actor?null:step):plan;
     const projected=visibleOrders.some(Boolean)?G.forecast(game,visibleOrders):null;
     const forecast=projected?.threats||G.intentions(game);
@@ -223,25 +243,26 @@
     const person=game.allies[actor];
     const ended=!!G.result(game);
     const turn=String(game.turn).padStart(2,'0');
-    host.innerHTML='<section class="combat'+(pier?' pier-combat':'')+'"><header class="encounter"><div><p class="eyebrow">'+
-      (pier?'TURNO '+turn+' / '+objective:'EST. 07 / '+routeName)+'</p><h1>'+(pier?'Muelle 04':'Vía de carga')+'</h1></div>'+
+    host.innerHTML='<section class="combat'+(pier?' pier-combat':shore?' shore-combat':'')+'"><header class="encounter"><div><p class="eyebrow">'+
+      (pier?'TURNO '+turn+' / '+objective:shore?'CAPÍTULO 02 / COSTA':'EST. 07 / '+routeName)+'</p><h1>'+(pier?'Muelle 04':shore?(game.route==='east'?'Rompiente Este':'Costa baja'):'Vía de carga')+'</h1></div>'+
       (pier?'<span class="turn crane" data-grua aria-label="Progreso de la grúa">Grúa <b>'+game.progress+' / '+G.craneGoal+'</b></span>':
         '<span class="turn">Turno <b>'+turn+'</b></span>')+'</header>'+
-      '<div class="arena" aria-label="'+(pier?'Muelle con dos compañeros y dos rivales':'Andén con dos compañeros y dos rivales')+'">'+
-        '<span class="field-mark">'+(pier?'GRÚA 6 / REMOLCADOR':'P-03 / 07')+'</span>'+position(game.foes[0],'far-left')+position(game.foes[1],'far-right')+position(game.allies[0],'near-left')+position(game.allies[1],'near-right')+
+      '<div class="arena" aria-label="'+(pier?'Muelle con dos compañeros y dos rivales':shore?'Costa con dos compañeros y dos rivales':'Andén con dos compañeros y dos rivales')+'">'+
+        '<span class="field-mark">'+(pier?'GRÚA 6 / REMOLCADOR':shore?'BAJAMAR':'P-03 / 07')+'</span>'+position(game.foes[0],'far-left')+position(game.foes[1],'far-right')+position(game.allies[0],'near-left')+position(game.allies[1],'near-right')+
       '</div>'+
       '<div class="forecast" aria-label="Intenciones enemigas">'+(forecast.length?forecast.map(e=>{
         const target=e.targets.map(i=>names(game.allies[i])).join(' + ');
         let danger=target+' <i>−'+e.power+'</i>';
-        if(e.interrupted) danger='<strong class="averted">'+(e.interrupted==='freed'?'Liberar evita el ataque':'Ataque interrumpido')+'</strong>';
+        if(e.redirected) danger='<strong class="averted">Rebota → '+names(game.foes[e.redirected.foe])+' −'+e.redirected.loss+'</strong>';
+        else if(e.interrupted) danger='<strong class="averted">'+(e.interrupted==='freed'?'Liberar evita el ataque':e.interrupted==='moor'?'Barca cubre el golpe':'Ataque interrumpido')+'</strong>';
         else if(e.hits && (e.hits.length!==e.targets.length || e.hits.some(h=>h.loss!==e.power))){
           danger=e.hits.length?e.hits.map(h=>names(game.allies[h.target])+' <i>−'+h.loss+'</i>').join(' · '):'Sin blanco';
         }
         return '<div data-forecast="'+game.foes[e.foe].id+'"><span>'+names(game.foes[e.foe])+' · '+e.title+'</span><b>'+danger+'</b></div>';
       }).join(''):'<div><b>'+(pier&&!ended?'Sin ataques enemigos':'Fin del combate')+'</b></div>')+'</div>'+
       '<div class="battle-message '+ (game.turn>1?'has-result':'') +'" role="status">'+
-      (game.turn===1?(pier?'Baja la pasarela: tres giros, uno por turno.':game.route==='drain'?'La compuerta del desagüe aflojó la cadena.':'La cabina cargó el pulso de Bruma.'):game.log.join(' · '))+'</div>'+
-      (ended?'<div class="panel finale"><button class="primary" data-go="'+(pier?'pier-end':'ending')+'">Continuar <span>→</span></button></div>':
+      (game.turn===1?(pier?'Baja la pasarela: tres giros, uno por turno.':shore?'Recupera el carrete. Tu táctica se usa una vez.':game.route==='drain'?'La compuerta del desagüe aflojó la cadena.':'La cabina cargó el pulso de Bruma.'):game.log.join(' · '))+'</div>'+
+      (ended?'<div class="panel finale"><button class="primary" data-go="'+(pier?'pier-end':shore?'shore-end':'ending')+'">Continuar <span>→</span></button></div>':
         '<div class="panel orders"><div class="team">'+game.allies.map((u,i)=>
           '<button data-actor="'+i+'" aria-pressed="'+(actor===i)+'" '+(!alive(u)||showing?'disabled':'')+'><span>'+svg(u.id)+'<b>'+names(u)+'</b></span>'+
           '<small>'+(alive(u)?(plan[i]?G.skills[plan[i].id].name:u.focus+' pulso'+(u.focus===1?'':'s')):'Fuera de combate')+'</small></button>'
@@ -254,7 +275,7 @@
   function actionOptions(u){
     return '<div class="skills" aria-label="Acciones de '+names(u)+'">'+G.actions(game,actor).map(id=>{
       const k=G.skills[id], possible=k.target?Array.from({length:2},(_,i)=>G.can(game,actor,id,i)).some(Boolean):G.can(game,actor,id);
-      const chosen=plan[actor]?.id===id, reserved=id==='winch'&&plan[1-actor]?.id==='winch';
+      const chosen=plan[actor]?.id===id, reserved=G.shared(id)&&G.shared(plan[1-actor]?.id);
       return '<button data-skill="'+id+'" '+(!possible||showing||reserved?'disabled':'')+' aria-pressed="'+chosen+'"><span aria-hidden="true">'+icons[k.kind]+'</span><b>'+k.name+'</b>'+
         (k.cost?'<em class="cost" aria-label="'+k.cost+' pulsos">'+k.cost+'◇</em>':'')+'<small>'+k.help+'</small></button>';
     }).join('')+'</div>';
@@ -372,7 +393,22 @@
       if(!G.beacon.play(departure.beacon,d.routePower))return;
       const outcome=G.beacon.result(departure.beacon);
       note(outcome==='missed'?104:outcome==='reply'?352:232);
-      redrawFocus(outcome==='missed'?'[data-beacon-retry]':outcome?'[data-go="restart"]':'[data-route-power="lamp"]');
+      redrawFocus(outcome==='missed'?'[data-beacon-retry]':outcome?'[data-go="shore"]':'[data-route-power="lamp"]');
+    }
+    else if(d.go==='shore'){
+      const relay=departure?.beacon&&G.beacon.result(departure.beacon);
+      if(!['reply','silent'].includes(relay)||(phase!=='beacon'&&!(phase==='shore-end'&&G.result(game)==='defeat')))return;
+      phase='shore-entry'; redrawFocus('[data-shore]'); window.scrollTo(0,0);
+    }
+    else if(d.shore&&phase==='shore-entry'){
+      const heard=G.beacon.result(departure.beacon)==='reply';
+      if(d.shore!=='boat'&&!(d.shore==='east'&&heard))return;
+      game=G.startBreakwater(d.shore,heard);
+      phase='battle'; actor=0; pending=''; plan=[null,null]; lastEvents=[];
+      note(125,0,'triangle',.29); redrawFocus('[data-actor="0"]'); window.scrollTo(0,0);
+    }
+    else if(d.go==='shore-end'&&game?.stage==='shore'&&G.result(game)){
+      phase='shore-end'; redrawFocus(G.result(game)==='shore'?'[data-go="restart"]':'[data-go="shore"]'); window.scrollTo(0,0);
     }
     else if(d.go==='freight'&&departure?.done&&departure.route==='train'){
       Object.assign(departure,{knockCount:0,knockMiss:false,knockClue:false});
