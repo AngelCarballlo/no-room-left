@@ -1,0 +1,104 @@
+(function(root,factory){
+  if(typeof module==='object'&&module.exports) module.exports=factory();
+  else root.Marea=factory();
+})(globalThis,()=>{
+  const units={
+    coal:{name:'Ascua', role:'Hostigadora', hp:36}, mist:{name:'Bruma', role:'Custodio', hp:44},
+    watch:{name:'Vigía', role:'Máquina de andén', hp:48}, captive:{name:'Lumbre', role:'Criatura encadenada', hp:34}
+  };
+  const sets=[['cut','storm','guard','unhook'],['anchor','mend','ward','unhook']];
+  const skills={
+    cut:{name:'Tajo brasa', help:'15 daño · un blanco', target:true, cost:0, kind:'attack', power:15},
+    storm:{name:'Abanico', help:'11 daño por rival', cost:2, kind:'attack', power:11},
+    guard:{name:'Cubrirse', help:'Reduce daño recibido', cost:0, kind:'guard'},
+    unhook:{name:'Liberar', help:'Lumbre: 16 PV o menos', target:true, cost:1, kind:'rescue'},
+    anchor:{name:'Golpe de marea', help:'11 daño · un blanco', target:true, cost:0, kind:'attack', power:11},
+    mend:{name:'Restituir', help:'+14 PV a un aliado', target:true, cost:2, kind:'heal', power:14},
+    ward:{name:'Dar cobertura', help:'Protege a los dos', cost:2, kind:'ward'}
+  };
+  function unit(id,focus=0) { const {hp} = units[id]; return {id,hp,max:hp,focus,state:'up'}; }
+  function start(route) {
+    if(!['drain','signal'].includes(route)) throw Error('Ruta desconocida');
+    const allies=[unit('coal',2),unit('mist',route==='signal'?3:1)];
+    const foes=[unit('watch'),unit('captive')];
+    if(route==='drain') foes[1].hp=27;
+    return {route, allies, foes, turn:1, log:[], events:[]};
+  }
+  const up=x=>!!x&&x.state==='up'&&x.hp>0;
+  const amount=(x,n)=>{const prev=x.hp; x.hp=Math.max(0, Math.min(x.max,x.hp+n)); if(x.hp===0) x.state='down'; return Math.abs(x.hp-prev);};
+  function result(s){
+    if(!s.allies.some(up)) return 'defeat';
+    if(s.foes.some(up)) return null;
+    return s.foes[1].state==='freed'?'rescue':'empty';
+  }
+  const patterns=[
+    [{title:'Arco de choque',targets:[0,1],power:10},{title:'Zarpazo tenso',targets:[0],power:8}],
+    [{title:'Vía de impacto',targets:[1],power:15},{title:'Eco de cadenas',targets:[0,1],power:7}],
+    [{title:'Garra de freno',targets:[0],power:15},{title:'Zarpazo tenso',targets:[1],power:9}]
+  ];
+  function intentions(s){
+    const row=patterns[(s.turn-1)%patterns.length];
+    return s.foes.flatMap((f,i)=>{
+      if(!up(f)) return [];
+      const planned=row[i], targets=planned.targets.filter(j=>up(s.allies[j]));
+      if(!targets.length) { const alive=s.allies.findIndex(up); if(alive>=0) targets.push(alive); }
+      return [{foe:i,title:planned.title,power:planned.power,targets}];
+    });
+  }
+  function can(s,who,id,target){
+    const actor=s.allies[who], k=skills[id];
+    if(result(s)!==null||!up(actor)||!k||!sets[who].includes(id)||k.cost>actor.focus) return false;
+    if(k.kind==='rescue') return target===1&&up(s.foes[1])&&s.foes[1].hp<=16;
+    if(!k.target) return true;
+    return up((k.kind==='heal'?s.allies:s.foes)[target]);
+  }
+  function play(s,plan){
+    if(result(s)!==null||!Array.isArray(plan)||plan.length!==2) return false;
+    if(!s.allies.every((a,i)=>up(a)?!!plan[i]&&can(s,i,plan[i].id,plan[i].target):plan[i]===null)) return false;
+    const forecast=intentions(s); const guard=[false,false], notes=[], events=[];
+    const name=x=>units[x.id].name;
+    function impact(by,victim,k,hits,ally){
+      if(!up(victim)) return;
+      const damage=amount(victim,-hits);
+      notes.push(name(by)+' → '+name(victim)+' −'+damage);
+      events.push({actor:by.id,target:victim.id,kind:k,amount:damage,ally});
+    }
+    const queue=plan.map((p,i)=>p?{...p,i}:null).filter(Boolean);
+    const priority={ward:0,guard:0,heal:1,rescue:2,attack:3};
+    queue.sort((a,b)=>priority[skills[a.id].kind]-priority[skills[b.id].kind]);
+    for(const {id,target,i} of queue){
+      const actor=s.allies[i], k=skills[id];
+      actor.focus-=k.cost;
+      if(k.kind==='guard'||k.kind==='ward') {
+        if(k.kind==='ward') guard.fill(true); else guard[i]=true;
+        notes.push(name(actor)+' · '+k.name);
+        events.push({actor:actor.id,kind:'guard'});
+      } else if(k.kind==='heal'&&up(s.allies[target])){
+        const patient=s.allies[target], healed=amount(patient,k.power);
+        notes.push(name(patient)+' recupera '+healed+' PV');
+        events.push({actor:actor.id,target:patient.id,kind:'heal',amount:healed});
+      } else if(k.kind==='rescue'&&up(s.foes[1])){
+        s.foes[1].state='freed';
+        notes.push('Lumbre está libre.');
+        events.push({actor:actor.id,target:'captive',kind:'rescue'});
+      } else if(k.kind==='attack'){
+        const targets=k.target?[s.foes[target]]:s.foes;
+        for(const victim of targets) impact(actor,victim,'attack',k.power,true);
+      }
+    }
+    for(const command of forecast){
+      const enemy=s.foes[command.foe];
+      if(!up(enemy)) continue;
+      for(const i of command.targets) {
+        const damage=guard[i]?Math.ceil(command.power*.43):command.power;
+        impact(enemy,s.allies[i],'attack',damage,false);
+      }
+    }
+    for(const ally of s.allies) if(up(ally)) ally.focus=Math.min(3,ally.focus+1);
+    s.log=notes;
+    s.events=events;
+    s.turn++;
+    return true;
+  }
+  return {units,sets,skills,up,start,play,intentions,can,result};
+});

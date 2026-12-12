@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="630" viewBox="0 0 1000 630" role="img" aria-label="Andén nocturno bajo la tormenta">
+<defs>
+ <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#111820"/><stop offset="1" stop-color="#476663"/></linearGradient>
+ <linearGradient id="floor" x2="0" y2="1"><stop stop-color="#53534e"/><stop offset="1" stop-color="#16272b"/></linearGradient>
+ <radialGradient id="haze"><stop stop-color="#9eb88e" stop-opacity=".48"/><stop offset="1" stop-color="#8faaa1" stop-opacity="0"/></radialGradient>
+ <pattern id="rain" width="41" height="69" patternUnits="userSpaceOnUse" patternTransform="rotate(13)"><path d="M5 10v17M28 34v19" stroke="#a9c8b7" stroke-width="1" opacity=".21"/></pattern>
+</defs>
+<path fill="url(#sky)" d="M0 0h1000v630H0z"/><path fill="url(#haze)" d="M0 25h1000v510H0z"/>
+<g fill="#283937"><path d="M0 325v-94l104-39 64 49 68-110 43 114 66-44 111 42 110-112 117 86 77-55 240 65v98z" opacity=".63"/><path d="M0 334v-50l191-41 167 41 216-18 133-58 96 53 197 8v65z"/></g>
+<g stroke="#223230" fill="none" stroke-width="3"><path d="M0 234Q340 339 585 168t415 44"/><path d="M0 249Q372 347 585 185t415 38"/></g>
+<path fill="#131b1c" d="M0 0h1000v48l-440 72-15-17-48 21L0 49z"/>
+<path fill="#253331" d="M0 50l494 77 63-4L1000 48v25L558 144l-60 1L0 73z"/>
+<path stroke="#b3a78a" stroke-opacity=".38" stroke-width="4" fill="none" d="M0 72l494 77 63-4L1000 72M0 100l496 68 59-4L1000 99"/>
+<g fill="#16221f" stroke="#56685f" stroke-width="4">
+ <path d="M148 76h23v232h-23zM826 76h26v232h-26zM390 120h14v173h-14zM610 118h14v178h-14z"/>
+</g>
+<g fill="#cfa770"><path d="M180 144h73v5h-73zM748 143h72v5h-72zM423 173h40v4h-40zM543 173h42v4h-42z"/><path d="M264 233h11v22h-11zM731 228h9v24h-9z"/></g>
+<path fill="#1e302d" d="M0 285l267-1 116 25h217l158-24 242-1v40l-1000 5z"/>
+<path fill="url(#floor)" d="M0 343l308-39 363-1 329 42v285H0z"/><path d="M0 431l308-127h364l328 122M0 512l352-208m648 215L624 303M200 630l195-325m425 325L584 304M458 630l18-326m73 326l-41-326" stroke="#a19c7d" stroke-opacity=".3" stroke-width="2" fill="none"/>
+<path d="M0 437l1000-1M0 497h1000M0 578h1000" stroke="#8f8c72" stroke-opacity=".52" stroke-width="4" fill="none"/>
+<path d="M108 594l304-240m472 240L573 354" stroke="#bfac72" stroke-opacity=".65" stroke-width="6" stroke-dasharray="17 12" fill="none"/>
+<ellipse cx="517" cy="500" rx="480" ry="127" fill="url(#haze)" opacity=".7"/>
+<path fill="url(#rain)" d="M0 48h1000v582H0z"/>
+<g stroke="#91b8a9" stroke-opacity=".32" stroke-width="3"><path d="M110 541h47m-11 13h31m616-31h103m-89 9h52M345 574h126m-166 17h85m270-92h94m-44 22h64"/></g>
+<g fill="#132320" stroke="#506758" stroke-width="2"><path d="M0 383l53-23 61 24v44l-61 17L0 420zM909 379l43-22 48 13v63l-54 9-37-23z"/></g>
+</svg>

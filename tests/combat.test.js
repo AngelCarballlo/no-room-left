@@ -1,0 +1,67 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const game = require('../combat.js');
+const {start, play, intentions, can, result} = game;
+
+test('two distinct approach routes alter the first battle mechanically', () => {
+  const drain = start('drain'), signal = start('signal');
+  assert.equal(drain.allies.length, 2);
+  assert.equal(drain.foes.length, 2);
+  assert.ok(drain.foes[1].hp < signal.foes[1].hp);
+  assert.ok(signal.allies[1].focus > drain.allies[1].focus);
+  assert.equal(intentions(signal).length, 2);
+});
+test('guard blocks a forecast; damage and medics resolve in explicit order', () => {
+  const a = start('signal'), b = start('signal');
+  play(a,[{id:'cut',target:0},{id:'anchor',target:0}]);
+  play(b,[{id:'guard'},{id:'ward'}]);
+  assert.ok(b.allies[0].hp > a.allies[0].hp);
+  assert.ok(b.allies[1].hp > a.allies[1].hp);
+  assert.equal(a.turn, 2);
+  assert.equal(b.turn, 2);
+  assert.ok(a.foes[0].hp<a.foes[0].max);
+});
+test('invalid or partial plan is atomic, cannot free a creature at full tension', () => {
+  const s=start('signal'), clone=JSON.stringify(s);
+  assert.equal(can(s,0,'unhook',1),false);
+  assert.equal(play(s,[{id:'unhook',target:1},{id:'ward'}]),false);
+  assert.equal(play(s,[{id:'guard'}]),false);
+  assert.equal(JSON.stringify(s),clone);
+});
+test('opening the lock costs an action and creature is gone before it can hit', () => {
+  const s=start('drain');
+  play(s,[{id:'cut',target:1},{id:'anchor',target:0}]);
+  assert.equal(can(s,0,'unhook',1),true);
+  play(s,[{id:'unhook',target:1},{id:'anchor',target:0}]);
+  assert.equal(s.foes[1].state,'freed');
+  assert.equal(s.foes[0].hp,26);
+  while (result(s)===null) play(s,[{id:'cut',target:0},{id:'anchor',target:0}]);
+  assert.equal(result(s),'rescue');
+});
+test('choosing brute force wins without rescue; no substitution at an invalid target', () => {
+  const s=start('signal');
+  play(s,[{id:'cut',target:1},{id:'anchor',target:1}]);
+  play(s,[{id:'cut',target:1},{id:'anchor',target:0}]);
+  assert.equal(s.foes[1].state,'down');
+  assert.equal(can(s,0,'unhook',1),false);
+  while (result(s)===null) play(s,s.allies.map(x=>x.hp>0?{id:x.id==='coal'?'cut':'anchor',target:0}:null));
+  assert.equal(result(s),'empty');
+});
+test('trying to wait forever can lose and reset; focus governs support', () => {
+  const s=start('signal');
+  for(let i=0;i<18 && result(s)===null;i++) play(s,s.allies.map((x,j)=>x.hp>0?{id:j?(x.focus>=2?'ward':'anchor'):'guard',target:0}:null));
+  assert.equal(result(s),'defeat');
+  assert.equal(start('signal').turn,1);
+});
+test('Bruma can spend pulses to heal a real ally before forecast damage', () => {
+  const heal=start('signal'), strike=start('signal');
+  for(const s of [heal,strike]) play(s,[{id:'cut',target:0},{id:'anchor',target:0}]);
+  const before=heal.allies[0].hp;
+  assert.ok(can(heal,1,'mend',0));
+  assert.ok(play(heal,[{id:'guard'},{id:'mend',target:0}]));
+  assert.ok(play(strike,[{id:'guard'},{id:'anchor',target:0}]));
+  assert.equal(heal.allies[0].hp,strike.allies[0].hp+14);
+  assert.ok(heal.allies[0].hp>before);
+  assert.ok(heal.events.some(e=>e.kind==='heal'&&e.target==='coal'&&e.amount===14));
+  assert.equal(heal.allies[1].focus,2);
+});

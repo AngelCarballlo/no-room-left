@@ -1,0 +1,136 @@
+(() => {
+  'use strict';
+  const G=globalThis.Marea;
+  const host=document.getElementById('game'), audio=document.getElementById('audio');
+  let phase='intro', selectedRoute='', game=null, plan=[], actor=0, pending='', showing=false,
+      sound=false, ctx=null, seenClue=false, lastEvents=[];
+  const names=x=>G.units[x.id].name, alive=x=>G.up(x);
+  const reduce=matchMedia('(prefers-reduced-motion: reduce)');
+  const icons={attack:'✷',guard:'◇',ward:'◇',heal:'＋',rescue:'↔'};
+  const E={
+    rescue:{label:'LUMBRE A SALVO',head:'Dos golpes en el cristal',body:'Lumbre vuelve al riel antes de que arranque el último tren. No entra al vagón. Desde el andén, golpea dos veces el cristal con la frente. Dos veces: como en la grabación de tu hermana.',quote:'Ascua: «No era el único que nos estaba esperando».',art:'captive'},
+    empty:{label:'SALIDA SIN LUMBRE',head:'Un asiento vacío',body:'El último tren se lleva una caja cerrada. Pasas por el lugar de Lumbre y recoges el cierre roto. Detrás del metal sigue grabada una dirección.',quote:'Bruma: «Ganamos un andén. No confundas eso con haber llegado».',art:'watch'},
+    defeat:{label:'MISIÓN INTERRUMPIDA',head:'La puerta no se abre',body:'Bruma te arrastra hacia la primera salida antes de que baje la reja. Al otro lado de las vías, una voz golpea el cristal dos veces.',quote:'Ascua: «La próxima vez no le dejamos escoger el terreno».',art:'mist'}
+  };
+  const hints={
+    drain:'Lumbre comienza con 27 / 34 PV. Bruma llega con 1 pulso.',
+    signal:'Bruma comienza con 3 pulsos. Lumbre conserva 34 / 34 PV.'
+  };
+  const svg=(id,cls='')=>'<img class="'+cls+'" src="'+(globalThis.MAREA_ART?.[id]||'art/'+id+'.svg')+'" alt="" draggable="false">';
+  const bar=u=>'<progress class="meter" aria-hidden="true" value="'+u.hp+'" max="'+u.max+'"></progress>';
+  const position=(u,slot)=> {
+    const event=lastEvents.filter(e=>e.target===u.id).at(-1);
+    const cue=event ? (event.kind==='rescue'?'LIBRE':(event.kind==='heal'?'+':'−')+event.amount) : '';
+    return '<div class="figurine '+slot+' '+u.state+(event?' effect '+event.kind:'')+'" data-unit="'+u.id+'">'+
+      '<div class="unit-tag"><b>'+names(u)+'</b><span>'+ (u.state==='freed'?'Libre':u.hp+' / '+u.max)+'</span>'+bar(u)+'</div>'+
+      svg(u.id,'sprite')+(cue?'<i class="impact" aria-hidden="true">'+cue+'</i>':'')+'</div>';
+  };
+  const header=(sup,title)=>'<div class="scene-heading"><p class="eyebrow">'+sup+'</p><h1>'+title+'</h1></div>';
+  function story(){
+    if(phase==='intro'){
+      host.innerHTML='<section class="story opening"><div class="hero-scene">'+svg('coal','hero-coal')+svg('mist','hero-mist')+'<span class="plate">47 M / BAJAMAR</span></div><article>'+
+        header('INI / ÚLTIMO TREN','Marea<br>ciega')+'<p class="lede">El último cargamento de la Estación 07 lleva una criatura viva. En la cinta que te dejó tu hermana se oye algo más: dos golpes desde dentro de la caja.</p>'+
+        '<button class="primary" data-go="yard">Bajar al andén <span>↘</span></button></article></section>';
+    } else if(phase==='yard'){
+      host.innerHTML='<section class="story yard"><div class="hero-scene"><span class="plate">ESTACIÓN 07 / VÍA DE CARGA</span>'+svg('captive','hero-captive')+'</div><article>'+
+        header('ANDÉN DE CARGA','La reja')+'<p class="lede">Un Vigía cierra el paso. La cadena que arrastra Lumbre va soldada a su armadura.</p>'+
+        '<blockquote>'+(seenClue?'«Si se agota, deja de forcejear. En ese momento se abre el cierre».':'«Dos caminos. Los dos llegan al mismo vagón».')+'</blockquote>'+
+        '<button class="quiet" data-clue="1" aria-pressed="'+seenClue+'">▱ '+(seenClue?'Interfono escuchado':'Escuchar interfono')+'</button>'+
+        '<div class="routes"><button data-route="drain"><b>Desagüe</b><small>'+hints.drain+'</small></button><button data-route="signal"><b>Cabina de señales</b><small>'+hints.signal+'</small></button></div></article></section>';
+    } else {
+      const ending=E[G.result(game)];
+      host.innerHTML='<section class="story epilogue"><div class="hero-scene">'+svg(ending.art,'hero-ending')+'<span class="plate">ESTACIÓN 07 / EPÍLOGO</span></div><article>'+
+        header(ending.label,ending.head)+'<p class="lede">'+ending.body+'</p><blockquote>'+ending.quote+'</blockquote>'+
+        '<button class="primary" data-go="restart">Volver a la estación <span>↺</span></button></article></section>';
+    }
+  }
+  function battle(){
+    const forecast=G.intentions(game);
+    const routeName=selectedRoute==='drain'?'DESAGÜE':'CABINA';
+    const planned=game.allies.reduce((n,a,i)=>n+(alive(a)&&plan[i]?1:0),0), required=game.allies.filter(alive).length;
+    const person=game.allies[actor];
+    const ended=!!G.result(game);
+    host.innerHTML='<section class="combat"><header class="encounter"><div><p class="eyebrow">EST. 07 / '+routeName+'</p><h1>Vía de carga</h1></div><span class="turn">Turno <b>'+String(game.turn).padStart(2,'0')+'</b></span></header>'+
+      '<div class="arena" aria-label="Andén con dos compañeros y dos rivales">'+
+        '<span class="field-mark">P-03 / 07</span>'+position(game.foes[0],'far-left')+position(game.foes[1],'far-right')+position(game.allies[0],'near-left')+position(game.allies[1],'near-right')+
+      '</div>'+
+      '<div class="forecast" aria-label="Intenciones enemigas">'+(forecast.length?forecast.map(e=>{
+        const target=e.targets.map(i=>names(game.allies[i])).join(' + ');
+        return '<div data-forecast="'+game.foes[e.foe].id+'"><span>'+names(game.foes[e.foe])+' · '+e.title+'</span><b>'+target+' <i>−'+e.power+'</i></b></div>';
+      }).join(''):'<div><b>Fin del combate</b></div>')+'</div>'+
+      '<div class="battle-message '+ (game.turn>1?'has-result':'') +'" role="status">'+
+      (game.turn===1?(game.route==='drain'?'La compuerta del desagüe aflojó la cadena.':'La cabina cargó el pulso de Bruma.'):game.log.join(' · '))+'</div>'+
+      (ended?'<div class="panel finale"><button class="primary" data-go="ending">Continuar <span>→</span></button></div>':
+        '<div class="panel orders"><div class="team">'+game.allies.map((u,i)=>
+          '<button data-actor="'+i+'" aria-pressed="'+(actor===i)+'" '+(!alive(u)||showing?'disabled':'')+'><span>'+svg(u.id)+'<b>'+names(u)+'</b></span>'+
+          '<small>'+(alive(u)?(plan[i]?G.skills[plan[i].id].name:u.focus+' pulso'+(u.focus===1?'':'s')):'Fuera de combate')+'</small></button>'
+        ).join('')+'</div>'+
+        (pending?targetOptions():actionOptions(person))+
+        '<button class="commit primary" data-commit="1" '+(planned!==required||showing?'disabled':'')+'>'+(showing?'En curso…':'Ejecutar turno')+
+        '<span>'+planned+' / '+required+'</span></button></div>')+
+    '</section>';
+  }
+  function actionOptions(u){
+    return '<div class="skills" aria-label="Acciones de '+names(u)+'">'+G.sets[actor].map(id=>{
+      const k=G.skills[id], possible=k.target?Array.from({length:2},(_,i)=>G.can(game,actor,id,i)).some(Boolean):G.can(game,actor,id);
+      const chosen=plan[actor]?.id===id;
+      return '<button data-skill="'+id+'" '+(!possible||showing?'disabled':'')+' aria-pressed="'+chosen+'"><span aria-hidden="true">'+icons[k.kind]+'</span><b>'+k.name+'</b>'+
+        (k.cost?'<em class="cost" aria-label="'+k.cost+' pulsos">'+k.cost+'◇</em>':'')+'<small>'+k.help+'</small></button>';
+    }).join('')+'</div>';
+  }
+  function targetOptions(){
+    const k=G.skills[pending], list=k.kind==='heal'?game.allies:game.foes;
+    return '<div class="target-line"><b>'+k.name+'</b><button class="quiet" data-back="1">Cambiar</button></div><div class="targets">'+list.map((u,i)=>
+      '<button data-target="'+i+'" '+(!G.can(game,actor,pending,i)?'disabled':'')+'>'+svg(u.id)+'<span><b>'+names(u)+'</b><small>'+u.hp+' / '+u.max+' PV</small></span></button>'
+    ).join('')+'</div>';
+  }
+  const draw=()=>phase==='battle'?battle():story();
+  function note(freq=.0, stamp=.0, type='sine', len=.125, volume=.06){
+    if(!sound||!ctx)return;
+    const osc=ctx.createOscillator(), gain=ctx.createGain(), now=ctx.currentTime+stamp;
+    osc.type=type; osc.frequency.setValueAtTime(freq,now);
+    gain.gain.setValueAtTime(.0001,now); gain.gain.exponentialRampToValueAtTime(volume,now+.017);
+    gain.gain.exponentialRampToValueAtTime(.0001,now+len); osc.connect(gain); gain.connect(ctx.destination);
+    osc.start(now); osc.stop(now+len+.01);
+  }
+  function choose(id,target){
+    if(!G.can(game,actor,id,target)) return;
+    plan[actor]={id,target};
+    const next=game.allies.findIndex((u,i)=>i!==actor&&alive(u)&&!plan[i]);
+    if(next>=0) actor=next;
+    pending=''; note(293.66); draw();
+  }
+  host.addEventListener('click',e=>{
+    const button=e.target.closest('button');
+    if(!button||button.disabled||showing)return;
+    const d=button.dataset;
+    if(d.go==='yard') { phase='yard'; note(196); draw(); }
+    else if(d.go==='restart') { phase='intro'; selectedRoute=''; game=null; seenClue=false; lastEvents=[]; draw(); window.scrollTo(0,0); }
+    else if(d.go==='ending') { phase='epilogue'; draw(); window.scrollTo(0,0); }
+    else if(d.clue) { seenClue=!seenClue; note(208); draw(); }
+    else if(d.route) {
+      selectedRoute=d.route; game=G.start(d.route); phase='battle'; actor=0; pending=''; plan=[null,null]; lastEvents=[];
+      note(156,0,'triangle',.38); note(220,.11,'sine',.44); draw(); window.scrollTo(0,0);
+    }
+    else if(d.actor!=null) { actor=Number(d.actor); pending=''; draw(); }
+    else if(d.skill) { if(G.skills[d.skill].target){ pending=d.skill; draw(); }else choose(d.skill); }
+    else if(d.target!=null&&pending) choose(pending,Number(d.target));
+    else if(d.back) { pending=''; draw(); }
+    else if(d.commit&&G.play(game,plan)) {
+      showing=true; pending=''; lastEvents=game.events.slice();
+      lastEvents.slice(0,6).forEach((item,i)=>note(item.kind==='rescue'?440:item.kind==='guard'?160:94+i*18,i*.065,item.kind==='attack'?'triangle':'sine',.16));
+      actor=game.allies.findIndex(alive); if(actor<0)actor=0;
+      plan=[null,null]; draw();
+      setTimeout(()=>{showing=false; lastEvents=[]; draw();},reduce.matches?0:470);
+    }
+  });
+  audio.addEventListener('click',()=>{
+    try {
+      if(!ctx) { const Sound=window.AudioContext||window.webkitAudioContext; if(!Sound)return; ctx=new Sound(); }
+      sound=!sound; if(sound){ctx.resume().catch(()=>{}); note(220,0,'sine',.28); note(329.6,.12,'sine',.4);}
+      audio.setAttribute('aria-pressed',String(sound)); audio.setAttribute('aria-label',sound?'Desactivar sonido':'Activar sonido');
+      audio.querySelector('span').textContent=sound?'Sonido':'Sin audio';
+    } catch { sound=false; }
+  });
+  draw();
+})();
