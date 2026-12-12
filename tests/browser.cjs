@@ -353,7 +353,32 @@ async function ending(p,expected,route,rescued=false,pierPlan='protect',exit=res
       assert.ok(await p.locator('[data-unit="clamp"] img').evaluate(i=>i.complete&&i.naturalWidth>0));
       assert.ok(await p.locator('[data-unit="lantern"] img').evaluate(i=>i.complete&&i.naturalWidth>0));
       await aboveFold(p,'[data-commit]');
-      if(pierPlan==='exposed'){
+      if(pierPlan==='handoff'){
+        const crane=p.locator('[data-grua] b');
+        await action(p,'winch');
+        assert.equal(await p.locator('[data-target="1"]').count(),1,'Unharmed Lumbre can visibly take one turn at the crank.');
+        assert.match(await p.locator('[data-target="1"]').textContent(),/Con Lumbre/);
+        await target(p,0); await order(p,'ward'); await commit(p);
+        await order(p,'guard'); await order(p,'winch',0); await commit(p);
+        assert.equal(await crane.textContent(),'2 / 3');
+        await order(p,'winch',0);
+        const forecast=p.locator('[data-winch-preview]');
+        assert.equal(await forecast.getAttribute('data-winch-preview'),'risk');
+        await touch(p,'[data-actor="0"]'); await order(p,'winch',1);
+        assert.equal(await forecast.getAttribute('data-winch-preview'),'safe');
+        assert.match(await forecast.textContent(),/Lumbre sostiene/);
+        assert.equal(await crane.textContent(),'2 / 3');
+        await order(p,'anchor',0);
+        await aboveFold(p,'[data-commit]');
+        if(process.env.QA_OUT) await p.screenshot({path:path.join(process.env.QA_OUT,'pier-lumbre-320.png')});
+        await commit(p);
+        assert.equal(await crane.textContent(),'3 / 3');
+        assert.equal(await p.locator('[data-unit="coal"].down').count(),1);
+        assert.match(await p.locator('.battle-message').textContent(),/^Lumbre sostiene la manivela/);
+        await touch(p,'[data-go="pier-end"]');
+        assert.match(await p.locator('.pier-finale h1').textContent(),/Pasarela abajo/);
+        await cross(p,'train',false,rescued);
+      }else if(pierPlan==='exposed'){
         for(let i=0;i<3;i++){
           await order(p,'winch');
           if(await p.locator('[data-actor="1"]').isEnabled()) await order(p,'anchor',0);
@@ -514,7 +539,7 @@ async function decisiveTouch(p){
       screen:{width:320,height:568}, deviceScaleFactor:1, reducedMotion:'reduce'});
     const cabinPage=await testCabin.newPage(); await cabinPage.goto(url());
     await rescueGrounded(cabinPage);
-    await ending(cabinPage,/Dos golpes/,'train',true);
+    await ending(cabinPage,/Dos golpes/,'train',true,'handoff');
     await testCabin.close();
 
     const wide=await wk.newContext({viewport:{width:1280,height:800}});
@@ -645,7 +670,7 @@ async function decisiveTouch(p){
     local.on('request',request=>offlineRequests.push(request.url()));
     await local.setContent(await fs.readFile(path.join(root,'dist','marea-ciega.html'),'utf8'),{waitUntil:'load'});
     await rescueGrounded(local);
-    await ending(local,/Dos golpes/,'train',true);
+    await ending(local,/Dos golpes/,'train',true,'handoff');
     await rescue(local);
     await ending(local,/Dos golpes/,'station',true,'protect','customs');
     await empty(local);

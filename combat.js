@@ -36,8 +36,8 @@
     return {route, allies, foes, turn:1, log:[], events:[]};
   }
   const craneGoal=3;
-  function startPier(rescued){
-    return {stage:'pier', progress:0, allies:[unit('coal',2),unit('mist',rescued?3:2)],
+  function startPier(rescued, lumbreWell=false){
+    return {stage:'pier', progress:0, relevo:rescued&&lumbreWell, allies:[unit('coal',2),unit('mist',rescued?3:2)],
       foes:[unit('clamp'),unit('lantern')], turn:1, log:[], events:[]};
   }
   function startBreakwater(route,heard){
@@ -87,6 +87,7 @@
     const actor=s.allies[who], k=skills[id];
     if(result(s)!==null||!up(actor)||!k||!actions(s,who).includes(id)||k.cost>actor.focus) return false;
     if(k.kind==='tactic'&&(s.used||(id==='echo'&&!s.foes.every(up)))) return false;
+    if(id==='winch') return target==null||target===0||target===1&&s.relevo;
     if(k.kind==='rescue') return target===1&&chainState(s)==='loose';
     if(!k.target) return true;
     return up((k.kind==='heal'?s.allies:s.foes)[target]);
@@ -105,7 +106,8 @@
     const threats=resolve(copy,orders);
     const operator=orders.findIndex(p=>p?.id==='winch');
     const winch=operator<0||orders.every(p=>p?.id==='winch')?null:{
-      actor:copy.allies[operator].id, hp:copy.allies[operator].hp, advances:copy.progress>s.progress
+      actor:copy.allies[operator].id, hp:copy.allies[operator].hp, advances:copy.progress>s.progress,
+      ...(orders[operator].target===1&&copy.allies[operator].hp===0&&copy.progress>s.progress?{relevo:true}:{})
     };
     return {threats,winch,chain:chainState(copy)};
   }
@@ -178,8 +180,11 @@
     if(s.stage==='pier'){
       const operator=plan.findIndex(p=>p?.id==='winch');
       if(operator>=0){
-        if(up(s.allies[operator])){
+        const relief=plan[operator].target===1&&s.relevo;
+        if(relief)s.relevo=false;
+        if(up(s.allies[operator])||(relief&&s.allies.some(up))){
           s.progress++;
+          if(relief&&!up(s.allies[operator]))notes.unshift('Lumbre sostiene la manivela');
           notes.push('Grúa '+s.progress+' / '+craneGoal);
         } else notes.push('Se soltó la manivela');
       }

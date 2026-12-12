@@ -308,3 +308,37 @@ test('the signal booth can spend Bruma’s first full charge to open the chain w
   assert.ok(game.play(cabin,[{id:'cut',target:0},{id:'anchor',target:0}]));
   assert.equal(game.result(cabin),'rescue');
 });
+
+test('unharmed Lumbre can save one crane pull but never a wiped party', () => {
+  const B=game.startPier, solo={id:'winch'}, assist={id:'winch',target:1};
+  const guard={id:'guard'}, ward={id:'ward'}, attack={id:'anchor',target:0};
+  const healthy=B(true,true), hurt=B(true,false);
+  assert.equal(healthy.allies[1].focus,hurt.allies[1].focus);
+  assert.equal(game.can(healthy,0,assist.id,assist.target),true);
+  assert.equal(game.can(hurt,0,assist.id,assist.target),false);
+  assert.equal(game.can(B(false,true),0,assist.id,assist.target),false);
+  for(const s of [healthy,hurt]){
+    assert.ok(game.play(s,[solo,ward]));
+    assert.ok(game.play(s,[guard,solo]));
+    assert.equal(s.progress,2);
+  }
+  const earlier=JSON.stringify(healthy);
+  assert.deepEqual(game.forecast(healthy,[assist,attack]).winch,{actor:'coal',hp:0,advances:true,relevo:true});
+  assert.equal(JSON.stringify(healthy),earlier);
+  assert.ok(game.play(hurt,[solo,attack]));
+  assert.equal(hurt.progress,2);
+  assert.ok(game.play(healthy,[assist,attack]));
+  assert.equal(healthy.allies[0].state,'down');
+  assert.equal(game.result(healthy),'escaped');
+  assert.equal(healthy.relevo,false);
+  assert.equal(healthy.log[0],'Lumbre sostiene la manivela','The compact report opens with the decisive action.');
+  const waste=B(true,true);
+  assert.ok(game.play(waste,[assist,ward]));
+  assert.equal(game.can(waste,0,assist.id,assist.target),false);
+  const wiped=B(true,true);
+  wiped.progress=2;
+  for(const ally of wiped.allies) ally.hp=1;
+  assert.ok(game.play(wiped,[assist,attack]));
+  assert.equal(wiped.progress,2);
+  assert.equal(game.result(wiped),'defeat');
+});

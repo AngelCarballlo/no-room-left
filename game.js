@@ -275,7 +275,7 @@
     const winch=projected?.winch;
     const chain=G.chainState(game), chainPlan=projected?.chain!==chain?projected?.chain:null;
     const objective=winch?'<strong class="winch-preview" data-winch-preview="'+(winch.advances?'safe':'risk')+'">'+
-      (winch.advances?'Giro viable':'Giro en riesgo')+'<span class="winch-detail">. '+G.units[winch.actor].name+': '+winch.hp+' PV previstos.</span></strong>':'PASARELA';
+      (winch.relevo?'Lumbre sostiene':winch.advances?'Giro viable':'Giro en riesgo')+'<span class="winch-detail">. '+G.units[winch.actor].name+': '+winch.hp+' PV previstos.</span></strong>':'PASARELA';
     const routeName=selectedRoute==='drain'?'DESAGÜE':'CABINA';
     const planned=game.allies.reduce((n,a,i)=>n+(alive(a)&&plan[i]?1:0),0), required=game.allies.filter(alive).length;
     const person=game.allies[actor];
@@ -303,7 +303,7 @@
       (ended?'<div class="panel finale"><button class="primary" data-go="'+battleExit()+'">Continuar <span>→</span></button></div>':
         '<div class="panel orders"><div class="team">'+game.allies.map((u,i)=>
           '<button data-actor="'+i+'" aria-pressed="'+(actor===i)+'" '+(!alive(u)||showing?'disabled':'')+'><span>'+svg(u.id)+'<b>'+names(u)+'</b></span>'+
-          '<small>'+(alive(u)?(plan[i]?G.skills[plan[i].id].name:u.focus+' pulso'+(u.focus===1?'':'s')):'Fuera de combate')+'</small></button>'
+          '<small>'+(alive(u)?(plan[i]?(plan[i].id==='winch'&&plan[i].target===1?'Giro con Lumbre':G.skills[plan[i].id].name):u.focus+' pulso'+(u.focus===1?'':'s')):'Fuera de combate')+'</small></button>'
         ).join('')+'</div>'+
         (pending?targetOptions():actionOptions(person))+
         '<button class="commit primary" data-commit="1" '+(planned!==required||showing||pending?'disabled':'')+'>'+(showing?'En curso…':'Ejecutar turno')+
@@ -314,12 +314,15 @@
     return '<div class="skills" aria-label="Acciones de '+names(u)+'">'+G.actions(game,actor).map(id=>{
       const k=G.skills[id], possible=k.target?Array.from({length:2},(_,i)=>G.can(game,actor,id,i)).some(Boolean):G.can(game,actor,id);
       const chosen=plan[actor]?.id===id, reserved=G.shared(id)&&G.shared(plan[1-actor]?.id);
-      const help=id==='unhook'&&game.grounded?'Cierre a tierra':k.help;
+      const help=id==='unhook'&&game.grounded?'Cierre a tierra':id==='winch'&&game.relevo?'Lumbre puede relevarte':k.help;
       return '<button data-skill="'+id+'" '+(!possible||showing||reserved?'disabled':'')+' aria-pressed="'+chosen+'"><span aria-hidden="true">'+icons[k.kind]+'</span><b>'+k.name+'</b>'+
         (k.cost?'<em class="cost" aria-label="'+k.cost+' pulsos">'+k.cost+'◇</em>':'')+'<small>'+help+'</small></button>';
     }).join('')+'</div>';
   }
   function targetOptions(){
+    if(pending==='winch')return '<div class="target-line"><b>Girar grúa</b><button class="quiet" data-back="1">Cambiar</button></div><div class="targets">'+
+      '<button data-target="0">'+svg(game.allies[actor].id)+'<span><b>Girar solo</b><small>Guarda el relevo</small></span></button>'+
+      '<button data-target="1">'+svg('captive')+'<span><b>Con Lumbre</b><small>Sostiene si caes</small></span></button></div>';
     const k=G.skills[pending], list=k.kind==='heal'?game.allies:game.foes;
     return '<div class="target-line"><b>'+k.name+'</b><button class="quiet" data-back="1">Cambiar</button></div><div class="targets">'+list.map((u,i)=>
       '<button data-target="'+i+'" '+(!G.can(game,actor,pending,i)?'disabled':'')+'>'+svg(u.id)+'<span><b>'+names(u)+'</b><small>'+u.hp+' / '+u.max+' PV</small></span></button>'
@@ -358,7 +361,7 @@
     else if(d.go==='ending') {
       const outcome=G.result(game);
       if(!outcome)return;
-      if(outcome!=='defeat') departure={outcome,route:'',interlock:outcome==='rescue'?'held':'free',done:false};
+      if(outcome!=='defeat') departure={outcome,lumbreWell:outcome==='rescue'&&game.foes[1].hp===game.foes[1].max,route:'',interlock:outcome==='rescue'?'held':'free',done:false};
       phase='epilogue'; redrawFocus(outcome==='defeat'?'[data-go="restart"]':'[data-destination]'); window.scrollTo(0,0);
     }
     else if(d.destination&&departure&&!departure.done&&Object.hasOwn(destinations,d.destination)){
@@ -381,7 +384,7 @@
       departure.evacDone=true; note(233); note(311,.14); redrawFocus('[data-go="crossing"]');
     }
     else if(d.go==='pier'&&phase==='freight'&&departure.knockCount===knocks.length){
-      game=G.startPier(departure.outcome==='rescue');
+      game=G.startPier(departure.outcome==='rescue',departure.lumbreWell);
       phase='battle'; actor=0; pending=''; plan=[null,null]; lastEvents=[];
       note(120,0,'triangle',.29); redrawFocus('[data-actor="0"]'); window.scrollTo(0,0);
     }
@@ -490,7 +493,7 @@
       note(156,0,'triangle',.38); note(220,.11,'sine',.44); draw(); window.scrollTo(0,0);
     }
     else if(d.actor!=null) { actor=Number(d.actor); pending=''; draw(); }
-    else if(d.skill) { if(G.skills[d.skill].target){ pending=d.skill; draw(); }else choose(d.skill); }
+    else if(d.skill) { if(G.skills[d.skill].target||d.skill==='winch'&&game.relevo){ pending=d.skill; draw(); }else choose(d.skill); }
     else if(d.target!=null&&pending) choose(pending,Number(d.target));
     else if(d.back) { pending=''; draw(); }
     else if(d.commit&&!pending&&G.play(game,plan)) {
