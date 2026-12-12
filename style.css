@@ -291,3 +291,21 @@ blockquote{border-left:2px solid #d0a876;color:#d7d4be;margin:.88rem 0 1.15rem;p
  .shore-combat .arena{height:169px}
  .shore-combat .encounter h1{font-size:31px}
 }
+.spool-case{display:grid;place-items:center;position:absolute;inset:12% 9%;background:#172d2ee8;border:1px solid #6b8371;box-shadow:0 6px 24px #172529b8}
+.spool-case .spool-reel{position:static;width:min(54%,225px);max-height:90%;filter:drop-shadow(0 5px 6px #101e1c);object-fit:contain}
+.spool-empty{width:37%;height:65%;border:1px dashed #a3a585;border-radius:50%;opacity:.62;transform:rotate(-9deg)}
+.spool-case .plate{bottom:6px;left:8px;font-size:.57rem}
+.spool-coda blockquote{margin:.65rem 0 .45rem;font-size:.84rem;line-height:1.32}
+.spool-coda blockquote p{margin:4px 0}
+.spool-coda blockquote b,.spool-report b{color:#f3d9a1}
+.tape-witness{display:flex;align-items:center;gap:6px;margin:2px 0 8px;min-height:26px;font-size:.77rem;line-height:1.25;color:#d4dec3}
+.tape-guide{width:31px;height:26px;object-fit:contain}
+.tape-choices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.tape-choices button{min-height:64px;padding:7px}
+.tape-choices b,.tape-choices small{display:block}
+.tape-choices b{font-size:.82rem}
+.tape-choices small{font-size:.69rem;color:var(--quiet);line-height:1.24;margin-top:3px}
+.spool-report{background:#20382e;border-left:3px solid #b5cd8a;padding:8px 10px;margin:10px 0 7px;font-size:.82rem}
+.spool-report p{margin:4px 0 0;line-height:1.32;color:#e4ddc3}
+.spool-replay{min-height:44px}
+@media(max-width:740px){.spool-coda .spool-scene{height:clamp(104px,29vw,184px)}}

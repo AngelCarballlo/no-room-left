@@ -2,9 +2,9 @@
   "title": "Marea Ciega",
   "files": {
     "index.html": "27c3d510e9fd65512af0a346bd09e0fec50ad78ccf3bf29f49a15f9605c82f09",
-    "style.css": "fd650e31921f3dcc4c8d51c432cfe736f5994fc0dbf1ec495494b8eb7a6bfcde",
+    "style.css": "daedd94b6581268bfc5297efe1a7bec31f0e1a9895a413037fcd73b55300ba23",
     "combat.js": "2cb2304831e9adb95e6935fc9cce45a48501b5779795009d12157c0e242c771b",
-    "game.js": "47ab4f684cec884791438489483b3b2289b7143db66dac822ca5889f4fdad0bd",
+    "game.js": "61453b9a9230db638f57787ee6af2aee125b3c69089a39d34ef5cf7612acf421",
     "art/arena.svg": "da31c1ed2dec45c19f011ca28f90ba868f34b4fcd58fedab257759cb0b12164c",
     "art/coal.svg": "fa5d8a1d333a955d9d145858804b2c5cf4ed67e79ced13d5907b95c296bfff1a",
     "art/mist.svg": "67718d1b3c829be0dc619147f6005e8dcdc647b0cac3037d4aa233246f01958d",
@@ -19,6 +19,7 @@
     "art/beacon.svg": "644d76ef1ea18c575bcf46f9ef134039425cd8812a7a1501ebc4fceb1debbfc3",
     "art/breakwater.svg": "36159b1be6f9a83f851d20df45bd112e72782e16edc337dd2d028b906a11defe",
     "art/crusher.svg": "3ccb35abb55927bfe747ba312bb13288be0c59f81d544c690693acd0947bf8a6",
-    "art/trawl.svg": "2aa9ff7355e41b5a114abeda8a0c72e887528f7cabca259713db97ac6bf03813"
+    "art/trawl.svg": "2aa9ff7355e41b5a114abeda8a0c72e887528f7cabca259713db97ac6bf03813",
+    "art/spool.svg": "a4f14aba6cc6c0e845fa903ac7ee35d31de4e0012a9bae10b534041b87a3c3de"
   }
 }

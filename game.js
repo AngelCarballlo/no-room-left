@@ -223,12 +223,34 @@
       '<button data-shore="boat"><b>Seguir la barca</b><small>El amarre cubre el primer golpe.</small></button></div>'+chapterReturn+'</article></section>';
   }
   function shoreEnd(){
-    const done=G.result(game)==='shore';
+    if(G.result(game)==='shore'){spool();return;}
     host.innerHTML='<section class="story shore-entry"><div class="hero-scene"><span class="plate">COSTA / BAJAMAR</span></div><article>'+
-      header(done?'COSTA DESPEJADA':'SUBE LA MAREA',done?'Carrete recuperado':'La orilla se cierra')+
-      (done?'<p class="lede" data-shore-end>Carrete de tu hermana. Aún lleva la marca del refugio.</p>'+restart:
-        '<p class="lede">La barca vuelve a la baliza sin el carrete.</p><button class="primary" data-go="shore">Reintentar desde la costa <span>↺</span></button>'+chapterReturn)+
+      header('SUBE LA MAREA','La orilla se cierra')+
+      '<p class="lede">La barca vuelve a la baliza sin el carrete.</p><button class="primary" data-go="shore">Reintentar desde la costa <span>↺</span></button>'+chapterReturn+
       '</article></section>';
+  }
+  function spool(){
+    const {played,choice,replay}=departure.tape;
+    const rescued=departure.outcome==='rescue', witness=rescued?'captive':game.allies.find(alive).id;
+    const channel=game.route==='east'?'Relevo de Rompiente Este':'Barca del refugio';
+    const sent=choice==='publish', showingTape=(played&&!choice)||replay;
+    const transcript='<blockquote data-tape-transcript><b>Iria · tu hermana</b><p>«Dos golpes, como en la cocina para no despertar a mamá. Se lo enseñé a Lumbre. Abrí la reja del refugio sin permiso. Dejé el registro en el bolsillo de tu abrigo azul.»</p></blockquote>';
+    host.innerHTML='<section class="story shore-entry spool-coda"><div class="hero-scene spool-scene">'+
+      '<div class="spool-case" data-spool-custody="'+(sent?'sent':'held')+'">'+
+      (sent?'<span class="spool-empty" aria-hidden="true"></span>':svg('spool','spool-reel'))+
+      '<span class="plate">'+(sent?'ORIGINAL ENTREGADO':'CARRETE / ORIGINAL')+'</span></div></div><article>'+
+      '<div data-shore-end>'+header(channel,'Carrete recuperado')+'</div>'+
+      (showingTape?transcript:'')+
+      (played&&!choice?'<p class="tape-witness" data-tape-witness="'+(rescued?'rescued':'crew')+'">'+
+        svg(witness,'tape-guide')+(rescued?'Lumbre da dos golpes en la madera.':G.units[witness].name+': «Ese abrigo sigue en el refugio».')+'</p>'+
+        '<div class="tape-choices" role="group" aria-label="Qué recibe el refugio">'+
+          '<button data-tape-choice="publish"><b>Entregar la voz</b><small>Con el nombre de Iria. Dejas el original.</small></button>'+
+          '<button data-tape-choice="keep"><b>Guardar la voz</b><small>Solo el aviso sin firma. Conservas la cinta.</small></button></div>':
+        choice?'<div class="spool-report" data-spool-report="'+choice+'"><b>'+channel+' · Aviso recibido</b>'+
+          '<p>'+(sent?'Iria: «Abrí la reja del refugio sin permiso». ':'Sin firma. ')+'Registro en el bolsillo del abrigo azul.</p></div>'+
+          (sent?'':'<button class="quiet spool-replay" data-tape-replay="1" aria-expanded="'+replay+'">'+(replay?'Cerrar transcripción':'Rebobinar mi cinta')+'</button>'):
+        '<button class="primary" data-tape-play="1">Reproducir carrete <span>▷</span></button>')+
+      chapterReturn+'</article></section>';
   }
   const battleExit=()=>game.stage==='pier'?'pier-end':game.stage==='shore'?'shore-end':'ending';
   function stopFeedback(){
@@ -419,7 +441,22 @@
       note(125,0,'triangle',.29); redrawFocus('[data-actor="0"]'); window.scrollTo(0,0);
     }
     else if(d.go==='shore-end'&&game?.stage==='shore'&&G.result(game)){
-      phase='shore-end'; redrawFocus(G.result(game)==='shore'?'[data-go="restart"]':'[data-go="shore"]'); window.scrollTo(0,0);
+      const won=G.result(game)==='shore';
+      if(won)departure.tape={played:false,choice:'',replay:false};
+      phase='shore-end'; redrawFocus(won?'[data-tape-play]':'[data-go="shore"]'); window.scrollTo(0,0);
+    }
+    else if(d.tapePlay&&phase==='shore-end'&&departure.tape&&!departure.tape.played){
+      departure.tape.played=true; note(168,0,'triangle',.09); note(154,.2,'triangle',.24);
+      redrawFocus('[data-tape-choice]');
+    }
+    else if(['publish','keep'].includes(d.tapeChoice)&&phase==='shore-end'&&departure.tape?.played&&!departure.tape.choice){
+      departure.tape.choice=d.tapeChoice; note(223);
+      redrawFocus(d.tapeChoice==='publish'?'[data-go="restart"]':'[data-tape-replay]');
+    }
+    else if(d.tapeReplay&&phase==='shore-end'&&departure.tape?.choice==='keep'){
+      departure.tape.replay=!departure.tape.replay;
+      if(departure.tape.replay){note(168,0,'triangle',.09); note(154,.2,'triangle',.24);}
+      redrawFocus('[data-tape-replay]');
     }
     else if(d.go==='freight'&&departure?.done&&departure.route==='train'){
       Object.assign(departure,{knockCount:0,knockMiss:false,knockClue:false});

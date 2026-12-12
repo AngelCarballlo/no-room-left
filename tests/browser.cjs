@@ -35,7 +35,46 @@ async function aboveFold(page, selector) {
   const box=await page.locator(selector).boundingBox({timeout:3000});
   assert.ok(box && box.y+box.height<=568,selector+' must fit on 320×568: '+JSON.stringify(box));
 }
-async function breakwater(p,reply){
+async function spool(p,reply,rescued,choice=reply?'publish':'keep'){
+  const play='[data-tape-play]';
+  assert.equal(await p.locator(play).count(),1,'The recovered spool can be played from the existing coastal coda.');
+  assert.equal(await p.locator(play).evaluate(el=>el===document.activeElement),true);
+  assert.equal(await p.locator('[data-spool-custody]').getAttribute('data-spool-custody'),'held');
+  const reel=p.locator('.spool-reel');
+  assert.ok(await reel.evaluate(async img=>{await img.decode();return img.naturalWidth>0;}));
+  assert.equal(await p.locator('[data-tape-choice]').count(),0);
+  await aboveFold(p,play); await touch(p,play);
+  assert.match(await p.locator('[data-tape-transcript]').textContent(),/Iria.*Dos golpes.*mamá.*abrigo azul/s);
+  assert.match(await p.locator('[data-tape-witness]').textContent(),rescued?/Lumbre.*golpes/:/(Ascua|Bruma).*abrigo/);
+  assert.equal(await p.locator('[data-tape-witness]').getAttribute('data-tape-witness'),rescued?'rescued':'crew');
+  assert.equal(await p.locator('[data-tape-choice]').count(),2);
+  assert.equal(await p.locator('[data-spool-report]').count(),0);
+  await aboveFold(p,'[data-tape-choice="keep"]');
+  if(process.env.QA_OUT) await p.screenshot({path:path.join(process.env.QA_OUT,'tape-listen.png')});
+  await touch(p,'[data-tape-choice="'+choice+'"]');
+  const report=p.locator('[data-spool-report]');
+  assert.equal(await report.getAttribute('data-spool-report'),choice);
+  assert.match(await report.textContent(),reply?/Rompiente Este/:/Barca/);
+  assert.match(await report.textContent(),choice==='publish'?/Iria.*Abrí la reja/s:/Sin firma.*abrigo azul/s);
+  assert.equal(await p.locator('[data-spool-custody]').getAttribute('data-spool-custody'),choice==='publish'?'sent':'held');
+  assert.equal(await reel.count(),choice==='publish'?0:1);
+  assert.equal(await p.locator('.spool-empty').count(),choice==='publish'?1:0);
+  assert.equal(await p.locator('[data-tape-choice]').count(),0,'The transcript choice cannot be silently changed later.');
+  assert.equal(await p.locator('[data-tape-transcript]').count(),0);
+  if(choice==='keep'){
+    assert.equal(await p.locator('[data-tape-replay]').count(),1);
+    assert.equal(await p.locator('[data-tape-replay]').evaluate(el=>el===document.activeElement),true);
+    await touch(p,'[data-tape-replay]');
+    assert.equal(await p.locator('[data-tape-replay]').evaluate(el=>el===document.activeElement),true);
+    assert.match(await p.locator('[data-tape-transcript]').textContent(),/Abrí la reja/);
+    assert.equal(await report.getAttribute('data-spool-report'),'keep');
+    assert.doesNotMatch(await report.textContent(),/Iria/);
+    await touch(p,'[data-tape-replay]');
+  }else assert.equal(await p.locator('[data-tape-replay]').count(),0);
+  await aboveFold(p,'[data-go="restart"]');
+  if(process.env.QA_OUT) await p.screenshot({path:path.join(process.env.QA_OUT,'tape-'+choice+'-'+(rescued?'rescued':'crew')+'.png')});
+}
+async function breakwater(p,reply,rescued){
   const next=p.locator('[data-go="shore"]');
   assert.equal(await next.count(),1,'The relay unlocks an actual coastal tactical encounter.');
   assert.equal(await next.evaluate(el=>el===document.activeElement),true);
@@ -60,9 +99,9 @@ async function breakwater(p,reply){
   for(let i=0;i<(reply?1:2);i++){await order(p,'cut',0); await order(p,'anchor',0); await commit(p);}
   await touch(p,'[data-go="shore-end"]');
   assert.match(await p.locator('[data-shore-end]').textContent(),/Carrete/);
-  await aboveFold(p,'[data-go="restart"]');
+  await spool(p,reply,rescued);
 }
-async function beacon(p,guide){
+async function beacon(p,guide,rescued){
   const next=p.locator('[data-go="beacon"]');
   assert.equal(await next.count(),1,'The tablet opens a playable North Beacon relay.');
   assert.equal(await next.evaluate(el=>el===document.activeElement),true);
@@ -99,7 +138,7 @@ async function beacon(p,guide){
   assert.match(await result.textContent(),guide==='captive'?/Sin respuesta/:/Rompiente Este/);
   assert.equal(await p.locator('[data-route-power]').count(),0);
   if(process.env.QA_OUT) await p.screenshot({path:path.join(process.env.QA_OUT,'beacon-end-'+guide+'.png')});
-  await breakwater(p,guide!=='captive');
+  await breakwater(p,guide!=='captive',rescued);
 }
 async function tidalPost(p,rescued,guide,catchFirst=false){
   const next=p.locator('[data-go="refuge"]');
@@ -157,7 +196,7 @@ async function tidalPost(p,rescued,guide,catchFirst=false){
   assert.match(await p.locator('[data-tidal-end]').textContent(),/Baliza Norte/);
   assert.equal(await p.locator('[data-watch-tile]').count(),0);
   await aboveFold(p,'[data-go="restart"]');
-  await beacon(p,guide);
+  await beacon(p,guide,rescued);
 }
 async function cross(p,history,firstSkiff=false,rescued=true){
   const special={
