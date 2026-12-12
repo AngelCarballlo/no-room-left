@@ -35,7 +35,7 @@ async function aboveFold(page, selector) {
   const box=await page.locator(selector).boundingBox({timeout:3000});
   assert.ok(box && box.y+box.height<=568,selector+' must fit on 320×568: '+JSON.stringify(box));
 }
-async function ending(p,expected,route,rescued=false) {
+async function ending(p,expected,route,rescued=false,pierPlan='protect') {
   await touch(p,'[data-go="ending"]');
   assert.match(await p.locator('.epilogue h1').textContent(),expected);
   if(route){
@@ -90,6 +90,52 @@ async function ending(p,expected,route,rescued=false) {
       assert.match(await p.locator('[data-cargo]').textContent(),/cinta/i);
       assert.equal(await p.locator('[data-knock]').count(),0);
       if(process.env.QA_OUT) await p.screenshot({path:path.join(process.env.QA_OUT,'freight-'+(rescued?'rescued':'empty')+'.png')});
+      assert.equal(await p.locator('[data-go="pier"]').count(),1,'The cargo seal leads to the playable Muelle 04.');
+      assert.equal(await p.locator('[data-go="pier"]').evaluate(el=>el===document.activeElement),true,'Continue receives focus when the postigo opens.');
+      await aboveFold(p,'[data-go="pier"]');
+      await touch(p,'[data-go="pier"]');
+      assert.match(await p.locator('.encounter h1').textContent(),/Muelle 04/);
+      assert.equal(await p.locator('[data-grua] b').textContent(),'0 / 3');
+      assert.equal(await p.locator('[data-unit="clamp"],[data-unit="lantern"]').count(),2);
+      assert.ok(await p.locator('[data-unit="clamp"] img').evaluate(i=>i.complete&&i.naturalWidth>0));
+      assert.ok(await p.locator('[data-unit="lantern"] img').evaluate(i=>i.complete&&i.naturalWidth>0));
+      await aboveFold(p,'[data-commit]');
+      if(pierPlan==='exposed'){
+        for(let i=0;i<3;i++){
+          await order(p,'winch');
+          if(await p.locator('[data-actor="1"]').isEnabled()) await order(p,'anchor',0);
+          await commit(p);
+        }
+        assert.equal(await p.locator('[data-grua] b').textContent(),'2 / 3');
+        await touch(p,'[data-go="pier-end"]');
+        assert.match(await p.locator('.pier-finale h1').textContent(),/La grúa se atasca/);
+      }else{
+        if(pierPlan==='clear'){
+          for(const [a,b] of [[0,0],[0,1],[1,1]]){
+            await order(p,'cut',a); await order(p,'anchor',b); await commit(p);
+          }
+          assert.match(await p.locator('.forecast').textContent(),/Sin ataques enemigos/);
+          assert.equal(await p.locator('[data-go="pier-end"]').count(),0);
+          assert.equal(await p.locator('[data-unit="clamp"].down,[data-unit="lantern"].down').count(),2);
+        }
+        await order(p,'winch');
+        assert.ok(await p.locator('[data-skill="winch"]').isDisabled(),'Only one operative can be assigned at a time.');
+        assert.equal(await p.locator('[data-grua] b').textContent(),'0 / 3','Planning does not turn the crane.');
+        await order(p,'ward'); await commit(p);
+        await aboveFold(p,'[data-commit]');
+        assert.equal(await p.locator('[data-grua] b').textContent(),'1 / 3');
+        if(process.env.QA_OUT&&pierPlan==='protect') await p.screenshot({path:path.join(process.env.QA_OUT,'pier-320.png')});
+        await order(p,'guard'); await order(p,'winch'); await commit(p);
+        await aboveFold(p,'[data-commit]');
+        assert.equal(await p.locator('[data-grua] b').textContent(),'2 / 3');
+        await order(p,'winch'); await order(p,'ward'); await commit(p);
+        assert.equal(await p.locator('[data-grua] b').textContent(),'3 / 3');
+        if(pierPlan==='protect') assert.equal(await p.locator('[data-unit="clamp"].up,[data-unit="lantern"].up').count(),2);
+        await touch(p,'[data-go="pier-end"]');
+        assert.match(await p.locator('.pier-finale h1').textContent(),/Pasarela abajo/);
+      }
+      if(process.env.QA_OUT) await p.screenshot({path:path.join(process.env.QA_OUT,'pier-'+pierPlan+'-'+(rescued?'rescued':'empty')+'.png')});
+
     }
     await aboveFold(p,'[data-go="restart"]');
     if(process.env.QA_OUT) await p.screenshot({path:path.join(process.env.QA_OUT,route+'-'+(rescued?'rescue':'empty')+'.png')});
@@ -190,6 +236,10 @@ async function empty(p){
     }
     await ending(p,/La puerta no se abre/);
     await rescue(p);
+    await ending(p,/Dos golpes/,'train',true,'clear');
+    await rescue(p);
+    await ending(p,/Dos golpes/,'train',true,'exposed');
+    await rescue(p);
     for(const key of ['[data-go="ending"]','[data-destination="train"]','[data-work="train"]','[data-go="freight"]','[data-knock="short"]']) await touch(p,key);
     assert.equal(await p.locator('.knock-track [data-lit="true"]').count(),1);
     await p.reload();
@@ -212,6 +262,6 @@ async function empty(p){
     await ending(local,/Dos golpes/,'train',true);
     assert.deepEqual(offlineRequests.filter(x=>/^https?:/.test(x)),[]);
     assert.deepEqual(offlineErrors,[]);
-    console.log('PASS WebKit touch emulation 320×568: both combat routes, all four victory outcomes and defeat, restart, opt-in audio, zero storage; standalone file plays offline through rescue and freight-car puzzle (zero HTTP requests).');
+    console.log('PASS WebKit touch emulation 320×568: station and freight endings; pier goal under fire, after clearing enemies, and on defeat, restart, opt-in audio, zero storage; offline through pier escape (zero HTTP requests).');
   } finally {await wk.close();server.close();}
 })().catch(err=>{console.error(err); server.close(); process.exitCode=1;});

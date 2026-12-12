@@ -98,3 +98,39 @@ test('two converging hits preview the cancelled foe action, matching the played 
   assert.ok(!s.events.some(e=>e.actor==='watch'));
   assert.deepEqual(s.events.filter(e=>!e.ally&&e.kind==='attack').map(e=>e.amount),a[1].hits.map(h=>h.loss));
 });
+
+test('the pier requires three protected crane pulls against two new enemies', () => {
+  assert.equal(typeof game.startPier,'function','the train opens a second encounter');
+  const s=game.startPier(false), rescued=game.startPier(true);
+  assert.deepEqual(s.foes.map(x=>x.id),['clamp','lantern']);
+  assert.equal(rescued.allies[1].focus,s.allies[1].focus+1);
+  assert.equal(can(s,0,'unhook',1),false);
+  assert.equal(can(start('drain'),0,'winch'),false);
+  const winch={id:'winch'}, ward={id:'ward'}, guard={id:'guard'};
+  const before=JSON.stringify(s);
+  assert.equal(play(s,[winch,winch]),false);
+  assert.equal(JSON.stringify(s),before);
+  assert.ok(play(s,[winch,ward]));
+  assert.equal(s.progress,1);
+  assert.ok(play(s,[guard,winch]));
+  assert.equal(s.progress,2);
+  assert.equal(result(s),null);
+  assert.ok(play(s,[winch,ward]));
+  assert.equal(result(s),'escaped');
+  assert.ok(s.foes.every(game.up),'survival and progress win without dropping the guards');
+});
+
+test('the operator must survive and eliminating the guards is not victory', () => {
+  assert.equal(typeof game.startPier,'function');
+  const s=game.startPier(false), winch={id:'winch'}, anchor={id:'anchor',target:0};
+  s.allies[0].hp=10;
+  assert.ok(play(s,[winch,anchor]));
+  assert.equal(s.allies[0].state,'down');
+  assert.equal(s.progress,0);
+  assert.match(s.log.join(' '),/manivela/);
+  s.foes.forEach(x=>{x.hp=0;x.state='down';});
+  assert.equal(result(s),null);
+  for(let i=0;i<3;i++) assert.ok(play(s,[null,winch]));
+  assert.equal(result(s),'escaped');
+  assert.equal(game.startPier(false).progress,0);
+});

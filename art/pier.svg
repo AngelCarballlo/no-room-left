@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 700 400">
+<title>Muelle 04</title>
+<defs><linearGradient id="sky" x2="0" y2="1"><stop stop-color="#122434"/><stop offset="1" stop-color="#57676a"/></linearGradient><linearGradient id="water" x2="0" y2="1"><stop stop-color="#1b3746"/><stop offset="1" stop-color="#294d54"/></linearGradient></defs>
+<rect width="700" height="400" fill="url(#sky)"/>
+<path fill="#152c39" d="M0 139 71 121l29 6 38-25 56 24 66-29 37 26 91-12 55 18 24-12 39 15 77-24 110 36v42H0z"/>
+<path fill="url(#water)" d="M0 157h700v243H0z"/>
+<path stroke="#719097" opacity=".4" stroke-width="2" fill="none" d="M0 175h92m24 7h133m104-7h123m15 27h180M4 227h96m278-8h77m41 15h190m-365 14h135m9 30h202m-225 23h154m-121 13h199M18 275h131"/>
+<path fill="#636a63" stroke="#21333a" stroke-width="5" d="M0 319 289 162l229 36-92 202H0z"/>
+<path fill="#343f43" d="m0 341 402-159 22 4L72 400H0zm326 59 111-194 59-4-80 198z"/>
+<path fill="none" opacity=".6" stroke="#a9a58b" stroke-width="3" d="M60 341 351 182m-217 193 253-184m14 202 83-173M119 263l353 42m-283-86 312 39"/>
+<path fill="#152833" opacity=".95" d="M480 46h122v15H521l-17 111-15-4 14-107h-23zM572 57h7v106h-7z"/>
+<path fill="#1e3037" stroke="#132730" stroke-width="4" d="m521 160 173-12 6 42-90 17-80-16z"/>
+<path fill="#bfa773" d="M573 162h13v6h-13zm22-2h10v6h-10zm20-2h9v6h-9z"/>
+<path fill="#505f5c" stroke="#1b2931" stroke-width="3" d="M90 208h14v72H90zm329-37h12v61h-12zM12 275h14v61H12z"/>
+<path fill="none" stroke="#918766" opacity=".65" stroke-width="4" d="m20 277 77-68 325-36"/>
+</svg>

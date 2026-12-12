@@ -6,7 +6,7 @@
       sound=false, ctx=null, seenClue=false, lastEvents=[], departure=null;
   const names=x=>G.units[x.id].name, alive=x=>G.up(x);
   const reduce=matchMedia('(prefers-reduced-motion: reduce)');
-  const icons={attack:'✷',guard:'◇',ward:'◇',heal:'＋',rescue:'↔'};
+  const icons={attack:'✷',guard:'◇',ward:'◇',heal:'＋',rescue:'↔',winch:'↻'};
   const E={
     rescue:{label:'LUMBRE A SALVO',head:'Dos golpes en el cristal',body:'Lumbre golpea dos veces el cristal. Es la señal de la cinta de tu hermana.'},
     empty:{label:'SALIDA SIN LUMBRE',head:'Un asiento vacío',body:'Recoges el cierre roto de Lumbre. Al dorso, una dirección: Muelle 04.'},
@@ -48,6 +48,8 @@
         '<blockquote>'+(seenClue?'«Si se agota, deja de forcejear. En ese momento se abre el cierre».':'«Dos caminos. Los dos llegan al mismo vagón».')+'</blockquote>'+
         '<button class="quiet" data-clue="1" aria-pressed="'+seenClue+'">▱ '+(seenClue?'Interfono escuchado':'Escuchar interfono')+'</button>'+
         '<div class="routes"><button data-route="drain"><b>Desagüe</b><small>'+hints.drain+'</small></button><button data-route="signal"><b>Cabina de señales</b><small>'+hints.signal+'</small></button></div></article></section>';
+    } else if(phase==='pier-end'){
+      pierEnd();
     } else if(phase==='freight'){
       freight();
     } else if(departure){
@@ -82,21 +84,34 @@
       header('VÍA DE SERVICIO','Postigo')+
       '<ol class="knock-track" aria-label="Testigos del cierre">'+knocks.map((_,i)=>'<li data-lit="'+(i<knockCount)+'"><span>'+(i<knockCount?'✓':'·')+'</span> Golpe '+(i+1)+'</li>').join('')+'</ol>'+
       '<p class="knock-status" role="status" data-knock-status>'+message+'</p>'+
-      (open?'<div class="cargo-label" data-cargo><b>Muelle 04 · Grúa 6</b><p>El sello lleva el número de la cinta de tu hermana.</p></div>':
+      (open?'<div class="cargo-label" data-cargo><b>Muelle 04 · Grúa 6</b><p>El sello lleva el número de la cinta de tu hermana.</p></div><button class="primary" data-go="pier">Bajar al Muelle 04 <span>→</span></button>':
         '<div class="knock-keys" role="group" aria-label="Golpear el metal"><button data-knock="short"><span aria-hidden="true">·</span> Golpe corto</button><button data-knock="long"><span aria-hidden="true">—</span> Golpe largo</button></div>'+
         '<button class="quiet knock-read" data-read-knocks="1" aria-expanded="'+knockClue+'">'+(rescued?'Escuchar a Lumbre':'Mirar el cierre')+'</button>'+
         (knockClue?'<p class="knock-clue" data-knock-clue>'+clue+'</p>':''))+
-      (open?restart:'<button class="quiet freight-return" data-go="restart">Volver a la estación ↺</button>')+'</article></section>';
+      '<button class="quiet freight-return" data-go="restart">Volver a la estación ↺</button></article></section>';
+  }
+  function pierEnd(){
+    const escaped=G.result(game)==='escaped';
+    const title=escaped?'Pasarela abajo':'La grúa se atasca';
+    const body=escaped?'La pasarela llega al remolcador. Del otro lado, alguien sujeta la cinta por el extremo que faltaba.':
+      'La manivela se te escurre entre los dedos. Al otro lado de la pasarela, el remolcador suelta amarras.';
+    host.innerHTML='<section class="story epilogue pier-finale"><div class="hero-scene"><span class="plate">MUELLE 04 / GRÚA 6</span></div><article>'+
+      header(escaped?'PASO ABIERTO':'A OSCURAS',title)+'<p class="lede">'+body+'</p>'+restart+'</article></section>';
   }
   function battle(){
+    const pier=game.stage==='pier';
     const forecast=plan.some(Boolean)?G.preview(game,plan):G.intentions(game);
     const routeName=selectedRoute==='drain'?'DESAGÜE':'CABINA';
     const planned=game.allies.reduce((n,a,i)=>n+(alive(a)&&plan[i]?1:0),0), required=game.allies.filter(alive).length;
     const person=game.allies[actor];
     const ended=!!G.result(game);
-    host.innerHTML='<section class="combat"><header class="encounter"><div><p class="eyebrow">EST. 07 / '+routeName+'</p><h1>Vía de carga</h1></div><span class="turn">Turno <b>'+String(game.turn).padStart(2,'0')+'</b></span></header>'+
-      '<div class="arena" aria-label="Andén con dos compañeros y dos rivales">'+
-        '<span class="field-mark">P-03 / 07</span>'+position(game.foes[0],'far-left')+position(game.foes[1],'far-right')+position(game.allies[0],'near-left')+position(game.allies[1],'near-right')+
+    const turn=String(game.turn).padStart(2,'0');
+    host.innerHTML='<section class="combat'+(pier?' pier-combat':'')+'"><header class="encounter"><div><p class="eyebrow">'+
+      (pier?'TURNO '+turn+' / PASARELA':'EST. 07 / '+routeName)+'</p><h1>'+(pier?'Muelle 04':'Vía de carga')+'</h1></div>'+
+      (pier?'<span class="turn crane" data-grua aria-label="Progreso de la grúa">Grúa <b>'+game.progress+' / '+G.craneGoal+'</b></span>':
+        '<span class="turn">Turno <b>'+turn+'</b></span>')+'</header>'+
+      '<div class="arena" aria-label="'+(pier?'Muelle con dos compañeros y dos rivales':'Andén con dos compañeros y dos rivales')+'">'+
+        '<span class="field-mark">'+(pier?'GRÚA 6 / REMOLCADOR':'P-03 / 07')+'</span>'+position(game.foes[0],'far-left')+position(game.foes[1],'far-right')+position(game.allies[0],'near-left')+position(game.allies[1],'near-right')+
       '</div>'+
       '<div class="forecast" aria-label="Intenciones enemigas">'+(forecast.length?forecast.map(e=>{
         const target=e.targets.map(i=>names(game.allies[i])).join(' + ');
@@ -106,10 +121,10 @@
           danger=e.hits.length?e.hits.map(h=>names(game.allies[h.target])+' <i>−'+h.loss+'</i>').join(' · '):'Sin blanco';
         }
         return '<div data-forecast="'+game.foes[e.foe].id+'"><span>'+names(game.foes[e.foe])+' · '+e.title+'</span><b>'+danger+'</b></div>';
-      }).join(''):'<div><b>Fin del combate</b></div>')+'</div>'+
+      }).join(''):'<div><b>'+(pier&&!ended?'Sin ataques enemigos':'Fin del combate')+'</b></div>')+'</div>'+
       '<div class="battle-message '+ (game.turn>1?'has-result':'') +'" role="status">'+
-      (game.turn===1?(game.route==='drain'?'La compuerta del desagüe aflojó la cadena.':'La cabina cargó el pulso de Bruma.'):game.log.join(' · '))+'</div>'+
-      (ended?'<div class="panel finale"><button class="primary" data-go="ending">Continuar <span>→</span></button></div>':
+      (game.turn===1?(pier?'Baja la pasarela: tres giros, uno por turno.':game.route==='drain'?'La compuerta del desagüe aflojó la cadena.':'La cabina cargó el pulso de Bruma.'):game.log.join(' · '))+'</div>'+
+      (ended?'<div class="panel finale"><button class="primary" data-go="'+(pier?'pier-end':'ending')+'">Continuar <span>→</span></button></div>':
         '<div class="panel orders"><div class="team">'+game.allies.map((u,i)=>
           '<button data-actor="'+i+'" aria-pressed="'+(actor===i)+'" '+(!alive(u)||showing?'disabled':'')+'><span>'+svg(u.id)+'<b>'+names(u)+'</b></span>'+
           '<small>'+(alive(u)?(plan[i]?G.skills[plan[i].id].name:u.focus+' pulso'+(u.focus===1?'':'s')):'Fuera de combate')+'</small></button>'
@@ -120,10 +135,10 @@
     '</section>';
   }
   function actionOptions(u){
-    return '<div class="skills" aria-label="Acciones de '+names(u)+'">'+G.sets[actor].map(id=>{
+    return '<div class="skills" aria-label="Acciones de '+names(u)+'">'+G.actions(game,actor).map(id=>{
       const k=G.skills[id], possible=k.target?Array.from({length:2},(_,i)=>G.can(game,actor,id,i)).some(Boolean):G.can(game,actor,id);
-      const chosen=plan[actor]?.id===id;
-      return '<button data-skill="'+id+'" '+(!possible||showing?'disabled':'')+' aria-pressed="'+chosen+'"><span aria-hidden="true">'+icons[k.kind]+'</span><b>'+k.name+'</b>'+
+      const chosen=plan[actor]?.id===id, reserved=id==='winch'&&plan[1-actor]?.id==='winch';
+      return '<button data-skill="'+id+'" '+(!possible||showing||reserved?'disabled':'')+' aria-pressed="'+chosen+'"><span aria-hidden="true">'+icons[k.kind]+'</span><b>'+k.name+'</b>'+
         (k.cost?'<em class="cost" aria-label="'+k.cost+' pulsos">'+k.cost+'◇</em>':'')+'<small>'+k.help+'</small></button>';
     }).join('')+'</div>';
   }
@@ -174,6 +189,14 @@
     else if(d.work&&departure?.route===d.work&&!departure.done&&departure.interlock!=='free'){
       departure.done=true; note(294); note(392,.12); redrawFocus(d.work==='train'?'[data-go="freight"]':'[data-go="restart"]');
     }
+    else if(d.go==='pier'&&phase==='freight'&&departure.knockCount===knocks.length){
+      game=G.startPier(departure.outcome==='rescue');
+      phase='battle'; actor=0; pending=''; plan=[null,null]; lastEvents=[];
+      note(120,0,'triangle',.29); redrawFocus('[data-actor="0"]'); window.scrollTo(0,0);
+    }
+    else if(d.go==='pier-end'&&game?.stage==='pier'&&G.result(game)){
+      phase='pier-end'; redrawFocus('[data-go="restart"]'); window.scrollTo(0,0);
+    }
     else if(d.go==='freight'&&departure?.done&&departure.route==='train'){
       Object.assign(departure,{knockCount:0,knockMiss:false,knockClue:false});
       phase='freight'; redrawFocus('[data-knock="short"]'); window.scrollTo(0,0);
@@ -188,7 +211,7 @@
       const open=departure.knockCount===knocks.length;
       note(d.knock==='short'?168:154,0,'triangle',d.knock==='short'?.09:.24);
       if(open) note(260,.16,'triangle',.28);
-      redrawFocus(open?'[data-go="restart"]':'[data-knock="'+d.knock+'"]');
+      redrawFocus(open?'[data-go="pier"]':'[data-knock="'+d.knock+'"]');
     }
     else if(d.clue) { seenClue=!seenClue; note(208); draw(); }
     else if(d.route) {

@@ -4,12 +4,15 @@
 })(globalThis,()=>{
   const units={
     coal:{name:'Ascua', role:'Hostigadora', hp:36}, mist:{name:'Bruma', role:'Custodio', hp:44},
-    watch:{name:'Vigía', role:'Máquina de andén', hp:48}, captive:{name:'Lumbre', role:'Criatura encadenada', hp:34}
+    watch:{name:'Vigía', role:'Máquina de andén', hp:48}, captive:{name:'Lumbre', role:'Criatura encadenada', hp:34},
+    clamp:{name:'Mordaza', role:'Vigila la grúa', hp:32}, lantern:{name:'Farol', role:'Patrulla flotante', hp:35}
   };
   const sets=[['cut','storm','guard','unhook'],['anchor','mend','ward','unhook']];
+  const actions=(s,who)=>s.stage==='pier'?[...sets[who].slice(0,-1),'winch']:sets[who];
   const skills={
     cut:{name:'Tajo brasa', help:'15 daño · un blanco', target:true, cost:0, kind:'attack', power:15},
     storm:{name:'Abanico', help:'11 daño por rival', cost:2, kind:'attack', power:11},
+    winch:{name:'Girar grúa', help:'Cuenta si sobrevives', cost:0, kind:'winch'},
     guard:{name:'Cubrirse', help:'Reduce daño recibido', cost:0, kind:'guard'},
     unhook:{name:'Liberar', help:'Lumbre: 16 PV o menos', target:true, cost:1, kind:'rescue'},
     anchor:{name:'Golpe de marea', help:'11 daño · un blanco', target:true, cost:0, kind:'attack', power:11},
@@ -24,10 +27,16 @@
     if(route==='drain') foes[1].hp=27;
     return {route, allies, foes, turn:1, log:[], events:[]};
   }
+  const craneGoal=3;
+  function startPier(rescued){
+    return {stage:'pier', progress:0, allies:[unit('coal',2),unit('mist',rescued?3:2)],
+      foes:[unit('clamp'),unit('lantern')], turn:1, log:[], events:[]};
+  }
   const up=x=>!!x&&x.state==='up'&&x.hp>0;
   const amount=(x,n)=>{const prev=x.hp; x.hp=Math.max(0, Math.min(x.max,x.hp+n)); if(x.hp===0) x.state='down'; return Math.abs(x.hp-prev);};
   function result(s){
     if(!s.allies.some(up)) return 'defeat';
+    if(s.stage==='pier') return s.progress===craneGoal?'escaped':null;
     if(s.foes.some(up)) return null;
     return s.foes[1].state==='freed'?'rescue':'empty';
   }
@@ -36,8 +45,13 @@
     [{title:'Vía de impacto',targets:[1],power:15},{title:'Eco de cadenas',targets:[0,1],power:7}],
     [{title:'Garra de freno',targets:[0],power:15},{title:'Zarpazo tenso',targets:[1],power:9}]
   ];
+  const pierPatterns=[
+    [{title:'Pinza de proa',targets:[0],power:20},{title:'Haz cerrado',targets:[1],power:14}],
+    [{title:'Arrastre',targets:[1],power:21},{title:'Destello',targets:[0,1],power:10}],
+    [{title:'Pinza de proa',targets:[0],power:18},{title:'Haz rasante',targets:[0],power:12}]
+  ];
   function intentions(s){
-    const row=patterns[(s.turn-1)%patterns.length];
+    const cycle=s.stage==='pier'?pierPatterns:patterns, row=cycle[(s.turn-1)%cycle.length];
     return s.foes.flatMap((f,i)=>{
       if(!up(f)) return [];
       const planned=row[i], targets=planned.targets.filter(j=>up(s.allies[j]));
@@ -47,7 +61,7 @@
   }
   function can(s,who,id,target){
     const actor=s.allies[who], k=skills[id];
-    if(result(s)!==null||!up(actor)||!k||!sets[who].includes(id)||k.cost>actor.focus) return false;
+    if(result(s)!==null||!up(actor)||!k||!actions(s,who).includes(id)||k.cost>actor.focus) return false;
     if(k.kind==='rescue') return target===1&&up(s.foes[1])&&s.foes[1].hp<=16;
     if(!k.target) return true;
     return up((k.kind==='heal'?s.allies:s.foes)[target]);
@@ -55,6 +69,7 @@
   function play(s,plan){
     if(result(s)!==null||!Array.isArray(plan)||plan.length!==2) return false;
     if(!s.allies.every((a,i)=>up(a)?!!plan[i]&&can(s,i,plan[i].id,plan[i].target):plan[i]===null)) return false;
+    if(plan.every(p=>p?.id==='winch')) return false;
     resolve(s,plan);
     return true;
   }
@@ -74,7 +89,7 @@
       events.push({actor:by.id,target:victim.id,kind:k,amount:damage,ally});
     }
     const queue=plan.map((p,i)=>p?{...p,i}:null).filter(Boolean);
-    const priority={ward:0,guard:0,heal:1,rescue:2,attack:3};
+    const priority={ward:0,guard:0,heal:1,rescue:2,attack:3,winch:4};
     queue.sort((a,b)=>priority[skills[a.id].kind]-priority[skills[b.id].kind]);
     for(const {id,target,i} of queue){
       const actor=s.allies[i], k=skills[id];
@@ -109,11 +124,20 @@
         impact(enemy,s.allies[i],'attack',damage,false);
       }
     }
+    if(s.stage==='pier'){
+      const operator=plan.findIndex(p=>p?.id==='winch');
+      if(operator>=0){
+        if(up(s.allies[operator])){
+          s.progress++;
+          notes.push('Grúa '+s.progress+' / '+craneGoal);
+        } else notes.push('Se soltó la manivela');
+      }
+    }
     for(const ally of s.allies) if(up(ally)) ally.focus=Math.min(3,ally.focus+1);
     s.log=notes;
     s.events=events;
     s.turn++;
     return threatened;
   }
-  return {units,sets,skills,up,start,play,intentions,preview,can,result};
+  return {units,sets,actions,skills,up,start,startPier,craneGoal,play,intentions,preview,can,result};
 });

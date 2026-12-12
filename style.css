@@ -166,3 +166,13 @@ blockquote{border-left:2px solid #d0a876;color:#d7d4be;margin:.88rem 0 1.15rem;p
 @media(max-width:740px){
  .freight-art{height:clamp(90px,24vw,180px);min-height:0}
 }
+.pier-combat .arena,.pier-finale .hero-scene{background:#1d3440 url(art/pier.svg) 53% 55%/cover}
+.pier-combat .far-left{left:24%}
+.pier-combat .far-right{right:12%}
+.turn.crane{color:#b6d5cb;white-space:nowrap}
+.turn.crane b{font-size:clamp(20px,4vw,36px);color:#c6e7c9}
+[data-skill=winch] > span{color:#c2dfb7}
+.freight [data-go=pier]{margin-bottom:3px}
+@media(max-width:365px){
+ .pier-combat .battle-message.has-result{max-height:29px}
+}
