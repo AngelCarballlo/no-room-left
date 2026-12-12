@@ -222,3 +222,7 @@ blockquote{border-left:2px solid #d0a876;color:#d7d4be;margin:.88rem 0 1.15rem;p
 .cross-boats small{font-size:.71rem;color:var(--quiet);margin-top:3px}
 .cross-boats [data-voyage=special]{border-color:#82996f;background:#304b3b}
 @media(max-width:740px){.cross-chart{border-right:0;border-bottom:1px solid #3c5447}}
+.winch-preview{font-weight:800;letter-spacing:.07em;text-transform:uppercase}
+.winch-preview[data-winch-preview=risk]{color:#ffb38f}
+.winch-preview[data-winch-preview=safe]{color:#bce598}
+.winch-detail{position:absolute;width:1px;height:1px;padding:0;clip-path:inset(50%);overflow:hidden;white-space:nowrap}

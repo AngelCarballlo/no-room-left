@@ -134,3 +134,24 @@ test('the operator must survive and eliminating the guards is not victory', () =
   assert.equal(result(s),'escaped');
   assert.equal(game.startPier(false).progress,0);
 });
+
+test('crane preview warns of a knocked-out operator and cover changes the result without committing', () => {
+  const s=game.startPier(false), winch={id:'winch'}, ward={id:'ward'}, guard={id:'guard'};
+  play(s,[winch,ward]);
+  play(s,[guard,winch]);
+  assert.equal(s.progress,2);
+  assert.equal(s.allies[0].hp,22);
+  const prior=JSON.stringify(s);
+  assert.equal(typeof game.forecast,'function','the battle needs a projected winch result');
+  const exposed=game.forecast(s,[winch,null]);
+  assert.deepEqual(exposed.winch,{actor:'coal',hp:0,advances:false});
+  assert.deepEqual(exposed.threats,game.preview(s,[winch,null]));
+  const covered=game.forecast(s,[winch,ward]);
+  assert.deepEqual(covered.winch,{actor:'coal',hp:8,advances:true});
+  assert.equal(game.forecast(s,[guard,ward]).winch,null);
+  assert.equal(JSON.stringify(s),prior);
+  play(s,[winch,ward]);
+  assert.equal(s.allies[0].hp,covered.winch.hp);
+  assert.equal(result(s),'escaped');
+  assert.equal(game.forecast(s,[winch,ward]).winch,null);
+});

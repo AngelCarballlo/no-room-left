@@ -150,14 +150,19 @@
   }
   function battle(){
     const pier=game.stage==='pier';
-    const forecast=plan.some(Boolean)?G.preview(game,plan):G.intentions(game);
+    const visibleOrders=pending?plan.map((step,i)=>i===actor?null:step):plan;
+    const projected=visibleOrders.some(Boolean)?G.forecast(game,visibleOrders):null;
+    const forecast=projected?.threats||G.intentions(game);
+    const winch=projected?.winch;
+    const objective=winch?'<strong class="winch-preview" data-winch-preview="'+(winch.advances?'safe':'risk')+'">'+
+      (winch.advances?'Giro viable':'Giro en riesgo')+'<span class="winch-detail">. '+G.units[winch.actor].name+': '+winch.hp+' PV previstos.</span></strong>':'PASARELA';
     const routeName=selectedRoute==='drain'?'DESAGÜE':'CABINA';
     const planned=game.allies.reduce((n,a,i)=>n+(alive(a)&&plan[i]?1:0),0), required=game.allies.filter(alive).length;
     const person=game.allies[actor];
     const ended=!!G.result(game);
     const turn=String(game.turn).padStart(2,'0');
     host.innerHTML='<section class="combat'+(pier?' pier-combat':'')+'"><header class="encounter"><div><p class="eyebrow">'+
-      (pier?'TURNO '+turn+' / PASARELA':'EST. 07 / '+routeName)+'</p><h1>'+(pier?'Muelle 04':'Vía de carga')+'</h1></div>'+
+      (pier?'TURNO '+turn+' / '+objective:'EST. 07 / '+routeName)+'</p><h1>'+(pier?'Muelle 04':'Vía de carga')+'</h1></div>'+
       (pier?'<span class="turn crane" data-grua aria-label="Progreso de la grúa">Grúa <b>'+game.progress+' / '+G.craneGoal+'</b></span>':
         '<span class="turn">Turno <b>'+turn+'</b></span>')+'</header>'+
       '<div class="arena" aria-label="'+(pier?'Muelle con dos compañeros y dos rivales':'Andén con dos compañeros y dos rivales')+'">'+

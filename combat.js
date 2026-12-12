@@ -73,12 +73,18 @@
     resolve(s,plan);
     return true;
   }
-  function preview(s,plan){
-    if(result(s)!==null) return [];
+  function forecast(s,plan){
+    if(result(s)!==null) return {threats:[],winch:null};
     const copy={...s,allies:s.allies.map(x=>({...x})),foes:s.foes.map(x=>({...x}))};
     const orders=s.allies.map((_,i)=>plan[i]&&can(s,i,plan[i].id,plan[i].target)?plan[i]:null);
-    return resolve(copy,orders);
+    const threats=resolve(copy,orders);
+    const operator=orders.findIndex(p=>p?.id==='winch');
+    const winch=operator<0||orders.every(p=>p?.id==='winch')?null:{
+      actor:copy.allies[operator].id, hp:copy.allies[operator].hp, advances:copy.progress>s.progress
+    };
+    return {threats,winch};
   }
+  const preview=(s,plan)=>forecast(s,plan).threats;
   function resolve(s,plan){
     const forecast=intentions(s); const guard=[false,false], notes=[], events=[], threatened=[];
     const name=x=>units[x.id].name;
@@ -139,5 +145,5 @@
     s.turn++;
     return threatened;
   }
-  return {units,sets,actions,skills,up,start,startPier,craneGoal,play,intentions,preview,can,result};
+  return {units,sets,actions,skills,up,start,startPier,craneGoal,play,intentions,forecast,preview,can,result};
 });
