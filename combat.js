@@ -186,5 +186,20 @@
     }
     return {start,roster,light,can,play};
   })();
-  return {units,sets,actions,skills,up,start,startPier,craneGoal,play,intentions,forecast,preview,can,result,lookout};
+  const beacon=(()=>{
+    const supply=[2,1], goal=3;
+    const start=tablet=>({turn:0,lamp:0,heard:false,tablet});
+    const power=(s,ahead=0)=>supply[s.turn+ahead]||0;
+    const result=s=>power(s)?null:s.lamp<goal?'missed':s.heard?'reply':'silent';
+    const can=(s,path)=>power(s)>0&&(path==='lamp'||path==='bridge'&&s.tablet);
+    function play(s,path){
+      if(!can(s,path))return false;
+      if(path==='bridge'){s.tablet=false;s.heard=true;s.lamp++;}
+      else s.lamp+=power(s);
+      s.turn++;
+      return true;
+    }
+    return {start,power,result,can,play,goal};
+  })();
+  return {units,sets,actions,skills,up,start,startPier,craneGoal,play,intentions,forecast,preview,can,result,lookout,beacon};
 });

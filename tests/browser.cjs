@@ -35,6 +35,45 @@ async function aboveFold(page, selector) {
   const box=await page.locator(selector).boundingBox({timeout:3000});
   assert.ok(box && box.y+box.height<=568,selector+' must fit on 320×568: '+JSON.stringify(box));
 }
+async function beacon(p,guide){
+  const next=p.locator('[data-go="beacon"]');
+  assert.equal(await next.count(),1,'The tablet opens a playable North Beacon relay.');
+  assert.equal(await next.evaluate(el=>el===document.activeElement),true);
+  await aboveFold(p,'[data-go="beacon"]');
+  await touch(p,'[data-go="beacon"]');
+  assert.match(await p.locator('.beacon h1').textContent(),/Baliza Norte/);
+  assert.ok(await p.locator('.beacon img').first().evaluate(async img=>{await img.decode(); return img.naturalWidth>0;}));
+  const lamp=p.locator('[data-lamp]'), pulse=p.locator('[data-beacon-pulse]');
+  assert.equal(await lamp.textContent(),'0 / 3');
+  assert.equal(await pulse.getAttribute('data-beacon-pulse'),'1');
+  assert.match(await p.locator('[data-next-pulse]').textContent(),/Luego: 1/);
+  assert.match(await p.locator('[data-route-power="lamp"]').textContent(),/\+2 luz/);
+  await aboveFold(p,'[data-route-power="bridge"]');
+  if(guide==='mist'){
+    await touch(p,'[data-route-power="bridge"]');
+    assert.equal(await lamp.textContent(),'1 / 3');
+    assert.ok(await p.locator('[data-route-power="bridge"]').isDisabled());
+    await touch(p,'[data-route-power="lamp"]');
+    assert.equal(await p.locator('[data-beacon-result]').getAttribute('data-beacon-result'),'missed');
+    await touch(p,'[data-beacon-retry]');
+    assert.equal(await lamp.textContent(),'0 / 3');
+    assert.equal(await pulse.getAttribute('data-beacon-pulse'),'1');
+  }
+  await touch(p,'[data-route-power="lamp"]');
+  assert.equal(await lamp.textContent(),'2 / 3');
+  assert.equal(await pulse.getAttribute('data-beacon-pulse'),'2');
+  assert.equal(await p.locator('[data-next-pulse]').count(),0);
+  assert.match(await p.locator('[data-route-power="lamp"]').textContent(),/\+1 luz/);
+  if(process.env.QA_OUT) await p.screenshot({path:path.join(process.env.QA_OUT,'beacon-plan-'+guide+'.png')});
+  await touch(p,'[data-route-power="'+(guide==='captive'?'lamp':'bridge')+'"]');
+  assert.equal(await lamp.textContent(),'3 / 3');
+  const result=p.locator('[data-beacon-result]');
+  assert.equal(await result.getAttribute('data-beacon-result'),guide==='captive'?'silent':'reply');
+  assert.match(await result.textContent(),guide==='captive'?/Sin respuesta/:/Rompiente Este/);
+  assert.equal(await p.locator('[data-route-power]').count(),0);
+  await aboveFold(p,'[data-go="restart"]');
+  if(process.env.QA_OUT) await p.screenshot({path:path.join(process.env.QA_OUT,'beacon-end-'+guide+'.png')});
+}
 async function tidalPost(p,rescued,guide,catchFirst=false){
   const next=p.locator('[data-go="refuge"]');
   assert.equal(await next.count(),1,'The completed chapter offers an optional playable Chapter 2 opening.');
@@ -91,6 +130,7 @@ async function tidalPost(p,rescued,guide,catchFirst=false){
   assert.match(await p.locator('[data-tidal-end]').textContent(),/Baliza Norte/);
   assert.equal(await p.locator('[data-watch-tile]').count(),0);
   await aboveFold(p,'[data-go="restart"]');
+  await beacon(p,guide);
 }
 async function cross(p,history,firstSkiff=false,rescued=true){
   const special={

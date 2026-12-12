@@ -257,3 +257,22 @@ blockquote{border-left:2px solid #d0a876;color:#d7d4be;margin:.88rem 0 1.15rem;p
 .tidal-end [data-tidal-end]{margin:12px 0;color:#dfdbb9;font-size:.9rem;line-height:1.35}
 .tidal-end b{color:#d3ebaf}
 @media(max-width:740px){.refuge-art{min-height:0}.refuge-drawing{max-height:134px}}
+.beacon h1{font-size:clamp(34px,5vw,71px)}
+.beacon-art{position:relative;display:grid;place-items:center;min-height:180px;background:#1a3033;padding:10px}
+.beacon-drawing{width:100%;height:auto;max-height:300px;object-fit:contain}
+.beacon[data-lit=true] .beacon-art::after{content:"";position:absolute;inset:10px;pointer-events:none;background:#f1d58f6e;clip-path:polygon(45% 21%,100% 44%,100% 73%,45% 25%)}
+.beacon-telemetry{display:grid;gap:6px;margin:9px 0;padding:7px 8px;border:1px solid #638077;background:#192d29;color:#d7dfba;font:700 .72rem ui-monospace,monospace}
+.beacon-telemetry [data-beacon-pulse]{color:#efd393}
+.beacon-telemetry div{display:flex;justify-content:space-between;gap:6px}
+.beacon-instruction,.beacon-result p{font-size:.84rem;line-height:1.35;color:#e3ddc8;margin:0 0 10px}
+.beacon-routes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.beacon-routes button{min-height:60px;padding:7px}
+.beacon-routes b,.beacon-routes small{display:block}
+.beacon-routes b{font-size:.8rem}
+.beacon-routes small{margin-top:5px;font-size:.72rem;color:var(--quiet)}
+.beacon-result{margin:0 0 12px;padding:8px 10px;background:#24372c;border-left:3px solid #a9cd88}
+.beacon-result[data-beacon-result=missed]{border-color:#e2af7b}
+.beacon-result b{font-size:.85rem;color:#e2e8c1}
+.beacon-result p{margin:5px 0 0}
+@media(max-width:740px){.beacon-art{min-height:0}.beacon-drawing{max-height:134px}}
+.beacon-telemetry [data-next-pulse]{font:700 .66rem ui-monospace,monospace;color:#c7cfad}

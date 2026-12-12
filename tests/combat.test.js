@@ -197,3 +197,31 @@ test('the tidal post telegraphs the next beam and each companion opens a differe
   assert.ok(watch.play(captive,'tile',2));
   assert.equal(captive.done,true);
 });
+
+test('the beacon rewards planning the tablet bypass for the weak pulse, not simply having it', () => {
+  const B=game.beacon;
+  assert.ok(B,'Baliza Norte needs playable power routing');
+  const dual=B.start(true), plain=B.start(false), early=B.start(true);
+  assert.equal(B.power(dual),2);
+  assert.equal(B.power(dual,1),1,'future supply is announced by the same model');
+  assert.equal(B.can(plain,'bridge'),false);
+  assert.equal(B.play(plain,'bridge'),false);
+  assert.equal(plain.turn,0);
+  assert.ok(B.play(dual,'lamp'));
+  assert.equal(dual.lamp,2);
+  assert.equal(B.power(dual),1);
+  assert.equal(B.result(dual),null);
+  assert.ok(B.play(dual,'bridge'));
+  assert.equal(dual.lamp,3);
+  assert.equal(B.result(dual),'reply');
+  assert.equal(B.play(dual,'lamp'),false);
+  assert.ok(B.play(plain,'lamp'));
+  assert.ok(B.play(plain,'lamp'));
+  assert.equal(B.result(plain),'silent');
+  assert.ok(B.play(early,'bridge'));
+  assert.equal(early.lamp,1);
+  assert.equal(B.can(early,'bridge'),false);
+  assert.ok(B.play(early,'lamp'));
+  assert.equal(early.lamp,2);
+  assert.equal(B.result(early),'missed');
+});

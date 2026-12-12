@@ -74,6 +74,8 @@
       pierEnd();
     } else if(phase==='refuge'){
       refuge();
+    } else if(phase==='beacon'){
+      beacon();
     } else if(phase==='lookout'){
       lookout();
     } else if(phase==='crossing'){
@@ -181,7 +183,7 @@
     }).join('')+'</div>';
     host.innerHTML='<section class="lookout"><header class="encounter"><div>'+
       header('CAPÍTULO 02 / '+G.units[guide].name,done?'Archivo abierto':'Cruzar el patio')+'</div><span class="watch-guide">'+svg(guide,'guide-portrait')+'</span></header>'+
-      (done?'<div class="tidal-end"><div class="refuge-art">'+svg('refuge','refuge-drawing')+'</div><p data-tidal-end><b>Baliza Norte</b><br>La tablilla marca la próxima parada de tu hermana.</p>'+restart+'</div>':
+      (done?'<div class="tidal-end"><div class="refuge-art">'+svg('refuge','refuge-drawing')+'</div><p data-tidal-end><b>Baliza Norte</b><br>La tablilla muestra la derivación de la baliza.</p><button class="primary" data-go="beacon">Llegar a la baliza <span>→</span></button>'+chapterReturn+'</div>':
         '<p class="watch-forecast">'+(caught?'Patio bajo vigilancia':'Próximo foco: '+court[light])+'</p>'+board+
         '<div class="watch-status" role="status">'+status+'</div>'+
         (caught?'<button class="primary" data-watch-retry="1">Reintentar el cruce <span>↺</span></button><button class="quiet chapter-return" data-go="refuge">Cambiar de guía</button>':
@@ -189,6 +191,24 @@
           '<button class="quiet" data-watch-talent="1" '+(G.lookout.can(state,'talent')?'':'disabled')+'>'+
           (shroud?'Paso cubierto':spent?'Ayuda usada':talents[guide].label)+'</button></div>'))+
       '</section>';
+  }
+  function beacon(){
+    const s=departure.beacon, power=G.beacon.power(s), next=G.beacon.power(s,1), outcome=G.beacon.result(s);
+    const stories={
+      missed:['Sin luz al llegar la ola','La barca se aparta de los bajos. La baliza quedó a oscuras.'],
+      silent:['Barca guiada · Sin respuesta','La barca cruza el canal. La frecuencia queda en silencio.'],
+      reply:['Barca guiada · Mensaje recibido','«Rompiente Este», dice tu hermana antes de que se corte la señal.']
+    };
+    host.innerHTML='<section class="story beacon" data-lit="'+(s.lamp===G.beacon.goal)+'"><div class="beacon-art">'+svg('beacon','beacon-drawing')+'</div><article>'+
+      header('CAPÍTULO 02 / ESTACIÓN COSTERA','Baliza Norte')+
+      '<div class="beacon-telemetry"><div><b data-beacon-pulse="'+Math.min(2,s.turn+1)+'">'+(outcome?'PULSO 2 / 2':'PULSO '+(s.turn+1)+' / 2 · '+power+' de carga')+'</b>'+(next?'<small data-next-pulse>Luego: '+next+'</small>':'')+'</div>'+
+      '<div><span>Faro <b data-lamp>'+s.lamp+' / '+G.beacon.goal+'</b></span><span>Radio <b>'+(s.heard?'Activa':'Apagada')+'</b></span></div></div>'+
+      (outcome?'<div class="beacon-result" data-beacon-result="'+outcome+'"><b>'+stories[outcome][0]+'</b><p>'+stories[outcome][1]+'</p></div>'+
+        (outcome==='missed'?'<button class="primary" data-beacon-retry="1">Reintentar señal <span>↺</span></button>'+chapterReturn:restart):
+        '<p class="beacon-instruction">Guía la barca: 3 de luz antes de la ola. La tablilla permite derivar una vez.</p>'+
+        '<div class="beacon-routes"><button data-route-power="lamp"><b>Enviar al faro</b><small>+'+power+' luz</small></button>'+
+        '<button data-route-power="bridge" '+(G.beacon.can(s,'bridge')?'':'disabled')+'><b>Derivar con tablilla</b><small>'+(s.tablet?'+1 luz · oír radio':'Derivación usada')+'</small></button></div>')+
+      '</article></section>';
   }
   function battle(){
     const pier=game.stage==='pier';
@@ -339,7 +359,20 @@
       const state=departure.lookout, kind=d.watchTile!=null?'tile':d.watchWait?'wait':'talent';
       if(!G.lookout.play(state,kind,Number(d.watchTile)))return;
       note(state.caught?104:231);
-      redrawFocus(state.done?'[data-go="restart"]':state.caught?'[data-watch-retry]':'[data-watch-tile]:not([disabled])');
+      redrawFocus(state.done?'[data-go="beacon"]':state.caught?'[data-watch-retry]':'[data-watch-tile]:not([disabled])');
+    }
+    else if(d.go==='beacon'&&phase==='lookout'&&departure.lookout.done){
+      departure.beacon=G.beacon.start(true);
+      phase='beacon'; redrawFocus('[data-route-power="lamp"]'); window.scrollTo(0,0);
+    }
+    else if(d.beaconRetry&&phase==='beacon'&&G.beacon.result(departure.beacon)==='missed'){
+      departure.beacon=G.beacon.start(true); redrawFocus('[data-route-power="lamp"]');
+    }
+    else if(d.routePower&&phase==='beacon'){
+      if(!G.beacon.play(departure.beacon,d.routePower))return;
+      const outcome=G.beacon.result(departure.beacon);
+      note(outcome==='missed'?104:outcome==='reply'?352:232);
+      redrawFocus(outcome==='missed'?'[data-beacon-retry]':outcome?'[data-go="restart"]':'[data-route-power="lamp"]');
     }
     else if(d.go==='freight'&&departure?.done&&departure.route==='train'){
       Object.assign(departure,{knockCount:0,knockMiss:false,knockClue:false});
