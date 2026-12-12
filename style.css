@@ -176,3 +176,26 @@ blockquote{border-left:2px solid #d0a876;color:#d7d4be;margin:.88rem 0 1.15rem;p
 @media(max-width:365px){
  .pier-combat .battle-message.has-result{max-height:29px}
 }
+.evac{background:linear-gradient(125deg,#20352e,#15251f)}
+.evac h1{font-size:clamp(34px,5vw,67px)}
+.evac-plan{display:grid;align-content:center;padding:clamp(9px,2vw,24px);background:#19302c;border-right:1px solid #3c5447}
+.evac-map{position:relative;isolation:isolate;width:100%;aspect-ratio:360/140}
+.evac-floor,.evac-lines{width:100%;height:100%;display:block}
+.evac-lines{position:absolute;inset:0;pointer-events:none}
+.evac-lines path{fill:none;stroke:#e6c382;stroke-width:3;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:3 4}
+.evac-map[data-arrived=true] .evac-lines path{stroke:#bce598;stroke-dasharray:none}
+.evac-party{position:absolute;left:50%;top:74%;transform:translate(-50%,-50%);display:grid;place-items:center;min-width:24px;min-height:24px;border-radius:50%;background:#c9a974;color:#1b2923;border:2px solid #f1d7a4;box-shadow:0 0 0 2px #1a2e28;font:800 .78rem ui-monospace,monospace}
+.evac-party[data-party=canal],.evac-party[data-party=customs]{top:37%;background:#bce598;border-color:#def1bd}
+.evac-party[data-party=canal]{left:14.44%}
+.evac-party[data-party=customs]{left:85.56%}
+.evac-roster{display:flex;align-items:center;gap:8px;min-height:34px;margin:9px 0;color:#d4d7bd;font-size:.83rem}
+.evac-guide{width:34px;height:30px;object-fit:contain;flex:none}
+.evac-exits{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin:0 0 8px}
+.evac-exits button{padding:7px 10px;min-height:54px}
+.evac-exits b,.evac-exits small{display:block}
+.evac-exits b{font-size:.89rem}
+.evac-exits small{font-size:.72rem;color:var(--quiet);margin-top:3px}
+.evac-stamp{margin:0 0 12px;padding:8px 11px;background:#213a2e;border-left:3px solid #a9cd88}
+.evac-stamp b{font:800 .84rem ui-monospace,monospace;color:#d3ebaf}
+.evac-stamp p{margin:4px 0 0;color:#e5dfc7;font-size:.8rem;line-height:1.35}
+@media(max-width:740px){.evac-plan{border-right:0;border-bottom:1px solid #3c5447}}

@@ -35,7 +35,50 @@ async function aboveFold(page, selector) {
   const box=await page.locator(selector).boundingBox({timeout:3000});
   assert.ok(box && box.y+box.height<=568,selector+' must fit on 320×568: '+JSON.stringify(box));
 }
-async function ending(p,expected,route,rescued=false,pierPlan='protect') {
+async function evacuate(p,rescued,side,guide){
+  assert.equal(await p.locator('[data-go="evac"]').count(),1,'Protecting the station opens a playable evacuation.');
+  assert.equal(await p.locator('[data-go="evac"]').evaluate(el=>el===document.activeElement),true);
+  await aboveFold(p,'[data-go="evac"]');
+  await touch(p,'[data-go="evac"]');
+  assert.match(await p.locator('.evac h1').textContent(),/Última salida/);
+  const plan=p.locator('.evac-map img');
+  await plan.evaluate(img=>img.decode());
+  assert.ok(await plan.evaluate(img=>img.naturalWidth>0));
+  const party=p.locator('[data-party]');
+  const start=await party.boundingBox();
+  assert.equal(await party.getAttribute('data-party'),'platform');
+  assert.ok((await p.locator('.evac-roster').textContent()).startsWith(guide||(rescued?'Lumbre':'Ascua')));
+  assert.equal(await p.locator('[data-evac-help]').count(),0);
+  assert.ok(await p.locator('[data-escort]').isDisabled());
+  const other=side==='canal'?'customs':'canal', pick=x=>'[data-exit="'+x+'"]';
+  await touch(p,pick(other));
+  assert.equal(await p.locator('.evac-map').getAttribute('data-path'),other);
+  assert.equal(await party.getAttribute('data-party'),'platform');
+  const preview=p.locator('.evac-lines path');
+  const priorPath=await preview.getAttribute('d');
+  await touch(p,pick(side));
+  assert.notEqual(await preview.getAttribute('d'),priorPath,'The highlighted corridor changes before committing.');
+  const previewStroke=await preview.evaluate(el=>getComputedStyle(el).stroke);
+  assert.equal(await p.locator(pick(side)).getAttribute('aria-pressed'),'true');
+  assert.equal(await p.locator('.evac-map').getAttribute('data-path'),side);
+  assert.equal(await p.locator('[data-evac-help]').count(),0);
+  await aboveFold(p,'[data-escort]');
+  if(process.env.QA_OUT) await p.screenshot({path:path.join(process.env.QA_OUT,'evac-plan-'+side+'.png')});
+  await touch(p,'[data-escort]');
+  assert.equal(await party.getAttribute('data-party'),side);
+  assert.notEqual(await preview.evaluate(el=>getComputedStyle(el).stroke),previewStroke,'A completed corridor switches from preview to safe.');
+  assert.match(await p.locator('.evac-roster').textContent(),side==='canal'?/por el canal/:/por la aduana/);
+  const end=await party.boundingBox();
+  assert.ok(Math.abs(start.x-end.x)>50,'Party visibly moved to the selected exit.');
+  assert.match(await p.locator('.evac h1').textContent(),/Seis a salvo/);
+  assert.match(await p.locator('[data-evac-help]').textContent(),side==='canal'?/Botiquín a salvo/:/Registro recuperado/);
+  assert.match(await p.locator('[data-evac-help]').textContent(),side==='canal'?/rezagados/:/Barca 17/);
+  assert.equal(await p.locator(pick(side)).count(),0);
+  assert.equal(await p.locator('[data-go="pier"],[data-go="freight"]').count(),0);
+  assert.equal(await p.locator('[data-go="restart"]').evaluate(el=>el===document.activeElement),true);
+  if(process.env.QA_OUT) await p.screenshot({path:path.join(process.env.QA_OUT,'evac-end-'+side+'.png')});
+}
+async function ending(p,expected,route,rescued=false,pierPlan='protect',exit=rescued?'canal':'customs',guide) {
   await touch(p,'[data-go="ending"]');
   assert.match(await p.locator('.epilogue h1').textContent(),expected);
   if(route){
@@ -61,7 +104,7 @@ async function ending(p,expected,route,rescued=false,pierPlan='protect') {
     assert.equal(await p.locator('[data-finale]').getAttribute('data-finale'),route);
     assert.match(await p.locator('[data-finale]').textContent(),route==='train'?/Subiste al tren/:/Andén protegido/);
     assert.match(await p.locator('.signal-board .green').textContent(),route==='train'?/Vía de servicio/:/Barrera cerrada/);
-    assert.match(await p.locator('[data-finale] .lede').textContent(),rescued?/Lumbre (sube|escolta)/:/cierre de Lumbre|desagüe/);
+    assert.match(await p.locator('[data-finale] .lede').textContent(),rescued?/Lumbre (sube|reúne)/:/cierre de Lumbre|Seis rezagados esperan/);
     assert.equal(await p.locator('[data-destination]').count(),0);
     if(route==='train'){
       assert.equal(await p.locator('[data-go="freight"]').count(),1,'Boarding opens the playable freight-car scene.');
@@ -137,6 +180,7 @@ async function ending(p,expected,route,rescued=false,pierPlan='protect') {
       if(process.env.QA_OUT) await p.screenshot({path:path.join(process.env.QA_OUT,'pier-'+pierPlan+'-'+(rescued?'rescued':'empty')+'.png')});
 
     }
+    if(route==='station') await evacuate(p,rescued,exit,guide);
     await aboveFold(p,'[data-go="restart"]');
     if(process.env.QA_OUT) await p.screenshot({path:path.join(process.env.QA_OUT,route+'-'+(rescued?'rescue':'empty')+'.png')});
   }else assert.equal(await p.locator('[data-destination]').count(),0);
@@ -226,6 +270,15 @@ async function empty(p){
     await ending(p,/Un asiento vacío/,'train');
 
     await intro(p,'signal');
+    for(let i=0;i<5;i++){
+      if(await p.locator('[data-actor="0"]').isEnabled()) await order(p,'cut',1);
+      await order(p,'anchor',0); await commit(p);
+    }
+    assert.equal(await p.locator('[data-unit="coal"].down').count(),1);
+    assert.equal(await p.locator('[data-unit="mist"].up').count(),1);
+    await ending(p,/Un asiento vacío/,'station',false,'protect','customs','Bruma');
+
+    await intro(p,'signal');
     for(let i=0;i<20 && await p.locator('[data-go="ending"]').count()===0;i++){
       if(await p.locator('[data-actor="0"]').isEnabled()) await order(p,'guard');
       if(await p.locator('[data-actor="1"]').isEnabled()){
@@ -260,8 +313,12 @@ async function empty(p){
     await local.setContent(await fs.readFile(path.join(root,'dist','marea-ciega.html'),'utf8'),{waitUntil:'load'});
     await rescue(local);
     await ending(local,/Dos golpes/,'train',true);
+    await rescue(local);
+    await ending(local,/Dos golpes/,'station',true,'protect','customs');
+    await empty(local);
+    await ending(local,/Un asiento vacío/,'station',false,'protect','canal');
     assert.deepEqual(offlineRequests.filter(x=>/^https?:/.test(x)),[]);
     assert.deepEqual(offlineErrors,[]);
-    console.log('PASS WebKit touch emulation 320×568: station and freight endings; pier goal under fire, after clearing enemies, and on defeat, restart, opt-in audio, zero storage; offline through pier escape (zero HTTP requests).');
+    console.log('PASS WebKit touch emulation 320×568: both station routes with both histories and Bruma as sole survivor, freight puzzle, pier after clear and under fire, defeat, restart, opt-in audio, zero storage; exact offline through both branches (zero HTTP requests).');
   } finally {await wk.close();server.close();}
 })().catch(err=>{console.error(err); server.close(); process.exitCode=1;});

@@ -17,11 +17,18 @@
       rescue:'Lumbre sube contigo. Golpea dos veces la puerta del siguiente vagón.',
       empty:'Llevas el cierre de Lumbre. El siguiente vagón va precintado.'},
     station:{label:'Proteger el andén',work:'Bajar la barrera',circuit:'Andén de carga',done:'Andén protegido',
-      rescue:'La verja cubre la salida y Lumbre escolta a los rezagados.',
-      empty:'Cierras la verja sobre el carril del Vigía. Los rezagados salen por el desagüe.'}
+      rescue:'Lumbre reúne a seis rezagados detrás de la verja.',
+      empty:'Seis rezagados esperan detrás de la verja.'}
   };
   const knocks=['short','long'];
   const freightEntrance='<button class="primary" data-go="freight">Ir al postigo <span>→</span></button>';
+  const evacEntrance='<button class="primary" data-go="evac">Guiar a los rezagados <span>→</span></button>';
+  const exits={
+    canal:{name:'Canal',via:'el canal',item:'Botiquín',saved:'Botiquín a salvo',effect:'Ya hay vendas para los rezagados.',
+      line:'M180 104 V76 H52 V52'},
+    customs:{name:'Aduana',via:'la aduana',item:'Registro de salidas',saved:'Registro recuperado',effect:'Barca 17 · Firma de tu hermana.',
+      line:'M180 104 V76 H308 V52'}
+  };
   const restart='<button class="primary" data-go="restart">Volver a la estación <span>↺</span></button>';
   const hints={
     drain:'Lumbre comienza con 27 / 34 PV. Bruma llega con 1 pulso.',
@@ -50,6 +57,8 @@
         '<div class="routes"><button data-route="drain"><b>Desagüe</b><small>'+hints.drain+'</small></button><button data-route="signal"><b>Cabina de señales</b><small>'+hints.signal+'</small></button></div></article></section>';
     } else if(phase==='pier-end'){
       pierEnd();
+    } else if(phase==='evac'){
+      evacuation();
     } else if(phase==='freight'){
       freight();
     } else if(departure){
@@ -66,7 +75,7 @@
     const lockLabel={free:'Sin apoyo',held:'Lo sujeta Lumbre',wedged:'Calzado'}[interlock];
     host.innerHTML='<section class="story epilogue departure"><div class="hero-scene departure-scene">'+(rescued?svg('captive','hero-ending'):'')+
       '<div class="signal-board" aria-label="Panel de señales"><span'+(done&&route==='train'?' class="green"':'')+'>'+ (done&&route==='train'?'Vía de servicio':'Vía principal') +'</span><span'+(done&&route==='station'?' class="green"':'')+'>Barrera '+(done&&route==='station'?'cerrada':'abierta')+'</span></div><span class="plate">ESTACIÓN 07 / CONTROL MANUAL</span></div><article>'+
-      (done?'<div class="departure-finale" data-finale="'+route+'">'+header(destination.circuit,destination.done)+'<p class="lede">'+destination[outcome]+'</p>'+(route==='train'?freightEntrance:restart)+'</div>':
+      (done?'<div class="departure-finale" data-finale="'+route+'">'+header(destination.circuit,destination.done)+'<p class="lede">'+destination[outcome]+'</p>'+(route==='train'?freightEntrance:evacEntrance)+'</div>':
         header(ending.label,ending.head)+'<p class="lede">'+ending.body+'</p>'+
         '<div class="destinations" role="group" aria-label="Destino">'+Object.entries(destinations).map(([id,item])=>
           '<button data-destination="'+id+'" aria-pressed="'+(route===id)+'">'+item.label+'</button>').join('')+'</div>'+
@@ -74,6 +83,23 @@
           (interlock==='free'?'<button data-wedge="1">Calzar contrapeso</button>':'')+
           '<button class="primary" data-work="'+route+'" '+(interlock==='free'?'disabled':'')+'>'+destination.work+' <span>→</span></button></div>':'')
       )+'</article></section>';
+  }
+  function evacuation(){
+    const {outcome,evacPath,evacDone}=departure, exit=exits[evacPath], rescued=outcome==='rescue';
+    const guideId=rescued?'captive':game.allies.find(alive).id;
+    const guide=G.units[guideId].name;
+    host.innerHTML='<section class="story evac"><div class="evac-plan">'+
+      '<div class="evac-map" data-path="'+evacPath+'" data-arrived="'+evacDone+'" aria-hidden="true">'+svg('evac','evac-floor')+
+        '<svg class="evac-lines" viewBox="0 0 360 140">'+(exit?'<path d="'+exit.line+'"/>':'')+'</svg>'+
+        '<span class="evac-party" data-party="'+(evacDone?evacPath:'platform')+'">6</span>'+
+      '</div></div><article>'+
+      header('ANDÉN CERRADO',evacDone?'Seis a salvo':'Última salida')+
+      '<p class="evac-roster">'+svg(guideId,'evac-guide')+'<span>'+guide+(evacDone?' guio al grupo por ':' guía a seis rezagados.')+(evacDone?exit.via+'.':'')+'</span></p>'+
+      (evacDone?'<div class="evac-stamp" data-evac-help><b>'+exit.saved+'</b><p>'+exit.effect+'</p></div>'+restart:
+        '<div class="evac-exits" role="group" aria-label="Rutas de evacuación">'+Object.entries(exits).map(([id,path])=>
+          '<button data-exit="'+id+'" aria-pressed="'+(evacPath===id)+'"><b>'+path.name+'</b><small>'+path.item+'</small></button>').join('')+'</div>'+
+        '<button class="primary" data-escort="1" '+(exit?'':'disabled')+'>Evacuar <span>→</span></button>')+
+      '</article></section>';
   }
   function freight(){
     const {outcome,knockCount,knockMiss,knockClue}=departure;
@@ -187,7 +213,17 @@
       departure.interlock='wedged'; note(155); redrawFocus('[data-work]');
     }
     else if(d.work&&departure?.route===d.work&&!departure.done&&departure.interlock!=='free'){
-      departure.done=true; note(294); note(392,.12); redrawFocus(d.work==='train'?'[data-go="freight"]':'[data-go="restart"]');
+      departure.done=true; note(294); note(392,.12); redrawFocus(d.work==='train'?'[data-go="freight"]':'[data-go="evac"]');
+    }
+    else if(d.go==='evac'&&phase==='epilogue'&&departure?.done&&departure.route==='station'){
+      departure.evacPath=''; departure.evacDone=false;
+      phase='evac'; redrawFocus('[data-exit]'); window.scrollTo(0,0);
+    }
+    else if(d.exit&&phase==='evac'&&!departure.evacDone&&Object.hasOwn(exits,d.exit)){
+      departure.evacPath=d.exit; note(196); redrawFocus('[data-exit="'+d.exit+'"]');
+    }
+    else if(d.escort&&phase==='evac'&&departure.evacPath&&!departure.evacDone){
+      departure.evacDone=true; note(233); note(311,.14); redrawFocus('[data-go="restart"]');
     }
     else if(d.go==='pier'&&phase==='freight'&&departure.knockCount===knocks.length){
       game=G.startPier(departure.outcome==='rescue');
