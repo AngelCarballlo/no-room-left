@@ -47,8 +47,8 @@
   const court=['Pasillo','Patio alto','Archivo','Soportal','Patio','Reja','Refugio','Rampa','Cobertizo'];
   const restart='<button class="primary" data-go="restart">Volver a la estación <span>↺</span></button>';
   const hints={
-    drain:'Lumbre comienza con 27 / 34 PV. Bruma llega con 1 pulso.',
-    signal:'Bruma puede gastar la carga de cabina para aflojar sin herir.'
+    drain:'Lumbre ya está herida. Un Tajo y cede la cadena.',
+    signal:'Descarga sin herir: 3 pulsos de Bruma · turno 1.'
   };
   const svg=(id,cls='')=>'<img class="'+cls+'" src="'+(globalThis.MAREA_ART?.[id]||'art/'+id+'.svg')+'" alt="" draggable="false">';
   const bar=u=>'<progress class="meter" aria-hidden="true" value="'+u.hp+'" max="'+u.max+'"></progress>';
@@ -368,7 +368,9 @@
     showing=false;
     lastEvents=[];
   }
+  const beforeFirstTurn=()=>phase==='battle'&&game&&!game.stage&&game.turn===1;
   function battle(){
+    const scouting=beforeFirstTurn();
     const pier=game.stage==='pier', shore=game.stage==='shore', bank=game.stage==='bank';
     const visibleOrders=pending?plan.map((step,i)=>i===actor?null:step):plan;
     const projected=G.result(game)?null:G.forecast(game,visibleOrders);
@@ -389,8 +391,10 @@
       !!selectedSkill.ally===ally&&G.can(game,actor,pending,i)?i:null;
     const turn=String(game.turn).padStart(2,'0');
     host.innerHTML='<section class="combat'+(pier?' pier-combat':shore?' shore-combat':bank?' bank-combat':' station-combat')+'"><header class="encounter"><div><p class="eyebrow">'+
-      (pier?'TURNO '+turn+' / '+objective:shore?'CAPÍTULO 02 / COSTA':bank?'CAPÍTULO 02 / RETIRADA':'EST. 07 / '+routeName)+'</p><h1>'+(pier?'Muelle 04':shore?(game.route==='east'?'Rompiente Este':'Costa baja'):bank?'Ribera':'Vía de carga')+'</h1></div>'+
+      (pier?'TURNO '+turn+' / '+objective:shore?'CAPÍTULO 02 / COSTA':bank?'CAPÍTULO 02 / RETIRADA':
+        scouting?routeName+' / TURNO '+turn:'EST. 07 / '+routeName)+'</p><h1>'+(pier?'Muelle 04':shore?(game.route==='east'?'Rompiente Este':'Costa baja'):bank?'Ribera':'Vía de carga')+'</h1></div>'+
       (pier?'<span class="turn crane" data-grua aria-label="Progreso de la grúa">Grúa <b>'+game.progress+' / '+G.craneGoal+'</b></span>':
+        scouting?'<button class="quiet to-gate" data-go="yard-return" aria-label="Volver a la reja">← La reja</button>':
         '<span class="turn">Turno <b>'+turn+'</b></span>')+'</header>'+
       '<div class="arena" aria-label="'+(pier?'Muelle con dos compañeros y dos rivales':shore?'Costa con dos compañeros y dos rivales':bank?'Ribera con dos salidas':'Andén con dos compañeros y dos rivales')+'">'+
         '<span class="field-mark">'+(pier?'GRÚA 6 / REMOLCADOR':shore?'BAJAMAR':bank?'EMBARCADERO / ESCALERA':'P-03 / 07')+'</span>'+chainLink(chain)+position(game.foes[0],'far-left','',arenaTarget(0,false))+
@@ -518,6 +522,11 @@
       stopFeedback();
     }
     if(d.go==='yard') { phase='yard'; note(196); drawKeyboardFocus('[data-clue]',keyboard); }
+    else if(d.go==='yard-return'&&beforeFirstTurn()){
+      const from=selectedRoute;
+      phase='yard'; selectedRoute=''; game=null; plan=[]; pending='';
+      redrawFocus('[data-route="'+from+'"]',keyboard,true);
+    }
     else if(d.go==='restart'){
       if(!departure){restartRun();return;}
       if(restartDialog.open)return;

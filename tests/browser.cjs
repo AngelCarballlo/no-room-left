@@ -35,6 +35,51 @@ async function aboveFold(page, selector) {
   const box=await page.locator(selector).boundingBox({timeout:3000});
   assert.ok(box && box.y+box.height<=568,selector+' must fit on 320×568: '+JSON.stringify(box));
 }
+async function openingPreflight(p,keyOnly=false){
+  const back='[data-go="yard-return"]', clue='[data-clue]', drain='[data-route="drain"]', cabin='[data-route="signal"]';
+  const press=keyOnly?async selector=>{
+    for(let i=0;i<30;i++){
+      const focus=p.locator(selector);
+      if(await focus.count()&&await focus.evaluate(el=>el===document.activeElement)){
+        await p.keyboard.press('Enter');
+        return;
+      }
+      await p.keyboard.press('Tab');
+    }
+    assert.fail('Not reachable using Tab: '+selector);
+  }:selector=>touch(p,selector);
+  await press('[data-go="yard"]'); await press(clue); await press(drain);
+  assert.equal(await p.locator('[data-unit="captive"] .meter').getAttribute('value'),'27');
+  assert.match(await p.locator('[data-skill="unhook"]').textContent(),/16 PV/);
+  const backButton=p.locator(back);
+  assert.equal(await backButton.count(),1,'Before playing any turn players can inspect then choose the other entry without resetting.');
+  await aboveFold(p,back);
+  assert.ok((await backButton.boundingBox()).height>=44);
+  await press('[data-skill="cut"]'); await press('[data-target="1"]');
+  await press('[data-skill="anchor"]');
+  assert.equal(await p.locator('[data-target]').count(),2,'Leave with one queued order and another pending.');
+  await press(back);
+  assert.equal(await p.locator(clue).getAttribute('aria-pressed'),'true');
+  assert.match(await p.locator('blockquote').textContent(),/abre el cierre/);
+  assert.equal(await p.locator(drain).evaluate(el=>el===document.activeElement),true);
+  assert.match(await p.locator(drain).textContent(),/Tajo/);
+  assert.match(await p.locator(cabin).textContent(),/3 pulsos.*turno 1/i);
+  await aboveFold(p,cabin);
+  if(!keyOnly&&process.env.QA_OUT) await p.screenshot({path:path.join(process.env.QA_OUT,'opening-approaches.png')});
+  await press(cabin);
+  assert.equal(await p.locator('[data-unit="captive"] .meter').getAttribute('value'),'34');
+  assert.equal(await p.locator('[data-chain-plan]').count(),0,'The drain plan cannot leak into the cabin.');
+  assert.ok(await p.locator('[data-commit]').isDisabled());
+  assert.equal(await p.locator('[data-target]').count(),0);
+  if(!keyOnly&&process.env.QA_OUT) await p.screenshot({path:path.join(process.env.QA_OUT,'opening-preflight.png')});
+  await press('[data-skill="cut"]'); await press('[data-target="0"]'); await press('[data-skill="ground"]');
+  await aboveFold(p,'[data-commit]');
+  if(keyOnly){await press('[data-commit]');await p.waitForTimeout(110);}else await commit(p);
+  assert.equal(await backButton.count(),0,'The first real attack locks the route.');
+  assert.equal(await p.locator('[data-chain-state]').getAttribute('data-chain-state'),'loose');
+  assert.equal(await p.locator('[data-unit="coal"] .meter').getAttribute('value'),'18');
+  console.log('PASS opening approach reconsideration:',keyOnly?'Tab/Enter':'trusted touch','before a turn only; order/clue checks');
+}
 async function protectRun(p){
   const opener=p.locator('[data-go="restart"]'), dialog=p.getByRole('dialog',{name:'¿Volver a la estación?'});
   const cancel=p.getByRole('button',{name:'Seguir jugando'});
@@ -1064,7 +1109,8 @@ async function decisiveTouch(p){
     const keyboard=await wk.newContext({...devices['iPhone 13'], viewport:{width:320,height:568},
       screen:{width:320,height:568}, deviceScaleFactor:1, reducedMotion:'reduce'});
     const keys=await keyboard.newPage();
-    await keys.goto(url()); await keyRescuePier(keys);
+    await keys.goto(url()); await openingPreflight(keys,true);
+    await keys.reload(); await keyRescuePier(keys);
     await keys.reload(); await lateKeys(keys,false);
     await keys.setViewportSize({width:320,height:568}); await keys.reload(); await lateKeys(keys,true);
     await keyboard.close();
@@ -1072,7 +1118,8 @@ async function decisiveTouch(p){
     const testCabin=await wk.newContext({...devices['iPhone 13'], viewport:{width:320,height:568},
       screen:{width:320,height:568}, deviceScaleFactor:1, reducedMotion:'reduce'});
     const cabinPage=await testCabin.newPage(); await cabinPage.goto(url());
-    await firstKnockdown(cabinPage,false);
+    await openingPreflight(cabinPage);
+    await cabinPage.reload(); await firstKnockdown(cabinPage,false);
     await cabinPage.reload(); await firstKnockdown(cabinPage,true);
     await cabinPage.reload(); await rescueGrounded(cabinPage);
     await ending(cabinPage,/Dos golpes/,'train',true,'handoff');

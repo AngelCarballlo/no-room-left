@@ -45,6 +45,7 @@ blockquote{border-left:2px solid #d0a876;color:#d7d4be;margin:.88rem 0 1.15rem;p
 .encounter{grid-column:1/-1;display:flex;align-items:end;justify-content:space-between;padding:1px 2px 10px}
 .encounter .eyebrow{font-size:10px;margin-bottom:3px}
 .encounter h1{font-size:clamp(37px,5.5vw,63px)}
+.to-gate{min-height:44px;white-space:nowrap}
 .turn{color:#d8dbc1;font:600 12px ui-monospace,monospace;letter-spacing:.08em}
 .turn b{color:var(--straw);font-size:2em;font-family:Georgia,serif;font-weight:400}
 .arena{position:relative;isolation:isolate;width:100%;height:clamp(290px,44vw,435px);background:#283e35 url(art/arena.svg) 50% 62%/cover;border:1px solid #607268;overflow:hidden;grid-column:1}
@@ -112,6 +113,10 @@ blockquote{border-left:2px solid #d0a876;color:#d7d4be;margin:.88rem 0 1.15rem;p
 @media(max-width:365px){
   #game{padding:8px}
   .mast{height:45px;padding:4px 9px;gap:8px}
+  .yard .hero-scene{height:125px}
+  .yard .lede{margin:.65rem 0}
+  .yard blockquote{margin:.55rem 0 .65rem}
+  .yard [data-clue]{min-height:44px}
   .encounter{padding:1px 1px 7px}
   .encounter h1{font-size:34px}
   .arena{height:185px}
