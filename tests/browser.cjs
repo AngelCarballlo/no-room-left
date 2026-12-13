@@ -332,6 +332,11 @@ async function spool(p,reply,rescued,choice=reply&&process.env.QA_PRIVATE_RADIO!
   }else{
     await order(p,'cut',side); await order(p,'ward'); await commit(p);
     assert.equal(await p.locator('[data-unit="'+guard+'"] .meter').getAttribute('value'),'11');
+    if(process.env.QA_ESTUARY_KEEP==='1'){
+      await touch(p,'[data-skill="guard"]');
+      assert.equal(await p.locator('[data-cover="dress"]').count(),1,'Skipping the bandage at the estuary keeps a dressing for Ascua.');
+      await touch(p,'[data-cover="guard"]'); await touch(p,'[data-actor="0"]');
+    }
     if(process.env.QA_BANK_SWAP==='1'&&rescued){
       await touch(p,'[data-skill="guard"]');
       assert.equal(await p.locator('[data-cover="dress"]').count(),0,'Swapping cannot replenish a Canal kit already used on the boats.');
@@ -834,6 +839,13 @@ async function cross(p,history,firstSkiff=false,rescued=true){
   assert.ok(await p.locator('.cross-map img').evaluate(async img=>{await img.decode(); return img.naturalWidth>0;}));
   assert.equal(await p.locator('[data-chapter-end]').count(),0);
   await aboveFold(p,'[data-voyage="skiff"]');
+  const canalTrips=p.locator('[data-kit-trips]');
+  if(history==='canal'){
+    if(process.env.QA_OUT) await p.screenshot({path:path.join(process.env.QA_OUT,'estuary-plan-start.png')});
+    assert.equal(await canalTrips.count(),1,'Before spending the Canal kit, the player sees how many crossings both choices require.');
+    assert.match(await canalTrips.textContent(),/2 viajes en lancha.*3 en bote/);
+    await aboveFold(p,'[data-use-crossing]');
+  }else assert.equal(await canalTrips.count(),0);
   let safe=0;
   const cargo=history==='canal'&&rescued;
   assert.equal(await p.locator('[data-voyage="cargo"]').count(),1,'The first crossing can trade one place for the storm tarp.');
@@ -855,20 +867,37 @@ async function cross(p,history,firstSkiff=false,rescued=true){
     assert.equal(await p.locator('[data-chapter-end]').count(),0);
   }
   if(history==='canal')assert.match(await p.locator('[data-voyage="skiff"]').textContent(),/guardas botiquín/);
-  await touch(p,'[data-use-crossing]');
-  assert.equal(await p.locator('[data-use-crossing]').count(),0);
-  assert.doesNotMatch(await p.locator('[data-voyage="skiff"]').textContent(),/guardas botiquín/);
-  assert.match(await p.locator('[data-voyage="special"]').textContent(),new RegExp(boat));
-  assert.equal(await p.locator('[data-voyage="special"]').getAttribute('data-seats'),String(seats));
-  assert.equal(await shore.textContent(),String(safe),'Unlocking a boat does not magically move passengers.');
-  await aboveFold(p,'[data-voyage="special"]');
-  if(process.env.QA_OUT) await p.screenshot({path:path.join(process.env.QA_OUT,'estuary-ready-'+history+'.png')});
-  while(safe<total){
-    await touch(p,'[data-voyage="special"]');
-    safe=Math.min(total,safe+seats);
-    assert.equal(await shore.textContent(),String(safe));
-    assert.equal(await p.locator('[data-bank="waiting"]').textContent(),String(total-safe));
-    assert.equal(await p.locator('[data-chapter-end]').count(),safe===total?1:0);
+  if(history==='canal'&&process.env.QA_ESTUARY_KEEP==='1'){
+    const skiff='[data-voyage="skiff"]';
+    for(let i=0;i<3;i++){
+      await touch(p,skiff);
+      safe=Math.min(total,safe+2);
+      assert.equal(await shore.textContent(),String(safe));
+      if(safe<total){
+        if(cargo&&safe===3)assert.match(await canalTrips.textContent(),/1 viaje en lancha.*2 en bote/);
+        else assert.match(await canalTrips.textContent(),(total-safe)<=2?/El mismo viaje.*gastas botiquín/:/Los mismos 2 viajes.*gastas botiquín/);
+        await aboveFold(p,'[data-use-crossing]'); await aboveFold(p,skiff);
+        if(process.env.QA_OUT) await p.screenshot({path:path.join(process.env.QA_OUT,'estuary-plan-'+safe+'.png')});
+      }
+    }
+    assert.equal(await p.locator('[data-voyage="special"]').count(),0);
+    assert.equal(await p.locator('[data-kit-trips]').count(),0);
+  }else{
+    await touch(p,'[data-use-crossing]');
+    assert.equal(await p.locator('[data-use-crossing]').count(),0);
+    assert.doesNotMatch(await p.locator('[data-voyage="skiff"]').textContent(),/guardas botiquín/);
+    assert.match(await p.locator('[data-voyage="special"]').textContent(),new RegExp(boat));
+    assert.equal(await p.locator('[data-voyage="special"]').getAttribute('data-seats'),String(seats));
+    assert.equal(await shore.textContent(),String(safe),'Unlocking a boat does not magically move passengers.');
+    await aboveFold(p,'[data-voyage="special"]');
+    if(process.env.QA_OUT) await p.screenshot({path:path.join(process.env.QA_OUT,'estuary-ready-'+history+'.png')});
+    while(safe<total){
+      await touch(p,'[data-voyage="special"]');
+      safe=Math.min(total,safe+seats);
+      assert.equal(await shore.textContent(),String(safe));
+      assert.equal(await p.locator('[data-bank="waiting"]').textContent(),String(total-safe));
+      assert.equal(await p.locator('[data-chapter-end]').count(),safe===total?1:0);
+    }
   }
   assert.match(await p.locator('.crossing h1').textContent(),/La otra orilla/);
   assert.match(await p.locator('[data-chapter-end]').textContent(),/tu hermana volvió/i);

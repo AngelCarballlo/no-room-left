@@ -184,6 +184,10 @@
   function crossing(){
     const trip=departure.crossing, {source,total,safe,ready,last,tarp}=trip;
     const boat=ferry[source], done=safe===total, kit=keepsCanalKit(trip);
+    const ordinaryTrips=Math.ceil((total-safe)/skiff.seats), launchTrips=Math.ceil((total-safe)/boat.seats);
+    const kitHint=launchTrips===ordinaryTrips?
+      (ordinaryTrips===1?'El mismo viaje':'Los mismos '+ordinaryTrips+' viajes')+' · gastas botiquín':
+      launchTrips+(launchTrips===1?' viaje':' viajes')+' en lancha · '+ordinaryTrips+' en bote';
     const voyage=(id,craft)=>'<button data-voyage="'+id+'" data-seats="'+craft.seats+'"><b>'+craft.name+'</b><small>'+craft.seats+
       (id==='cargo'?' plaza · primer viaje':kit&&id==='skiff'?' plazas · guardas botiquín':' plazas ↗')+'</small></button>';
     host.innerHTML='<section class="story crossing"><div class="cross-chart"><div class="cross-map">'+svg('crossing','cross-art')+
@@ -194,7 +198,8 @@
       '</div></div><article>'+header(done?'CAPÍTULO 01 / A SALVO':'ÚLTIMO ATRAQUE',done?'La otra orilla':'El estuario')+
       '<p class="cross-status" role="status">'+safe+' de '+total+' a salvo</p>'+
       (done?'<p class="chapter-note" data-chapter-end>En el libro del refugio está su firma: tu hermana volvió por los rezagados.</p>'+refugeEntrance+chapterReturn:
-        (ready?'<p class="ferry-clue">'+boat.clue+'</p>':'<button class="quiet cross-use" data-use-crossing="1">'+boat.action+'</button>')+
+        (ready?'<p class="ferry-clue">'+boat.clue+'</p>':'<button class="quiet cross-use" data-use-crossing="1">'+boat.action+
+          (kit?'<small data-kit-trips>'+kitHint+'</small>':'')+'</button>')+
         '<div class="cross-boats" role="group" aria-label="Llevar pasajeros a la otra orilla">'+voyage('skiff',skiff)+(ready?voyage('special',boat):'')+(safe===0?voyage('cargo',tarpBoat):'')+'</div>')+
       '</article></section>';
   }
