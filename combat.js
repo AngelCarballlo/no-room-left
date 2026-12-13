@@ -12,11 +12,13 @@
   const sets=[['cut','storm','guard','unhook'],['anchor','mend','ward','unhook']];
   const actions=(s,who)=>s.stage==='pier'?[...sets[who].slice(0,-1),'winch']:
     s.stage==='shore'?[...sets[who].slice(0,-1),s.route==='east'?'echo':'moor']:
-    s.stage==='bank'?[...sets[who].slice(0,-1),'escort']:
+    s.stage==='bank'?(s.allies[who].id==='captive'?['charge','follow','guard','escort']:[...sets[who].slice(0,-1),'escort']):
     s.route==='signal'&&s.turn===1&&who===1?['anchor','ground','ward','unhook']:sets[who];
   const releaseAt=16;
   const skills={
     cut:{name:'Tajo brasa', help:'15 daño · un blanco', target:true, cost:0, kind:'attack', power:15},
+    charge:{name:'Embate', help:'12 daño · un blanco', target:true, cost:0, kind:'attack', power:12},
+    follow:{name:'Tirón de cadena', help:'8 · +7 al mismo blanco', target:true, cost:1, kind:'follow', power:8},
     storm:{name:'Abanico', help:'11 daño por rival', cost:2, kind:'attack', power:11},
     ground:{name:'Poner a tierra', help:'Turno 1 · sin herir', cost:3, kind:'ground'},
     echo:{name:'Eco cruzado', help:'Rebota al otro rival', target:true, cost:0, kind:'tactic'},
@@ -49,9 +51,10 @@
       foes:[unit('crusher'),unit('trawl')],turn:1,log:[],events:[]};
   }
   const bankLanes=['Embarcadero','Escalera'];
-  function startBank(route){
+  function startBank(route,partner='mist'){
     if(route!=='low'&&route!=='high')throw Error('No has cruzado a la ribera');
-    return {stage:'bank',route,escaped:null,escort:null,allies:[unit('coal',2),unit('mist',2)],
+    if(partner!=='mist'&&partner!=='captive')throw Error('Compañero desconocido');
+    return {stage:'bank',route,escaped:null,escort:null,allies:[unit('coal',2),unit(partner,2)],
       foes:[unit('cimbra'),unit('sonda')],turn:1,log:[],events:[]};
   }
   const up=x=>!!x&&x.state==='up'&&x.hp>0;
@@ -139,7 +142,7 @@
       events.push({actor:by.id,target:victim.id,kind:k,amount:damage,ally});
     }
     const queue=plan.map((p,i)=>p?{...p,i}:null).filter(Boolean);
-    const priority={ward:0,guard:0,heal:1,ground:1,rescue:2,tactic:2,attack:3,winch:4,escort:4};
+    const priority={ward:0,guard:0,heal:1,ground:1,rescue:2,tactic:2,attack:3,follow:4,winch:5,escort:5};
     let echo=-1, sheltered=-1;
     queue.sort((a,b)=>priority[skills[a.id].kind]-priority[skills[b.id].kind]);
     for(const {id,target,i} of queue){
@@ -170,6 +173,11 @@
           notes.push(name(s.allies[target])+' se resguarda en la barca');
           events.push({actor:actor.id,target:s.allies[target].id,kind:'guard'});
         }
+      } else if(k.kind==='follow'){
+        const victim=s.foes[target];
+        const together=up(victim)&&events.some(e=>e.ally&&e.kind==='attack'&&e.actor!==actor.id&&e.target===victim.id);
+        if(together)notes.unshift('Tirón conjunto');
+        impact(actor,victim,'attack',k.power+(together?7:0),true);
       } else if(k.kind==='attack'){
         const targets=k.target?[s.foes[target]]:s.foes;
         for(const victim of targets) impact(actor,victim,'attack',k.power,true);

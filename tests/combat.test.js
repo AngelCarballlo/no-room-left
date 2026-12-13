@@ -500,3 +500,26 @@ test('the forecast identifies the exact hit that drops an ally, including two hi
   assert.ok(game.play(protectedRun,ward));
   assert.equal(protectedRun.allies[0].hp,9);
 });
+
+test('Lumbre trades the medic slot for follow-through and only combos on a target already hit this turn',()=>{
+  const B=game.startBank, plan=(t)=>[{id:'storm'},{id:'follow',target:t}];
+  const assisted=B('low','captive'), stock=B('low');
+  assert.deepEqual(assisted.allies.map(x=>x.id),['coal','captive']);
+  assert.deepEqual(stock.allies.map(x=>x.id),['coal','mist']);
+  assert.equal(game.can(assisted,1,'ward'),false);
+  assert.equal(game.can(assisted,1,'mend',0),false);
+  assert.equal(game.can(stock,1,'follow',0),false);
+  assert.ok(game.play(stock,[{id:'storm'},{id:'anchor',target:0}]));
+  assert.equal(stock.foes[0].hp,4);
+  const before=JSON.stringify(assisted);
+  assert.equal(game.preview(assisted,plan(0))[0].interrupted,'down');
+  assert.equal(JSON.stringify(assisted),before);
+  assert.ok(game.play(assisted,plan(0)));
+  assert.deepEqual(assisted.foes.map(x=>x.hp),[0,15]);
+  assert.match(assisted.log.join(' '),/Tirón conjunto/);
+  const split=B('high','captive');
+  assert.ok(game.play(split,[{id:'cut',target:0},{id:'follow',target:1}]));
+  assert.deepEqual(split.foes.map(x=>x.hp),[11,18]);
+  assert.ok(game.play(split,[{id:'guard'},{id:'follow',target:0}]));
+  assert.equal(split.foes[0].hp,3,'A strike from last turn cannot start the combo.');
+});

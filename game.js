@@ -6,7 +6,7 @@
       sound=false, ctx=null, seenClue=false, lastEvents=[], departure=null;
   const names=x=>G.units[x.id].name, alive=x=>G.up(x);
   const reduce=matchMedia('(prefers-reduced-motion: reduce)');
-  const icons={attack:'✷',guard:'◇',ward:'◇',heal:'＋',ground:'⌁',rescue:'↔',winch:'↻',escort:'↗',tactic:'⌁'};
+  const icons={attack:'✷',follow:'⌁',guard:'◇',ward:'◇',heal:'＋',ground:'⌁',rescue:'↔',winch:'↻',escort:'↗',tactic:'⌁'};
   const E={
     rescue:{label:'LUMBRE A SALVO',head:'Dos golpes en el cristal',body:'Lumbre golpea dos veces el cristal. Es la señal de la cinta de tu hermana.'},
     empty:{label:'SALIDA SIN LUMBRE',head:'Un asiento vacío',body:'Recoges el cierre roto de Lumbre. Al dorso, una dirección: Muelle 04.'},
@@ -289,6 +289,13 @@
           option('copy','Copiar el margen','Solo la cita · conservas la cinta')+option('brace','Calzar la reja','Plano entero · pierdes la cinta')+'</div>'))+
       chapterReturn+'</article></section>';
   }
+  function bankEntry(){
+    if(departure.outcome!=='rescue')return '<button class="primary" data-go="bank">Seguir los golpes <span>→</span></button>';
+    return '<p class="bank-party-note">Iria espera con los rezagados. Deja a alguien con ella.</p>'+
+      '<div class="registry-orders" role="group" aria-label="Compañero para la ribera">'+
+      '<button data-bank-partner="mist"><b>Con Bruma</b><small>Cura y da cobertura</small></button>'+
+      '<button data-bank-partner="captive"><b>Con Lumbre</b><small>Tirón al blanco de Ascua</small></button></div>';
+  }
   function lock(){
     const s=departure.lock, L=G.lock.limits, swept=s.result==='swept';
     const safe=l=>s.water<=L[l];
@@ -307,7 +314,7 @@
       header('CITA / ANTES DEL ALBA','Esclusa 06')+stats+
       (s.result?'<div class="registry-item" data-lock-result="'+s.result+'"><b>'+(swept?'Te arrastró la corriente':'Al otro lado')+'</b>'+
         '<p>'+(swept?'Vuelves a la orilla. Conservas '+(s.clue==='plan'?'el plano':'la cita')+'.':'Llegas a la marca de Iria por '+(s.result==='high'?'la pasarela.':'la puerta baja.'))+'</p></div>'+
-        (swept?'<button class="primary" data-lock-retry="1">Volver a intentar <span>↺</span></button>':'<button class="primary" data-go="bank">Seguir los golpes <span>→</span></button>'):
+        (swept?'<button class="primary" data-lock-retry="1">Volver a intentar <span>↺</span></button>':bankEntry()):
         '<div class="registry-orders lock-orders">'+
           (s.raised?crossing('low','Cruzar puerta baja'):move('raise','Izar puerta baja','Prepara el cruce ≤ '+L.low))+
           (s.clue==='plan'?(s.bridge?crossing('high','Cruzar pasarela'):move('bridge','Bajar pasarela','El plano muestra la palanca')):'')+
@@ -371,7 +378,7 @@
         return '<div data-forecast="'+game.foes[e.foe].id+'"><span>'+names(game.foes[e.foe])+' · '+e.title+'</span><b>'+danger+'</b></div>';
       }).join(''):'<div><b>'+((pier||bank)&&!ended?'Sin ataques enemigos':'Fin del combate')+'</b></div>')+'</div>'+
       '<div class="battle-message '+ (game.turn>1?'has-result':'') +'" role="status">'+
-      (escapeText||(game.turn===1?(pier?'Baja la pasarela: tres giros, uno por turno.':shore?'Recupera el carrete. Tu táctica se usa una vez.':bank?'Iria espera abajo. Abre un paso y escolta.':game.route==='drain'?'La compuerta del desagüe aflojó la cadena.':'Bruma puede descargar la cabina en el cierre.'):game.log.join(' · ')))+'</div>'+
+      (escapeText||(game.turn===1?(pier?'Baja la pasarela: tres giros, uno por turno.':shore?'Recupera el carrete. Tu táctica se usa una vez.':bank?(game.allies[1].id==='captive'?'Bruma cubre a Iria. Abre un paso.':departure.outcome==='rescue'?'Lumbre cubre a Iria. Abre un paso.':'Iria espera abajo. Abre un paso y escolta.'):game.route==='drain'?'La compuerta del desagüe aflojó la cadena.':'Bruma puede descargar la cabina en el cierre.'):game.log.join(' · ')))+'</div>'+
       (ended?'<div class="panel finale"><button class="primary" data-go="'+battleExit()+'">Continuar <span>→</span></button></div>':
         '<div class="panel orders"><div class="team">'+game.allies.map((u,i)=>
           '<button data-actor="'+i+'" aria-pressed="'+(actor===i)+'" '+(!alive(u)||showing?'disabled':'')+'><span>'+svg(u.id)+'<b>'+names(u)+'</b></span>'+
@@ -591,12 +598,15 @@
     else if(d.lockAction&&phase==='lock'&&G.lock.play(departure.lock,d.lockAction)){
       const {result}=departure.lock;
       note(result==='swept'?91:196,0,'triangle',.17);
-      redrawFocus(result==='swept'?'[data-lock-retry]':result?'[data-go="bank"]':
+      redrawFocus(result==='swept'?'[data-lock-retry]':result?(departure.outcome==='rescue'?'[data-bank-partner="mist"]':'[data-go="bank"]'):
         d.lockAction==='raise'?'[data-lock-action="cross-low"]':d.lockAction==='bridge'?'[data-lock-action="cross-high"]':'[data-lock-action]');
     }
-    else if(d.go==='bank'&&['low','high'].includes(departure?.lock?.result)&&
-      (phase==='lock'||phase==='bank-end'&&G.result(game)==='defeat')){
-      game=G.startBank(departure.lock.result);
+    else if((d.bankPartner||d.go==='bank')&&['low','high'].includes(departure?.lock?.result)){
+      if(phase==='lock'&&departure.outcome==='rescue'){
+        if(!['mist','captive'].includes(d.bankPartner))return;
+        departure.bankPartner=d.bankPartner;
+      }else if(d.go!=='bank'||!(phase==='lock'||phase==='bank-end'&&G.result(game)==='defeat'))return;
+      game=G.startBank(departure.lock.result,departure.bankPartner);
       phase='battle'; actor=0; pending=''; plan=[null,null]; lastEvents=[];
       note(139,0,'triangle',.21); redrawFocus('[data-actor="0"]'); window.scrollTo(0,0);
     }
