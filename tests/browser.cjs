@@ -480,13 +480,45 @@ async function sorting(p,choice){
   assert.equal(await step(),'3');
  }
  assert.ok(await key.isEnabled());
- await order(p,skill);
- if(choice==='keep'){
-  await order(p,'anchor',0);
-  assert.equal(await p.locator('[data-sorting-claim]').getAttribute('data-sorting-claim'),'down');
-  await touch(p,'[data-actor="1"]');
+ if(process.env.QA_SORT_WINDOW==='1'){
+  const warning=p.locator('[data-sorting-claim="missed"]');
+  await order(p,'guard');
+  assert.equal(await warning.count(),0,'One incomplete order cannot miss the window yet.');
+  await order(p,'ward');
+  assert.ok(await p.locator('[data-commit]').isEnabled());
+  if(process.env.QA_OUT)await p.screenshot({path:path.join(process.env.QA_OUT,'sorting-omitted-'+choice+'.png')});
+  assert.equal(await warning.count(),1,'The complete plan predicts that the cart will pass unstopped.');
+  assert.match(await warning.textContent(),choice==='keep'?/Sin cotejar.*se iría el vagón/i:/Sin trabar.*se iría el vagón/i);
+  await aboveFold(p,'[data-commit]');
+  await touch(p,'[data-actor="0"]'); await action(p,'cut');
+  assert.ok(await p.locator('[data-commit]').isDisabled());
+  assert.equal(await warning.count(),0,'Choosing a replacement target invalidates the old forecast.');
+  await touch(p,'[data-back]');
+  assert.equal(await warning.count(),1);
+  if(choice==='keep'){
+   await touch(p,'[data-actor="0"]'); await order(p,skill);
+   assert.equal(await warning.count(),0);
+  }else{
+   await commit(p);
+   await touch(p,'[data-review-turn]');
+   assert.match(await p.locator('[data-review-events] li').first().textContent(),/vagón pasó sin trabar/i);
+   await touch(p,'[data-go="sorting-end"]');
+   assert.match(await p.locator('h1').textContent(),/La carga se va/);
+   await touch(p,'[data-go="sorting-retry"]'); assert.equal(await step(),'1');
+   await order(p,'cut',1);await order(p,'anchor',1);await commit(p);
+   await order(p,'guard');await order(p,'anchor',1);await commit(p);
+   assert.equal(await step(),'3');
+   await order(p,skill); await order(p,'ward');
+  }
+ }else{
+  await order(p,skill);
+  if(choice==='keep'){
+   await order(p,'anchor',0);
+   assert.equal(await p.locator('[data-sorting-claim]').getAttribute('data-sorting-claim'),'down');
+   await touch(p,'[data-actor="1"]');
+  }
+  await order(p,'ward');
  }
- await order(p,'ward');
  assert.equal(await p.locator('[data-sorting-claim]').getAttribute('data-sorting-claim'),'safe');
  await aboveFold(p,'[data-commit]');
  if(process.env.QA_OUT)await p.screenshot({path:path.join(process.env.QA_OUT,'sorting-plan-'+choice+'.png')});

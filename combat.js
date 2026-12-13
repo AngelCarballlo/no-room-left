@@ -164,7 +164,8 @@
         }
       }
     }
-    return {threats,winch,chain,chainActor,escort:copy.escort,claim:copy.claim};
+    const missed=!copy.claim&&result(copy)==='missed'&&orders.every((p,i)=>!up(s.allies[i])||p);
+    return {threats,winch,chain,chainActor,escort:copy.escort,claim:missed?'missed':copy.claim};
   }
   const preview=(s,plan)=>forecast(s,plan).threats;
   function resolve(s,plan){
@@ -297,6 +298,8 @@
       if(i>=0){
         s.claim=!up(s.allies[i])?'down':s.route==='order'&&!up(s.foes[0])?'no-witness':'safe';
         notes.unshift({safe:'Carga interceptada',down:'Cae antes de alcanzar el carro','no-witness':'Buril no puede sellar la orden'}[s.claim]);
+      }else if(s.turn===sortingWindows[s.route]&&s.allies.some(up)){
+        notes.unshift('El vagón pasó sin '+(s.route==='order'?'cotejar':'trabar'));
       }
     }
     for(const ally of s.allies) if(up(ally)) ally.focus=Math.min(3,ally.focus+1);

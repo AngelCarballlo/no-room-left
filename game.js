@@ -515,7 +515,8 @@
     const winchCost=winch?.spent&&!winch.relevo?'<strong data-winch-spent>Gastas relevo: '+
       (winch.advances?G.units[winch.actor].name+' resistiría.':'no salva el giro.')+'</strong>':'';
     const claimText=claim?'<strong data-sorting-claim="'+claim+'">'+
-      ({safe:'Carga al alcance',down:'Quien interviene caería','no-witness':'Buril no podrá sellar'})[claim]+'</strong>':'';
+      ({safe:'Carga al alcance',down:'Quien interviene caería','no-witness':'Buril no podrá sellar',
+        missed:dockOrder?'Sin cotejar: se iría el vagón.':'Sin trabar: se iría el vagón.'})[claim]+'</strong>':'';
     const escapeText=escort?'<strong data-escort-preview="'+escort.state+'">'+G.bankLanes[escort.lane]+' · '+
       ({safe:'paso franco',blocked:'centinela en pie',down:G.units[escort.actor].name+' caería'}[escort.state])+'</strong>':'';
 
