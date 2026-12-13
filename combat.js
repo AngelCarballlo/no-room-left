@@ -384,5 +384,39 @@
     }
     return {start,play};
   })();
-  return {units,sets,actions,skills,up,start,startPier,startBreakwater,startBank,bankLanes,craneGoal,shared,play,intentions,forecast,preview,can,result,chainState,lookout,beacon,registry,lock,secondCrate};
+  const harbor=(()=>{
+    const paths={dique:['pasarela','canal'],pasarela:['dique','taller'],taller:['pasarela'],
+      canal:['dique','bajo','escollera'],bajo:['canal','gancho'],gancho:['bajo','grua'],
+      escollera:['canal','grua'],grua:['escollera','gancho']};
+    const nodes=Object.keys(paths);
+    function start(source){
+      if(!['kept','released'].includes(source))throw Error('Caja sin investigar');
+      return {source,at:source==='kept'?'dique':'canal',rope:source==='kept'?'none':'ready',found:'',cue:''};
+    }
+    function can(s,kind,target){
+      if(s.found)return false;
+      if(kind==='rope')return ['ready','armed'].includes(s.rope)&&paths[s.at].includes('bajo');
+      return kind==='move'&&paths[s.at].includes(target)&&(s.source==='kept'||!['dique','pasarela'].includes(target));
+    }
+    function play(s,kind,target){
+      if(!can(s,kind,target))return false;
+      if(kind==='rope'){s.rope=s.rope==='armed'?'ready':'armed'; return true;}
+      s.cue='';
+      if(target==='bajo'){
+        const moored=s.rope==='armed';
+        s.at=moored?'bajo':'escollera';
+        if(moored)s.rope='spent';
+        s.cue=moored?'El cabo te sujeta en el bajo.':'La corriente te deja en Escollera.';
+      }else{
+        if(target==='pasarela')s.cue='La placa abre el torno.';
+        s.at=target;
+        if(s.rope==='armed')s.rope='ready';
+      }
+      if(s.at==='taller'&&s.source==='kept')s.found='order';
+      if(s.at==='gancho'&&s.source==='released')s.found='hook';
+      return true;
+    }
+    return {start,nodes,can,play};
+  })();
+  return {units,sets,actions,skills,up,start,startPier,startBreakwater,startBank,bankLanes,craneGoal,shared,play,intentions,forecast,preview,can,result,chainState,lookout,beacon,registry,lock,secondCrate,harbor};
 });

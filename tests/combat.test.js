@@ -742,3 +742,25 @@ test('the second crate must be secured and its occupant out before choosing what
     assert.equal(s.stage,out);
   }
 });
+
+test('the dock plan uses the crate evidence for different routes and a real one-use canal line', () => {
+  const H=game.harbor;
+  assert.ok(H);
+  assert.throws(()=>H.start('empty'),/caja/i);
+  const dock=H.start('kept'), canal=H.start('released'), tether=H.start('released');
+  assert.equal(dock.at,'dique'); assert.equal(canal.at,'canal');
+  assert.equal(H.play(dock,'move','taller'),false);
+  assert.equal(H.play(dock,'rope'),false);
+  assert.ok(H.play(dock,'move','pasarela')); assert.ok(H.play(dock,'move','taller'));
+  assert.equal(dock.found,'order'); assert.equal(H.play(dock,'move','pasarela'),false);
+  assert.equal(H.play(canal,'move','dique'),false);
+  assert.ok(H.play(canal,'move','bajo')); assert.equal(canal.at,'escollera');
+  assert.equal(canal.rope,'ready');
+  assert.ok(H.play(canal,'move','grua')); assert.ok(H.play(canal,'move','gancho'));
+  assert.equal(canal.found,'hook'); assert.equal(canal.rope,'ready');
+  assert.ok(H.play(tether,'rope')); assert.equal(tether.rope,'armed');
+  assert.ok(H.play(tether,'move','bajo')); assert.equal(tether.at,'bajo');
+  assert.equal(tether.rope,'spent');
+  assert.equal(H.play(tether,'rope'),false);
+  assert.ok(H.play(tether,'move','gancho')); assert.equal(tether.found,'hook');
+});

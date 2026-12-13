@@ -372,6 +372,42 @@ async function chapter3(p,rescued,choice,side){
  assert.equal(await p.locator('[data-crate-action]').count(),0);
  await aboveFold(p,'[data-go="restart"]');
  if(process.env.QA_OUT)await p.screenshot({path:path.join(process.env.QA_OUT,'crate-'+choice+'.png')});
+ await exploreHarbor(p,choice,false);
+}
+async function exploreHarbor(p,choice,ropeSelected){
+ const go='[data-go="harbor"]', select=id=>'[data-harbor-cell="'+id+'"]';
+ assert.equal(await p.locator(go).count(),1,'The clue opens a spatial, playable dock, not a dead end.');
+ await aboveFold(p,go);await touch(p,go);
+ assert.match(await p.locator('h1').textContent(),/Dársena/);
+ const field=p.locator('[data-harbor-at]'), at=()=>field.getAttribute('data-harbor-at');
+ const line=()=>field.getAttribute('data-harbor-rope');
+ await aboveFold(p,select('gancho'));
+ const art=p.locator('.harbor-map img');
+ assert.ok(await art.evaluate(async img=>{await img.decode();return img.naturalWidth>0}));
+ if(p.url().startsWith('file:'))assert.match(await art.getAttribute('src'),/^data:image\/svg\+xml;base64,/);
+ if(choice==='keep'){
+  assert.equal(await at(),'dique');assert.equal(await line(),'none');
+  assert.ok(await p.locator(select('taller')).isDisabled());
+  await touch(p,select('pasarela'));assert.equal(await at(),'pasarela');
+  assert.match(await p.locator('[data-harbor-status]').textContent(),/placa.*torno|torno.*placa/i);
+  await touch(p,select('taller'));assert.equal(await at(),'taller');
+ }else{
+  assert.equal(await at(),'canal');assert.equal(await line(),'ready');
+  assert.ok(await p.locator(select('pasarela')).isDisabled());
+  assert.match(await p.locator(select('bajo')).getAttribute('aria-label'),/Escollera/i);
+  if(ropeSelected){await aboveFold(p,'[data-harbor-line]');await touch(p,'[data-harbor-line]');assert.equal(await line(),'armed');}
+  await touch(p,select('bajo'));
+  assert.equal(await at(),ropeSelected?'bajo':'escollera');
+  assert.equal(await line(),ropeSelected?'spent':'ready');
+  if(!ropeSelected){await touch(p,select('grua'));assert.equal(await at(),'grua');}
+  await touch(p,select('gancho'));assert.equal(await at(),'gancho');
+ }
+ assert.equal(await p.locator('[data-harbor-found]').getAttribute('data-harbor-found'),choice==='keep'?'order':'hook');
+ assert.equal(await p.locator('[data-harbor-cache]').count(),0);
+ assert.equal(await p.locator('[data-harbor-inventory]').count(),1);
+ await aboveFold(p,'[data-go="restart"]');
+ if(process.env.QA_OUT)await p.screenshot({path:path.join(process.env.QA_OUT,'harbor-'+choice+(ropeSelected?'-line':'')+'.png')});
+ console.log('PASS spatial route',choice,ropeSelected?'line spent':'no line spent');
 }
 async function breakwater(p,reply,rescued){
   const next=p.locator('[data-go="shore"]');

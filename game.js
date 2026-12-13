@@ -96,6 +96,8 @@
       bankEnd();
     } else if(phase==='crate'){
       crateScene();
+    } else if(phase==='harbor'){
+      harborScene();
     } else if(phase==='beacon'){
       beacon();
     } else if(phase==='lookout'){
@@ -402,8 +404,32 @@
         stage==='empty'?'<div class="crate-choices" role="group" aria-label="Qué haces con la caja vacía">'+
           '<button data-crate-action="keep"><b>Guardar la caja</b><small>La placa queda aquí.</small></button>'+
           '<button data-crate-action="release"><b>Soltarla marcada</b><small>Ves dónde la recogen. La placa se va.</small></button></div>':
-        '<p class="crate-clue" data-crate-clue>'+clue+'</p>')+
+        '<p class="crate-clue" data-crate-clue>'+clue+'</p><button class="primary" data-go="harbor">Seguir la pista <span>→</span></button>')+
       chapterReturn+'</article></section>';
+  }
+  function harborScene(){
+    const s=departure.harbor, H=G.harbor;
+    const labels={dique:'Dique 09',pasarela:'Pasarela',taller:'Taller',canal:'Canal 02',bajo:'Bajo',gancho:'Gancho',escollera:'Escollera',grua:'Grúa'};
+    const goal=s.source==='kept'?'taller':'gancho';
+    const token=s.source==='kept'?'▤':'⌝';
+    const inventory=s.found?'<div class="harbor-inventory" data-harbor-inventory><i aria-hidden="true">'+token+'</i><div data-harbor-found="'+s.found+'"><b>'+
+      (s.found==='order'?'Orden de carga':'Gancho de la caja')+'</b><p>'+
+      (s.found==='order'?'«Vagón 06 · tres cajas sin declarar»':'Dos muescas iguales a las de la anilla de Mimbre.')+'</p></div></div>':'';
+    const cells=H.nodes.map(id=>{
+      const here=s.at===id, reach=H.can(s,'move',id), seen=id==='bajo'&&s.rope!=='armed'?' · La corriente te lleva a Escollera':'';
+      return '<button data-harbor-cell="'+id+'" data-here="'+here+'" aria-label="'+labels[id]+(here?' · Estás aquí':'')+seen+'" '+(reach?'':'disabled')+'>'+
+        '<b>'+labels[id]+'</b>'+(here?'<i>●</i>':id===goal&&!s.found?'<i data-harbor-cache>'+token+'</i>':id==='bajo'?'<i>'+(s.rope==='armed'?'⌁':'↓')+'</i>':id==='pasarela'&&s.source!=='kept'?'<i>CERRADA</i>':'')+'</button>';
+    }).join('');
+    const lineText={ready:'Cabo listo',armed:'Cabo extendido',spent:'Cabo gastado'};
+    host.innerHTML='<section class="harbor" data-harbor-at="'+s.at+'" data-harbor-rope="'+s.rope+'">'+
+      header('CAPÍTULO 03 / '+(s.source==='kept'?'PLACA 09':'MARCA 02'),'Dársena de arrastre',true)+
+      '<div class="harbor-map" role="group" aria-label="Plano de la dársena">'+svg('drag-dock','harbor-drawing')+cells+
+        (s.rope==='spent'?'<svg class="harbor-mooring" viewBox="0 0 300 210" aria-hidden="true"><path d="M106 115q34 24 92 42" stroke="#f1ca8a" stroke-width="2.4" fill="none"/></svg>':'')+'</div>'+
+      (inventory||'<p class="harbor-status" data-harbor-status role="status">'+(s.cue||(s.source==='kept'?'Busca el torno marcado con tu placa.':'Sigue la marca hasta el gancho.'))+'</p>')+
+      (s.rope==='none'?'':'<div class="harbor-line">'+
+        '<span class="harbor-token"><i aria-hidden="true">'+(s.rope==='spent'?'×':'⌁')+'</i> '+lineText[s.rope]+'</span>'+
+        (H.can(s,'rope')?'<button class="quiet" data-harbor-line="1" aria-pressed="'+(s.rope==='armed')+'">'+
+          (s.rope==='armed'?'Recoger cabo':'Tender cabo del canal')+'</button>':'')+'</div>')+chapterReturn+'</section>';
   }
   const battleExit=()=>game.stage==='bank'?'bank-end':game.stage==='pier'?'pier-end':game.stage==='shore'?'shore-end':'ending';
   function stopFeedback(){
@@ -736,7 +762,14 @@
     }
     else if(d.crateAction&&phase==='crate'&&G.secondCrate.play(departure.crate,d.crateAction)){
       const stage=departure.crate.stage;
-      redrawFocus(stage==='tied'?'[data-crate-action="open"]':stage==='empty'?'[data-crate-action="keep"]':'.crate h1',keyboard,true);
+      redrawFocus(stage==='tied'?'[data-crate-action="open"]':stage==='empty'?'[data-crate-action="keep"]':'[data-go="harbor"]',keyboard,true);
+    }
+    else if(d.go==='harbor'&&phase==='crate'&&['kept','released'].includes(departure.crate.stage)){
+      departure.harbor=G.harbor.start(departure.crate.stage);
+      phase='harbor'; redrawFocus('.harbor h1',keyboard,true);
+    }
+    else if(phase==='harbor'&&(d.harborCell||d.harborLine)&&G.harbor.play(departure.harbor,d.harborLine?'rope':'move',d.harborCell)){
+      redrawFocus(departure.harbor.found?'.harbor h1':d.harborLine?'[data-harbor-line]':'[data-harbor-cell]:not([disabled])',keyboard);
     }
     else if(d.tapeReplay&&phase==='shore-end'&&departure.tape?.choice==='keep'){
       departure.tape.replay=!departure.tape.replay;

@@ -417,3 +417,29 @@ blockquote{border-left:2px solid #d0a876;color:#d7d4be;margin:.88rem 0 1.15rem;p
 .crate-clue{color:var(--straw);font:800 .95rem ui-monospace,monospace;text-transform:uppercase;letter-spacing:.13em}
 @media(max-width:740px){.crate-scene{min-height:0;aspect-ratio:360/160}}
 @media(max-width:365px){.bank-end.reunited .hero-scene{height:116px}}
+.harbor{max-width:575px;margin:auto}
+.harbor h1{font-size:clamp(35px,6vw,65px)}
+.harbor-map{position:relative;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(3,1fr);aspect-ratio:300/210;gap:7px;padding:8px;margin-top:12px;border:1px solid #649190;isolation:isolate}
+.harbor-map img,.harbor-mooring{position:absolute;width:100%;height:100%;inset:0;object-fit:fill;z-index:-1;pointer-events:none}
+.harbor-mooring{z-index:0}
+.harbor-map button{position:relative;z-index:1}
+.harbor-map button{justify-self:center;align-self:center;display:grid;min-height:44px;width:88%;max-width:115px;place-content:center;gap:3px;padding:3px;font-size:.73rem;background:#283f36;opacity:1}
+.harbor-map button:disabled{color:#b4c1ad;background:#1f3130e8}
+.harbor-map [data-here=true]{border-color:#b4d79a;background:#3a644f;color:#f0ebc8}
+.harbor-map i,.harbor-token i,.harbor-inventory i{font-style:normal;color:var(--straw);font-weight:800}
+[data-harbor-cell=dique]{grid-area:1/1}
+[data-harbor-cell=pasarela]{grid-area:1/2}
+[data-harbor-cell=taller]{grid-area:1/3}
+[data-harbor-cell=canal]{grid-area:2/1}
+[data-harbor-cell=bajo]{grid-area:2/2}
+[data-harbor-cell=gancho]{grid-area:2/3}
+[data-harbor-cell=escollera]{grid-area:3/2}
+[data-harbor-cell=grua]{grid-area:3/3}
+.harbor-status{margin:8px 0;font-size:.84rem;min-height:22px}
+.harbor-line,.harbor-inventory{display:flex;align-items:center;gap:9px;justify-content:space-between;margin:9px 0}
+.harbor-line .quiet{min-height:44px}
+.harbor-token{font-weight:700;font-size:.82rem}
+[data-harbor-rope=spent] .harbor-token{color:#ceb391}
+.harbor-inventory{justify-content:flex-start;padding:8px;border:1px solid #6c907c;background:#243d31}
+.harbor-inventory i{font-size:1.55rem}
+.harbor-inventory p{margin:2px 0;font-size:.8rem}

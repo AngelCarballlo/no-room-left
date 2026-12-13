@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="300" height="210" viewBox="0 0 300 210">
+<title>Plano de la dársena de arrastre</title>
+<defs><pattern id="water" width="33" height="14" patternUnits="userSpaceOnUse"><path d="M2 5h10m8 6h9" fill="none" stroke="#688987" opacity=".55"/></pattern></defs>
+<path d="M0 0h300v210H0z" fill="#2a5055"/><path d="M0 0h300v210H0z" fill="url(#water)"/>
+<path d="M0 0h300v70H199l-12-9H0z" fill="#31413b" stroke="#758176"/>
+<path d="M0 75h47l19 15v31H0zM224 80h76v55h-48l-28-18zM222 142h78v68h-78zM79 174l16-18 17 10 16-6 26 18 27-9 12 41H78z" fill="#3c4842" stroke="#829187"/>
+<path d="M15 12h72v21H15zM207 9h70v48h-70M7 86h46m184 64h52v48h-52m-126-15h45" fill="none" stroke="#687768" stroke-width="1.5"/>
+<path d="M49 35h202M50 35v70h200m-85 0v70h85v-70M50 105l27 70h73" fill="none" stroke="#b6a894" stroke-width="1.7" stroke-dasharray="4 4"/>
+<path d="M150 123v30m-5-7 5 7 5-7" fill="none" stroke="#e8c68a" stroke-width="2.3" stroke-linecap="round"/>
+</svg>
