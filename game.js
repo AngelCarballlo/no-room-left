@@ -334,7 +334,7 @@
   function battle(){
     const pier=game.stage==='pier', shore=game.stage==='shore', bank=game.stage==='bank';
     const visibleOrders=pending?plan.map((step,i)=>i===actor?null:step):plan;
-    const projected=visibleOrders.some(Boolean)?G.forecast(game,visibleOrders):null;
+    const projected=G.result(game)?null:G.forecast(game,visibleOrders);
     const forecast=projected?.threats||G.intentions(game);
     const winch=projected?.winch, escort=projected?.escort;
     const escapeText=escort?'<strong data-escort-preview="'+escort.state+'">'+G.bankLanes[escort.lane]+' · '+
@@ -360,8 +360,11 @@
         let danger=target+' <i>−'+e.power+'</i>';
         if(e.redirected) danger='<strong class="averted">Rebota → '+names(game.foes[e.redirected.foe])+' −'+e.redirected.loss+'</strong>';
         else if(e.interrupted) danger='<strong class="averted">'+(e.interrupted==='freed'?'Liberar evita el ataque':'Ataque interrumpido')+'</strong>';
-        else if(e.sheltered!=null || e.hits && (e.hits.length!==e.targets.length || e.hits.some(h=>h.loss!==e.power))){
-          const hits=e.hits.map(h=>names(game.allies[h.target])+' <i>−'+h.loss+'</i>');
+        else if(e.sheltered!=null || e.hits && (e.hits.length!==e.targets.length || e.hits.some(h=>h.falls||h.loss!==e.power))){
+          const hits=e.hits.map(h=>{
+            const ally=game.allies[h.target], label=names(ally);
+            return (h.falls?'<strong data-forecast-fall="'+ally.id+'">'+label+' cae</strong>':label)+' <i>−'+h.loss+'</i>';
+          });
           if(e.sheltered!=null) hits.unshift('<strong class="averted">'+names(game.allies[e.sheltered])+' a cubierto</strong>');
           danger=hits.join(' · ')||'Sin blanco';
         }

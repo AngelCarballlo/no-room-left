@@ -379,3 +379,4 @@ blockquote{border-left:2px solid #d0a876;color:#d7d4be;margin:.88rem 0 1.15rem;p
 .restart-actions button{min-height:44px}
 .restart-confirm{border-color:#a86f57;color:#ffd2af}
 .restart-actions button:focus-visible{outline:2px solid #ffe4a3;outline-offset:2px}
+.forecast [data-forecast-fall]{color:#ffbea9}

@@ -479,3 +479,24 @@ test('the bank wins by escorting Iria through either lane, not by killing everyo
   all.foes.forEach(x=>{x.hp=0;x.state='down';});
   assert.equal(game.result(all),null);
 });
+
+test('the forecast identifies the exact hit that drops an ally, including two hits whose sum equals their HP',()=>{
+  const risky=game.start('signal');
+  risky.allies[0].hp=18;
+  const attacks=[{id:'cut',target:0},{id:'anchor',target:1}];
+  const before=JSON.stringify(risky);
+  const hits=game.preview(risky,attacks);
+  assert.deepEqual(hits[0].hits[0],{target:0,loss:10});
+  assert.deepEqual(hits[1].hits[0],{target:0,loss:8,falls:true});
+  assert.deepEqual(game.forecast(risky,[null,null]).threats[1].hits[0],{target:0,loss:8,falls:true});
+  assert.equal(JSON.stringify(risky),before);
+  const ward=[attacks[0],{id:'ward'}];
+  assert.ok(game.preview(risky,ward).every(x=>x.hits.every(h=>!h.falls)));
+  assert.ok(game.play(risky,attacks));
+  assert.equal(risky.allies[0].hp,0);
+
+  const protectedRun=game.start('signal');
+  protectedRun.allies[0].hp=18;
+  assert.ok(game.play(protectedRun,ward));
+  assert.equal(protectedRun.allies[0].hp,9);
+});

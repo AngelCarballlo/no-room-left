@@ -687,6 +687,31 @@ async function empty(p){
     await commit(p);
   }
 }
+async function firstKnockdown(p,cover){
+  await intro(p,'signal');
+  for(let turn=0;turn<2;turn++){
+    await order(p,'cut',0); await order(p,'anchor',1); await commit(p);
+  }
+  const coal=p.locator('[data-unit="coal"]'), forecast=p.locator('[data-forecast="watch"]');
+  assert.equal(await coal.locator('.meter').getAttribute('value'),'11');
+  assert.equal(await forecast.locator('[data-forecast-fall="coal"]').count(),1,'Uncovered Knockout must be explicit before planning.');
+  assert.match(await forecast.textContent(),/Ascua cae.*−11/);
+  await order(p,'cut',0); await order(p,'anchor',1);
+  assert.match(await forecast.textContent(),/Ascua cae.*−11/);
+  assert.equal(await coal.locator('.meter').getAttribute('value'),'11','Preview never changes health.');
+  await aboveFold(p,'[data-commit]');
+  if(process.env.QA_OUT) await p.screenshot({path:path.join(process.env.QA_OUT,'forecast-lethal-320.png')});
+  if(cover){
+    await order(p,'ward');
+    assert.equal(await forecast.locator('[data-forecast-fall]').count(),0);
+    assert.match(await forecast.textContent(),/Ascua −7/);
+    await aboveFold(p,'[data-commit]');
+    if(process.env.QA_OUT) await p.screenshot({path:path.join(process.env.QA_OUT,'forecast-saved-320.png')});
+  }
+  await commit(p);
+  assert.equal(await coal.locator('.meter').getAttribute('value'),cover?'4':'0');
+  assert.equal(await coal.evaluate(el=>el.classList.contains('down')),!cover);
+}
 async function decisiveTouch(p){
   await intro(p,'drain');
   await order(p,'cut',1); await order(p,'anchor',0); await touch(p,'[data-commit]');
@@ -733,7 +758,9 @@ async function decisiveTouch(p){
     const testCabin=await wk.newContext({...devices['iPhone 13'], viewport:{width:320,height:568},
       screen:{width:320,height:568}, deviceScaleFactor:1, reducedMotion:'reduce'});
     const cabinPage=await testCabin.newPage(); await cabinPage.goto(url());
-    await rescueGrounded(cabinPage);
+    await firstKnockdown(cabinPage,false);
+    await cabinPage.reload(); await firstKnockdown(cabinPage,true);
+    await cabinPage.reload(); await rescueGrounded(cabinPage);
     await ending(cabinPage,/Dos golpes/,'train',true,'handoff');
     await testCabin.close();
 

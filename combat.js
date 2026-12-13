@@ -194,8 +194,8 @@
         const damage=guard[i]?Math.ceil(command.power*.43):command.power;
         const loss=up(s.allies[i])?Math.min(s.allies[i].hp,damage):0;
         if(!loss) continue;
-        hits.push({target:i,loss});
         impact(enemy,s.allies[i],'attack',damage,false);
+        hits.push({...(!up(s.allies[i])?{falls:true}:{}),target:i,loss});
       }
     }
     if(s.stage==='pier'){
