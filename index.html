@@ -7,5 +7,13 @@
 <body>
 <header class="mast"><a href="./" aria-label="Marea Ciega, inicio"><span class="sigil" aria-hidden="true">⌁</span> Marea Ciega</a><span class="issue">EST. 07</span><button id="audio" aria-pressed="false" aria-label="Activar sonido">♪ <span>Sin audio</span></button></header>
 <main id="game"></main>
+<dialog id="restart-dialog" aria-labelledby="restart-title" aria-describedby="restart-detail">
+  <h2 id="restart-title">¿Volver a la estación?</h2>
+  <p id="restart-detail">Perderás el progreso de esta partida.</p>
+  <div class="restart-actions">
+    <button class="primary" type="button" data-restart-cancel autofocus>Seguir jugando</button>
+    <button class="restart-confirm" type="button" data-restart-confirm>Abandonar partida</button>
+  </div>
+</dialog>
 <noscript>Activa JavaScript para jugar.</noscript>
 </body></html>

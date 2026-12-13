@@ -35,6 +35,40 @@ async function aboveFold(page, selector) {
   const box=await page.locator(selector).boundingBox({timeout:3000});
   assert.ok(box && box.y+box.height<=568,selector+' must fit on 320×568: '+JSON.stringify(box));
 }
+async function protectRun(p){
+  const opener=p.locator('[data-go="restart"]'), dialog=p.getByRole('dialog',{name:'¿Volver a la estación?'});
+  const cancel=p.getByRole('button',{name:'Seguir jugando'});
+  const level=p.locator('[data-lock-level]');
+  const water=await level.textContent();
+  const active=()=>opener.evaluate(el=>el===document.activeElement);
+  await touch(p,'[data-go="restart"]');
+  assert.equal(await dialog.count(),1,'One trusted tap must not discard an active run.');
+  assert.equal(await cancel.evaluate(el=>el===document.activeElement),true);
+  assert.match(await dialog.getAttribute('aria-describedby'),/restart/);
+  const box=await dialog.boundingBox();
+  assert.ok(box&&box.x>=0&&box.y>=0&&box.x+box.width<=320&&box.y+box.height<=568);
+  await p.locator('[data-lock-action="cross-low"]').evaluate(el=>el.focus());
+  assert.equal(await cancel.evaluate(el=>el===document.activeElement),true,'The background is inert while modal.');
+  await p.touchscreen.tap(4,12);
+  assert.equal(await dialog.count(),1,'A stray backdrop tap neither resets nor closes.');
+  if(process.env.QA_OUT) await p.screenshot({path:path.join(process.env.QA_OUT,'restart-prompt-320.png')});
+  await p.keyboard.press('Escape');
+  assert.equal(await dialog.count(),0);
+  assert.equal(await active(),true,'Escape returns keyboard focus to the opener.');
+  assert.equal(await level.textContent(),water);
+  await p.keyboard.press('Enter');
+  assert.equal(await dialog.count(),1);
+  await p.keyboard.press('Enter');
+  assert.equal(await dialog.count(),0,'An immediate second Enter selects the safe action.');
+  assert.equal(await active(),true);
+  await touch(p,'[data-go="restart"]');
+  await cancel.tap();
+  assert.equal(await dialog.count(),0);
+  assert.equal(await active(),true,'Touch cancel also restores focus.');
+  assert.equal(await level.textContent(),water);
+  assert.equal(await p.locator('[data-lock-result]').count(),0);
+  assert.deepEqual(await p.evaluate(()=>[localStorage.length,sessionStorage.length]),[0,0]);
+}
 async function spool(p,reply,rescued,choice=reply?'publish':'keep'){
   const play='[data-tape-play]';
   assert.equal(await p.locator(play).count(),1,'The recovered spool can be played from the existing coastal coda.');
@@ -134,6 +168,7 @@ async function spool(p,reply,rescued,choice=reply?'publish':'keep'){
     await aboveFold(p,op('drain')); await touch(p,op('drain'));
     assert.equal(await level.textContent(),'2');
     assert.match(await p.locator(op('cross-low')).textContent(),/≤ 2/);
+    if(process.env.QA_RETURN_TOUCH) await protectRun(p);
     if(process.env.QA_OUT) await p.screenshot({path:path.join(process.env.QA_OUT,'lock-plan-low.png')});
     await aboveFold(p,op('cross-low')); await touch(p,op('cross-low'));
     assert.equal(await p.locator('[data-lock-result]').getAttribute('data-lock-result'),'low');
@@ -589,6 +624,19 @@ async function ending(p,expected,route,rescued=false,pierPlan='protect',exit=res
     if(process.env.QA_OUT) await p.screenshot({path:path.join(process.env.QA_OUT,route+'-'+(rescued?'rescue':'empty')+'.png')});
   }else assert.equal(await p.locator('[data-destination]').count(),0);
   await touch(p,'[data-go="restart"]');
+  if(route){
+    const confirm=p.getByRole('dialog',{name:'¿Volver a la estación?'});
+    assert.equal(await confirm.count(),1,'One tap on an advanced run must ask before going to intro.');
+    assert.equal(await p.locator('[data-go="yard"]').count(),0);
+    assert.equal(await p.getByRole('button',{name:'Seguir jugando'}).evaluate(el=>el===document.activeElement),true);
+    if(process.env.QA_RETURN_TOUCH) await p.keyboard.press('Tab');
+    if(process.env.QA_RETURN_TOUCH) {
+      assert.equal(await p.getByRole('button',{name:'Abandonar partida'}).evaluate(el=>el===document.activeElement),true);
+      await p.keyboard.press('Enter');
+    }else await p.getByRole('button',{name:'Abandonar partida'}).tap();
+    assert.equal(await confirm.count(),0);
+    assert.equal(await p.locator('[data-go="yard"]').evaluate(el=>el===document.activeElement),true);
+  }
   assert.equal(await p.locator('[data-go="yard"]').count(),1);
   assert.equal(await p.locator('[data-interlock]').count(),0);
 }

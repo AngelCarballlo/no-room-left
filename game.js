@@ -420,6 +420,28 @@
     draw();
     host.querySelector(selector)?.focus({preventScroll:true});
   }
+  const restartDialog=document.getElementById('restart-dialog');
+  let restartOpener=null;
+  function restartRun(){
+    phase='intro'; selectedRoute=''; game=null; seenClue=false; lastEvents=[]; departure=null;
+    redrawFocus('[data-go="yard"]'); window.scrollTo(0,0);
+  }
+  function finishRestart(confirmed){
+    if(!restartDialog.open)return;
+    const opener=restartOpener;
+    restartOpener=null;
+    restartDialog.close();
+    if(confirmed)restartRun();
+    else opener?.focus({preventScroll:true});
+  }
+  restartDialog.addEventListener('cancel',event=>{
+    event.preventDefault();
+    finishRestart(false);
+  });
+  restartDialog.addEventListener('click',event=>{
+    const button=event.target.closest('button');
+    if(button)finishRestart(button.hasAttribute('data-restart-confirm'));
+  });
   host.addEventListener('click',e=>{
     const button=e.target.closest('button');
     if(!button||button.disabled)return;
@@ -429,7 +451,13 @@
       stopFeedback();
     }
     if(d.go==='yard') { phase='yard'; note(196); draw(); }
-    else if(d.go==='restart') { phase='intro'; selectedRoute=''; game=null; seenClue=false; lastEvents=[]; departure=null; redrawFocus('[data-go="yard"]'); window.scrollTo(0,0); }
+    else if(d.go==='restart'){
+      if(!departure){restartRun();return;}
+      if(restartDialog.open)return;
+      restartOpener=button;
+      restartDialog.showModal();
+      restartDialog.querySelector('[data-restart-cancel]').focus({preventScroll:true});
+    }
     else if(d.go==='ending') {
       const outcome=G.result(game);
       if(!outcome)return;

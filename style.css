@@ -370,3 +370,12 @@ blockquote{border-left:2px solid #d0a876;color:#d7d4be;margin:.88rem 0 1.15rem;p
  .bank-combat .arena{height:168px}
  .bank-combat .battle-message.has-result{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 }
+#restart-dialog{width:min(calc(100% - 24px),410px);max-width:none;margin:auto;padding:20px;border:1px solid #889175;background:#21342b;color:#f2e4c4;box-shadow:0 12px 40px #09110f9e}
+#restart-dialog::backdrop{background:#07130ed6}
+#restart-dialog h2{margin:0;font:400 clamp(25px,6.6vw,34px)/1.08 Georgia,serif}
+#restart-dialog p{margin:10px 0 16px;color:#d4dec3}
+.restart-actions{display:grid;gap:8px}
+.restart-actions .primary{width:100%}
+.restart-actions button{min-height:44px}
+.restart-confirm{border-color:#a86f57;color:#ffd2af}
+.restart-actions button:focus-visible{outline:2px solid #ffe4a3;outline-offset:2px}
