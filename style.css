@@ -260,6 +260,8 @@ blockquote{border-left:2px solid #d0a876;color:#d7d4be;margin:.88rem 0 1.15rem;p
 .watch-grid button[data-lit=true]{border:1px solid #ca9358;background:#634a32;color:#fff0d4}
 .watch-grid button[data-here=true]{border:1px solid #a1cc9a;background:#3a644f;color:#f0ebc8}
 .watch-grid button[data-here=true] i{color:#d8f1ba}
+.watch-grid button[data-here=true][data-lit=true]{border-color:#ca9358}
+.watch-grid button[data-here=true][data-lit=true] i{color:#ffe0a2}
 .watch-grid button[data-gate=locked]{border-style:dashed}
 .watch-status{min-height:34px;margin:8px 0 4px;font-size:.81rem;color:#d0d5b9;line-height:1.25}
 .watch-controls{display:grid;grid-template-columns:1fr 1fr;gap:7px}

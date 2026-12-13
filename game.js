@@ -212,10 +212,12 @@
     const light=G.lookout.light(state);
     const status=caught?'Te vieron desde el puesto.':cue||'El foco se mueve tras cada paso.';
     const board='<div class="watch-grid" aria-label="Patio">'+court.map((name,i)=>{
-      const label=name+(i===at?' · Estás aquí':'')+(i===light&&!caught?' · Próximo foco':'');
-      return '<button data-watch-cell="'+i+'" data-watch-tile="'+i+'" data-here="'+(i===at)+'" data-lit="'+(i===light&&!caught)+'"'+
+      const here=i===at, lit=i===light&&!caught;
+      const label=name+(here?' · Estás aquí':'')+(lit?' · Próximo foco':'');
+      const marker=here?(lit?'● FOCO':'●'):lit?'FOCO':i===5&&!gate?'CERRADA':'';
+      return '<button data-watch-cell="'+i+'" data-watch-tile="'+i+'" data-here="'+here+'" data-lit="'+lit+'"'+
         (i===5?' data-gate="'+(gate?'open':'locked')+'"':'')+' aria-label="'+label+'" '+(G.lookout.can(state,'tile',i)?'':'disabled')+'><b>'+name+'</b>'+
-        (i===at?'<i>●</i>':i===light&&!caught?'<i>FOCO</i>':i===5&&!gate?'<i>CERRADA</i>':'')+'</button>';
+        (marker?'<i>'+marker+'</i>':'')+'</button>';
     }).join('')+'</div>';
     host.innerHTML='<section class="lookout"><header class="encounter"><div>'+
       header('CAPÍTULO 02 / '+G.units[guide].name,done?'Archivo abierto':'Cruzar el patio')+'</div><span class="watch-guide">'+svg(guide,'guide-portrait')+'</span></header>'+

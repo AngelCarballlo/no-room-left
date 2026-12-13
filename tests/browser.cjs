@@ -685,10 +685,27 @@ async function tidalPost(p,rescued,guide,catchFirst=false,cargo=false){
   assert.ok(await p.locator(tile(2)).isDisabled());
   await aboveFold(p,'[data-watch-wait]');
   await aboveFold(p,talent);
+  const marker=async()=>{
+    const initial=p.locator('[data-watch-cell][data-lit="true"]');
+    const amber=await initial.evaluate(el=>getComputedStyle(el).borderTopColor);
+    await touch(p,tile(7)); assert.equal(await player(),'7'); assert.equal(await light(),'7');
+    const current=p.locator(tile(7));
+    if(process.env.QA_OUT) await p.screenshot({path:path.join(process.env.QA_OUT,'watch-overlap-'+(cargo?'tarp':'bare')+'.png')});
+    assert.match(await current.textContent(),/●.*FOCO/,'The occupied tile must visibly carry the next-beam marker.');
+    assert.equal(await current.evaluate(el=>getComputedStyle(el).borderTopColor),amber,'Current position must not hide the warning border.');
+    assert.match(await current.getAttribute('aria-label'),/Estás aquí.*Próximo foco/);
+    await aboveFold(p,'[data-watch-wait]');
+  };
+  if(!cargo&&guide==='coal'&&process.env.QA_WATCH_MARKERS==='1'){
+    await marker();
+    await touch(p,'[data-watch-wait]');
+    assert.match(await p.locator('.watch-status').textContent(),/Te vieron/);
+    await touch(p,'[data-watch-retry]');
+    assert.equal(await player(),'6');
+  }
   if(cargo){
     assert.equal(await p.locator('[data-watch-tarp]').count(),1);
-    await touch(p,tile(7));
-    assert.equal(await light(),'7');
+    await marker();
     await touch(p,'[data-watch-wait]');
     assert.equal(await player(),'7');
     assert.match(await p.locator('.watch-status').textContent(),/lona/i);
