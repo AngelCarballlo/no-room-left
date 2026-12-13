@@ -94,6 +94,8 @@
       lock();
     } else if(phase==='bank-end'){
       bankEnd();
+    } else if(phase==='crate'){
+      crateScene();
     } else if(phase==='beacon'){
       beacon();
     } else if(phase==='lookout'){
@@ -363,6 +365,44 @@
         '<blockquote>Iria deja la taza. «Los dos golpes los dio Lumbre desde la caja. '+
         (rescued?'Aquí ya no tiene que avisar':'Todavía le dejo sitio')+'».</blockquote>'+
         '<p class="reunion-testimony" data-final-testimony="'+reel+'">'+reaction[reel]+'</p></div>'+
+      '<button class="primary" data-go="crate">Bajar a la segunda caja <span>→</span></button>'+chapterReturn+'</article></section>';
+  }
+  function crateScene(){
+    const {stage,lane,rescued}=departure.crate;
+    const free=['empty','kept','released'].includes(stage), released=stage==='released', kept=stage==='kept';
+    const place={current:[161,100],tied:[100,102],empty:[100,102],kept:[94,120],released:[256,73]}[stage];
+    const clue=kept?'Dique 09':released?'Canal 02':'';
+    const status={
+      current:'Una garra raspa la tabla. La anilla suelta da el segundo golpe.',
+      tied:'Iria sujeta el cabo. El cierre ya no tira bajo el agua.',
+      empty:'Iria reconoce a Mimbre. Ya está fuera. Bajo la caja hay una placa.',
+      kept:'Iria gira la caja y arranca la placa.',
+      released:'Al otro lado, un gancho recoge la caja marcada.'
+    }[stage];
+    const shell='<g transform="translate('+place.join(' ')+')"><path d="M-39 0h78l-4 28h-70z" fill="#805d43" stroke="#392e2b" stroke-width="2"/>'+
+      '<path d="M-35 9h70m-69 11h68M-23 0l2 28m42-28-2 28" stroke="#b48b5e" fill="none"/>'+
+      (free?'<path d="M-38 0h76l-14-17h-57z" fill="#4a3e34" stroke="#bb9b73" stroke-width="2"/>':'<path d="M-39 0h78l-8-7h-60z" fill="#b79064" stroke="#392e2b" stroke-width="2"/><circle cx="0" cy="10" r="4.5" stroke="#d3bb94" fill="none"/>')+
+      (released?'<path data-crate-mark d="M7 10l9 8m-9 0 9-8" stroke="#f8e6ab" stroke-width="2.5"/>':'')+'</g>';
+    const illustration='<div class="crate-scene" role="img" aria-label="'+
+      (kept?'Caja en tierra, placa del Dique 09':released?'La caja marcada llega al Canal 02':stage==='current'?'Caja a la deriva':free?'Mimbre fuera de la caja':'Caja sujeta al embarcadero')+'">'+
+      svg('second-crate','crate-shore')+'<svg class="crate-overlay" viewBox="0 0 360 160" aria-hidden="true">'+
+      (stage==='tied'||stage==='empty'?'<path d="M68 76q4 24 25 36" fill="none" stroke="#e8c18c" stroke-width="2"/>':'')+
+      (released?'<path d="M142 109q37-38 93-31m62 1 11-2V67" fill="none" stroke="#d6b580" stroke-width="1.5" stroke-dasharray="3 4"/><circle cx="321" cy="50" r="4" fill="#f3cb7e"/>':'')+
+      shell+(free?'<g data-crate-mimbre transform="translate(32 109)"><path d="M-17 11l-2-9 6-14 8 4 8-7 11 8 5 14-8 9h-22z" fill="#779481" stroke="#1b3532" stroke-width="2"/><path d="m-20 1-7-8 3 19 9 2m31-11 8-8-2 16-8 4" fill="#536f62" stroke="#244842"/><path d="M-8 0h3m8 0h3" stroke="#f7daa0" stroke-width="2"/></g>':'')+
+      (kept?'<g data-crate-plate transform="translate(65 105)"><rect width="29" height="15" rx="2" fill="#cab189" stroke="#484943"/><text x="6" y="11" fill="#32342d" font-size="9">09</text></g>':'')+'</svg>'+
+      (rescued&&stage==='current'?svg('captive','crate-lumbre'):'')+
+      '<span class="plate">'+(lane===0?'EMBARCADERO':'ESCALERA')+'</span></div>';
+    const action=(id,label)=>'<button class="primary" data-crate-action="'+id+'">'+label+' <span>→</span></button>';
+    host.innerHTML='<section class="story crate" data-crate-stage="'+stage+'" data-crate-lane="'+lane+'">'+illustration+'<article>'+
+      header('CAPÍTULO 03 / LA DERIVA','La segunda caja',true)+
+      '<p class="crate-status" data-crate-status role="status">'+status+'</p>'+
+      (stage==='current'?'<p class="crate-companion" data-crate-companion="'+(rescued?'lumbre':'iria')+'">'+
+        (rescued?'Lumbre responde desde el tablón.':'Iria acerca la mano al agua.')+'</p>'+action('hook','Echar el cabo'):
+        stage==='tied'?action('open','Abrir la tapa'):
+        stage==='empty'?'<div class="crate-choices" role="group" aria-label="Qué haces con la caja vacía">'+
+          '<button data-crate-action="keep"><b>Guardar la caja</b><small>La placa queda aquí.</small></button>'+
+          '<button data-crate-action="release"><b>Soltarla marcada</b><small>Ves dónde la recogen. La placa se va.</small></button></div>':
+        '<p class="crate-clue" data-crate-clue>'+clue+'</p>')+
       chapterReturn+'</article></section>';
   }
   const battleExit=()=>game.stage==='bank'?'bank-end':game.stage==='pier'?'pier-end':game.stage==='shore'?'shore-end':'ending';
@@ -689,6 +729,14 @@
       phase='bank-end';
       const won=G.result(game)==='bank';
       redrawFocus(won?(keyboard?'[data-bank-escape] h1':'[data-go="restart"]'):'[data-go="bank"]',keyboard,true);
+    }
+    else if(d.go==='crate'&&phase==='bank-end'&&G.result(game)==='bank'){
+      departure.crate=G.secondCrate.start(game.escaped,departure.outcome==='rescue');
+      phase='crate'; redrawFocus('[data-crate-action="hook"]',keyboard,true);
+    }
+    else if(d.crateAction&&phase==='crate'&&G.secondCrate.play(departure.crate,d.crateAction)){
+      const stage=departure.crate.stage;
+      redrawFocus(stage==='tied'?'[data-crate-action="open"]':stage==='empty'?'[data-crate-action="keep"]':'.crate h1',keyboard,true);
     }
     else if(d.tapeReplay&&phase==='shore-end'&&departure.tape?.choice==='keep'){
       departure.tape.replay=!departure.tape.replay;

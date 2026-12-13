@@ -724,3 +724,21 @@ test('a named testimony draws Sonda to the assigned escort only while alive and 
   assert.deepEqual(pub.allies.map(x=>x.hp),[14,0]); assert.equal(game.result(pub),null);
   assert.deepEqual(priv.allies.map(x=>x.hp),[0,8]); assert.equal(priv.escaped,0);
 });
+
+test('the second crate must be secured and its occupant out before choosing what happens to the shell', () => {
+  const box=game.secondCrate;
+  assert.ok(box);
+  assert.throws(()=>box.start(2,false),/Ribera/);
+  for(const [lane,rescued,choice,out] of [[0,true,'keep','kept'],[1,false,'release','released']]){
+    const s=box.start(lane,rescued);
+    assert.deepEqual(s,{lane,rescued,stage:'current'});
+    assert.equal(box.play(s,choice),false);
+    assert.equal(box.play(s,'open'),false);
+    assert.ok(box.play(s,'hook')); assert.equal(s.stage,'tied');
+    assert.equal(box.play(s,choice),false);
+    assert.ok(box.play(s,'open')); assert.equal(s.stage,'empty');
+    assert.ok(box.play(s,choice)); assert.equal(s.stage,out);
+    assert.equal(box.play(s,choice==='keep'?'release':'keep'),false);
+    assert.equal(s.stage,out);
+  }
+});

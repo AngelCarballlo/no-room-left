@@ -370,5 +370,19 @@
     }
     return {start,play,limits,floatWindow,canBoard};
   })();
-  return {units,sets,actions,skills,up,start,startPier,startBreakwater,startBank,bankLanes,craneGoal,shared,play,intentions,forecast,preview,can,result,chainState,lookout,beacon,registry,lock};
+  const secondCrate=(()=>{
+    function start(lane,rescued){
+      if(![0,1].includes(lane))throw Error('Ribera no cruzada');
+      return {lane,rescued,stage:'current'};
+    }
+    const moves={current:{hook:'tied'},tied:{open:'empty'},empty:{keep:'kept',release:'released'}};
+    function play(s,action){
+      const legal=moves[s.stage];
+      if(!legal||!Object.hasOwn(legal,action))return false;
+      s.stage=legal[action];
+      return true;
+    }
+    return {start,play};
+  })();
+  return {units,sets,actions,skills,up,start,startPier,startBreakwater,startBank,bankLanes,craneGoal,shared,play,intentions,forecast,preview,can,result,chainState,lookout,beacon,registry,lock,secondCrate};
 });

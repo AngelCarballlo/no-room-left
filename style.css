@@ -403,3 +403,17 @@ blockquote{border-left:2px solid #d0a876;color:#d7d4be;margin:.88rem 0 1.15rem;p
 .figurine[data-arena-target] .unit-tag{outline:2px solid var(--focus);outline-offset:1px}
 .lock-raft{fill:#9d6e48;stroke:#e3c18d;stroke-width:2}
 .lock-raft-line{fill:none;stroke:#e3c18d;stroke-width:1.6;stroke-dasharray:3 2}
+.crate-scene{position:relative;display:grid;place-items:center;min-height:180px;background:#34575d;overflow:hidden}
+.crate-shore,.crate-overlay{position:absolute;width:100%;height:100%;inset:0;object-fit:contain}
+.crate-scene .plate{top:12px;bottom:auto;z-index:1}
+.crate-lumbre{position:absolute;width:18%;left:3%;bottom:8%}
+.crate h1{font-size:clamp(34px,5vw,70px)}
+.crate-status,.crate-companion{margin:.65rem 0;font-size:.88rem;color:#e3ddca;line-height:1.35}
+.crate-companion{color:#b8d5b8}
+.crate-choices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.crate-choices button{min-height:65px;padding:8px;display:grid;align-content:center;gap:4px;text-align:left}
+.crate-choices b{font-size:.87rem}
+.crate-choices small{font-size:.72rem;line-height:1.25;color:var(--quiet)}
+.crate-clue{color:var(--straw);font:800 .95rem ui-monospace,monospace;text-transform:uppercase;letter-spacing:.13em}
+@media(max-width:740px){.crate-scene{min-height:0;aspect-ratio:360/160}}
+@media(max-width:365px){.bank-end.reunited .hero-scene{height:116px}}

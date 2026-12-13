@@ -334,9 +334,44 @@ async function spool(p,reply,rescued,choice=reply&&process.env.QA_PRIVATE_RADIO!
   assert.match(await reaction.textContent(),{sent:/mañana.*abrí la reja/i,held:/pregúntame a mí/,wedged:/dónde quedó la cinta/}[custody]);
   assert.equal(await scene.locator('.bench-reel').count(),custody==='held'?1:0,'Do not resurrect a reel the player gave up.');
   await aboveFold(p,'[data-go="restart"]');
-  assert.equal(await p.locator('.bank-end button').count(),1,'The reunion remains the ending, not another action sequence.');
+  assert.equal(await p.locator('.bank-end button').count(),2,'Cap.2 can end here; continuing is an explicit choice.');
+  await aboveFold(p,'[data-go="crate"]');
+  if(process.env.QA_BOX)await chapter3(p,rescued,process.env.QA_BOX,side);
   if(process.env.QA_OUT) await p.screenshot({path:path.join(process.env.QA_OUT,'reunion-'+(rescued?'rescued':'empty')+'-'+custody+'.png')});
 
+}
+async function chapter3(p,rescued,choice,side){
+ const go='[data-go="crate"]', act=k=>'[data-crate-action="'+k+'"]';
+ assert.equal(await p.locator(go).count(),1,'Cap.2 can end here or open the second crate scene.');
+ await aboveFold(p,go); await touch(p,go);
+ assert.match(await p.locator('h1').textContent(),/La segunda caja/);
+ const space=p.locator('[data-crate-stage]'), stage=()=>space.getAttribute('data-crate-stage');
+ assert.equal(await stage(),'current');
+ assert.equal(await space.getAttribute('data-crate-lane'),String(side));
+ const river=p.locator('.crate-shore');
+ assert.ok(await river.evaluate(async img=>{await img.decode();return img.naturalWidth>0&&Math.abs(img.naturalWidth/img.naturalHeight-2.25)<.02;}));
+ assert.equal(await p.locator('.crate-lumbre').count(),rescued?1:0);
+ assert.match(await p.locator('[data-crate-status]').textContent(),/garra.*anilla/s);
+ assert.equal(await p.locator('[data-crate-companion]').getAttribute('data-crate-companion'),rescued?'lumbre':'iria');
+ assert.equal(await p.locator('[data-crate-mimbre]').count(),0);
+ assert.equal(await p.locator(act('keep')+','+act('release')).count(),0);
+ await aboveFold(p,act('hook')); await touch(p,act('hook'));
+ assert.equal(await stage(),'tied');
+ await aboveFold(p,act('open')); await touch(p,act('open'));
+ assert.equal(await stage(),'empty');
+ assert.equal(await p.locator('[data-crate-mimbre]').count(),1);
+ assert.match(await p.locator('[data-crate-status]').textContent(),/Mimbre.*fuera/);
+ for(const id of ['keep','release'])await aboveFold(p,act(id));
+ if(process.env.QA_OUT)await p.screenshot({path:path.join(process.env.QA_OUT,'crate-choice-'+(rescued?'rescued':'empty')+'.png')});
+ await touch(p,act(choice));
+ assert.equal(await stage(),choice==='keep'?'kept':'released');
+ assert.equal(await p.locator('[data-crate-mimbre]').count(),1);
+ assert.match(await p.locator('[data-crate-clue]').textContent(),choice==='keep'?/Dique 09/:/Canal 02/);
+ assert.equal(await p.locator('[data-crate-plate]').count(),choice==='keep'?1:0);
+ assert.equal(await p.locator('[data-crate-mark]').count(),choice==='release'?1:0);
+ assert.equal(await p.locator('[data-crate-action]').count(),0);
+ await aboveFold(p,'[data-go="restart"]');
+ if(process.env.QA_OUT)await p.screenshot({path:path.join(process.env.QA_OUT,'crate-'+choice+'.png')});
 }
 async function breakwater(p,reply,rescued){
   const next=p.locator('[data-go="shore"]');
@@ -1032,6 +1067,7 @@ async function lateKeys(p,radio) {
   await orderK('escort',side); await orderK('anchor',side); await commitK();
   await key(go('bank-end')); await check('[data-bank-escape] h1');
   assert.equal(await p.locator('[data-bank-escape]').getAttribute('data-bank-escape'),String(side));
+  await p.keyboard.press('Tab'); await check(go('crate'));
   await p.keyboard.press('Tab'); await check(go('restart'));
   assert.ok(await p.evaluate(()=>window.lateKeyEvents.length>40&&window.lateKeyEvents.every(Boolean)));
   console.log('PASS '+(radio?'radio/low':'silent/high')+' decisive crank and later keyboard traversal; '+(tabs.reduce((a,b)=>a+b,0)+1)+' Tab; every tracked focus visible.');
@@ -1148,7 +1184,9 @@ async function decisiveTouch(p){
     await cabinPage.reload(); await firstKnockdown(cabinPage,false);
     await cabinPage.reload(); await firstKnockdown(cabinPage,true);
     await cabinPage.reload(); await rescueGrounded(cabinPage);
+    process.env.QA_BOX='keep';
     await ending(cabinPage,/Dos golpes/,'train',true,'handoff');
+    delete process.env.QA_BOX;
     await rescueGrounded(cabinPage);
     await ending(cabinPage,/Dos golpes/,'train',true,'decoy');
     await testCabin.close();
@@ -1232,7 +1270,9 @@ async function decisiveTouch(p){
     await p.screenshot({path:path.join(out,'rescued-320.png')});
     await ending(p,/Dos golpes/,'train',true);
     await empty(p);
+    process.env.QA_BOX='release';
     await ending(p,/Un asiento vacío/,'station');
+    delete process.env.QA_BOX;
     await rescue(p);
     await ending(p,/Dos golpes/,'station',true);
     await empty(p);
