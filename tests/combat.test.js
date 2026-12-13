@@ -405,3 +405,39 @@ test('the registry trades physical evidence against custody, with no free anonym
   assert.ok(R.play(wedge,'take'));
   assert.deepEqual([wedge.item,wedge.reel],['plan','wedged']);
 });
+
+test('the lock is crossable with just the note, but the complete plan opens a faster upper traversal', () => {
+  const L=game.lock;
+  assert.ok(L,'Esclusa 06 must be a playable objective');
+  assert.throws(()=>L.start(''),/esclusa/i);
+  const a=L.start('note');
+  assert.equal(L.play(a,'bridge'),false);
+  assert.equal(L.play(a,'cross-low'),false);
+  assert.ok(L.play(a,'raise'));
+  assert.equal(a.water,3);
+  assert.ok(L.play(a,'cross-low'));
+  assert.equal(a.result,'swept');
+  assert.equal(L.play(a,'drain'),false);
+  const retry=L.start('note');
+  assert.ok(L.play(retry,'raise'));
+  assert.ok(L.play(retry,'drain'));
+  assert.deepEqual([retry.water,retry.turn,retry.purges],[2,2,1]);
+  assert.ok(L.play(retry,'cross-low'));
+  assert.equal(retry.result,'low');
+  assert.equal(L.play(retry,'cross-low'),false);
+
+  const high=L.start('plan');
+  assert.ok(L.play(high,'bridge'));
+  assert.ok(L.play(high,'cross-high'));
+  assert.deepEqual([high.result, high.turn, high.raised],['high',2,false]);
+  const late=L.start('plan');
+  assert.ok(L.play(late,'raise'));
+  assert.ok(L.play(late,'bridge'));
+  assert.equal(late.water,5);
+  assert.ok(L.play(late,'cross-high'));
+  assert.equal(late.result,'swept');
+  const drained=L.start('plan');
+  assert.ok(L.play(drained,'drain'));
+  assert.ok(L.play(drained,'drain'));
+  assert.equal(L.play(drained,'drain'),false);
+});

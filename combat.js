@@ -275,5 +275,27 @@
     }
     return {start,play};
   })();
-  return {units,sets,actions,skills,up,start,startPier,startBreakwater,craneGoal,shared,play,intentions,forecast,preview,can,result,chainState,lookout,beacon,registry};
+  const lock=(()=>{
+    const limits={low:2,high:4};
+    function start(clue){
+      if(clue!=='plan'&&clue!=='note')throw Error('Falta la cita de la esclusa');
+      return {clue,water:1,turn:0,raised:false,bridge:false,purges:2,result:''};
+    }
+    function play(s,action){
+      if(s.result)return false;
+      if(action==='raise'&&!s.raised)s.raised=true;
+      else if(action==='bridge'&&s.clue==='plan'&&!s.bridge)s.bridge=true;
+      else if(action==='drain'&&s.purges){
+        s.purges--;
+        s.water=Math.max(0,s.water-5);
+      }else if(action==='cross-low'&&s.raised)s.result=s.water<=limits.low?'low':'swept';
+      else if(action==='cross-high'&&s.bridge)s.result=s.water<=limits.high?'high':'swept';
+      else return false;
+      s.turn++;
+      if(!s.result)s.water+=2;
+      return true;
+    }
+    return {start,play,limits};
+  })();
+  return {units,sets,actions,skills,up,start,startPier,startBreakwater,craneGoal,shared,play,intentions,forecast,preview,can,result,chainState,lookout,beacon,registry,lock};
 });

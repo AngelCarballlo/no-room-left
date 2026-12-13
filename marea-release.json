@@ -2,9 +2,9 @@
   "title": "Marea Ciega",
   "files": {
     "index.html": "27c3d510e9fd65512af0a346bd09e0fec50ad78ccf3bf29f49a15f9605c82f09",
-    "style.css": "15d57d2ab1dc986bb346b4803cfd3a500ff66e2e8dc5f0dce00d33bf32666697",
-    "combat.js": "d024074eb1dd84050af85935691c925514effd00da6bc6c8bd169d96fcfaade7",
-    "game.js": "80e04af681cf8184971f92da0f286cab571922247acf5c8bb782308393a88e4f",
+    "style.css": "ca65d4d493cc2882bbd0937ba944be7e41f348a500ab1703a0ba10d95954c1ee",
+    "combat.js": "f3028ba3beee94f12fcdb34ea8c31dc0dcac166a2f4acd90d05341ddf1456e32",
+    "game.js": "bba66f5febac7476c57405bc4973a42d18cffcf6bd479b89c21a5618a4eacfb3",
     "art/arena.svg": "da31c1ed2dec45c19f011ca28f90ba868f34b4fcd58fedab257759cb0b12164c",
     "art/coal.svg": "fa5d8a1d333a955d9d145858804b2c5cf4ed67e79ced13d5907b95c296bfff1a",
     "art/mist.svg": "67718d1b3c829be0dc619147f6005e8dcdc647b0cac3037d4aa233246f01958d",
@@ -21,6 +21,7 @@
     "art/crusher.svg": "3ccb35abb55927bfe747ba312bb13288be0c59f81d544c690693acd0947bf8a6",
     "art/trawl.svg": "2aa9ff7355e41b5a114abeda8a0c72e887528f7cabca259713db97ac6bf03813",
     "art/spool.svg": "a4f14aba6cc6c0e845fa903ac7ee35d31de4e0012a9bae10b534041b87a3c3de",
-    "art/cabinet.svg": "c51ebf471278e4aac765858abc9f5f8a753266a414547842180d6195dd37ef4f"
+    "art/cabinet.svg": "c51ebf471278e4aac765858abc9f5f8a753266a414547842180d6195dd37ef4f",
+    "art/lock.svg": "2f707c5235b646fa21e58c87f74cc60f7692f3bcb6971bb06a1acd8b1cc7ad4f"
   }
 }

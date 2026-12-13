@@ -106,6 +106,42 @@ async function spool(p,reply,rescued,choice=reply?'publish':'keep'){
   await aboveFold(p,'[data-go="restart"]');
   if(process.env.QA_OUT) await p.screenshot({path:path.join(process.env.QA_OUT,'registry-'+unlock+'.png')});
 
+  const lock='[data-go="lock"]';
+  assert.equal(await p.locator(lock).count(),1,'The recovered instructions lead to a real traversal.');
+  await aboveFold(p,lock); await touch(p,lock);
+  assert.match(await p.locator('h1').textContent(),/Esclusa 06/);
+  const level=p.locator('[data-lock-level]');
+  const op=id=>'[data-lock-action="'+id+'"]';
+  assert.equal(await level.textContent(),'1');
+  const plan=unlock!=='copy';
+  assert.equal(await p.locator(op('bridge')).count(),plan?1:0);
+  if(plan){
+    await aboveFold(p,op('bridge')); await touch(p,op('bridge'));
+    assert.equal(await level.textContent(),'3');
+    assert.match(await p.locator(op('cross-high')).textContent(),/≤ 4/);
+    await aboveFold(p,op('cross-high')); await touch(p,op('cross-high'));
+    assert.equal(await p.locator('[data-lock-result]').getAttribute('data-lock-result'),'high');
+    assert.equal(await p.locator('[data-lock-figure]').getAttribute('data-lock-figure'),'far-high');
+  }else{
+    await touch(p,op('raise')); assert.equal(await level.textContent(),'3');
+    assert.match(await p.locator(op('cross-low')).textContent(),/Arrastra/);
+    await touch(p,op('cross-low'));
+    assert.equal(await p.locator('[data-lock-result]').getAttribute('data-lock-result'),'swept');
+    await touch(p,'[data-lock-retry]');
+    assert.equal(await level.textContent(),'1');
+    assert.equal(await p.locator(op('bridge')).count(),0);
+    await touch(p,op('raise'));
+    await aboveFold(p,op('drain')); await touch(p,op('drain'));
+    assert.equal(await level.textContent(),'2');
+    assert.match(await p.locator(op('cross-low')).textContent(),/≤ 2/);
+    if(process.env.QA_OUT) await p.screenshot({path:path.join(process.env.QA_OUT,'lock-plan-low.png')});
+    await aboveFold(p,op('cross-low')); await touch(p,op('cross-low'));
+    assert.equal(await p.locator('[data-lock-result]').getAttribute('data-lock-result'),'low');
+    assert.equal(await p.locator('[data-lock-figure]').getAttribute('data-lock-figure'),'far-low');
+  }
+  await aboveFold(p,'[data-go="restart"]');
+  if(process.env.QA_OUT) await p.screenshot({path:path.join(process.env.QA_OUT,'lock-'+(plan?'high':'low')+'.png')});
+
 }
 async function breakwater(p,reply,rescued){
   const next=p.locator('[data-go="shore"]');

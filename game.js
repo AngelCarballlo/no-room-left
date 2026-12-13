@@ -89,6 +89,8 @@
       shoreEnd();
     } else if(phase==='registry'){
       registry();
+    } else if(phase==='lock'){
+      lock();
     } else if(phase==='beacon'){
       beacon();
     } else if(phase==='lookout'){
@@ -277,11 +279,37 @@
       '<span class="plate">'+label[reel]+'</span></div><article>'+
       header('REFUGIO / CONSIGNA','Armario del refugio')+
       (item?'<div class="registry-item" data-registry-item="'+item+'"><b>'+(item==='plan'?'Plano de la esclusa':'Cita copiada')+'</b>'+
-        '<p>Esclusa 06 · puerta baja · al alba.</p>'+(item==='plan'?'<p>Pasarela de servicio marcada al dorso.</p>':'')+'</div>':
+        '<p>Esclusa 06 · puerta baja · al alba.</p>'+(item==='plan'?'<p>Pasarela de servicio marcada al dorso.</p>':'')+'</div>'+
+        '<button class="primary" data-go="lock">Ir a Esclusa 06 <span>→</span></button>':
         (gate==='open'?'<p class="lede">El plano ya pasa por la abertura.</p><div class="registry-orders">'+option('take','Sacar el plano','Recupera el itinerario completo')+'</div>':
           reel==='sent'?'<p class="lede">La encargada oyó a Iria y te prestó la llave.</p><div class="registry-orders">'+option('unlock','Abrir con la llave','Sin dejar nada en la reja')+'</div>':
           '<p class="lede">Iria metió el plano en tu abrigo azul. Por la reja solo se lee el margen.</p><div class="registry-orders">'+
           option('copy','Copiar el margen','Solo la cita · conservas la cinta')+option('brace','Calzar la reja','Plano entero · pierdes la cinta')+'</div>'))+
+      chapterReturn+'</article></section>';
+  }
+  function lock(){
+    const s=departure.lock, L=G.lock.limits, swept=s.result==='swept';
+    const safe=l=>s.water<=L[l];
+    const move=(id,label,hint,warning=false)=>'<button data-lock-action="'+id+'" '+(warning?'class="lock-risk"':'')+'><b>'+label+'</b><small>'+hint+'</small></button>';
+    const crossing=(l,name)=>move('cross-'+l,name,(safe(l)?'':'Arrastra · ')+'≤ '+L[l]+' marcas',!safe(l));
+    const level=139-Math.min(s.water,8)*8;
+    const figure=s.result==='high'?'far-high':s.result==='low'?'far-low':swept?'water':'near';
+    const dot={near:[57,106],'far-high':[297,73],'far-low':[297,106],water:[164,level-6]}[figure];
+    const viewport='<div class="lock-scene">'+svg('lock','lock-shell')+'<svg viewBox="0 0 360 172" class="lock-overlay" aria-hidden="true">'+
+      '<path class="lock-water" d="M75 '+level+'h210v'+(172-level)+'H75z"/><path class="lock-current" d="M77 '+level+'h206"/>'+
+      '<path class="lock-gate" d="M176 '+(s.raised?57:96)+'v40"/>'+
+      (s.bridge?'<path class="lock-bridge" d="M73 80h214"/>':'')+
+      '<g data-lock-figure="'+figure+'" transform="translate('+dot[0]+' '+dot[1]+')"><circle cy="-12" r="4"/><path d="M-5-7h10l4 14h-18z"/></g></svg></div>';
+    const stats='<div class="lock-gauge"><span>Agua <b data-lock-level>'+s.water+'</b></span><span>Purga <b>'+s.purges+'</b>/2</span>'+(s.result?'':'<span>+2 por maniobra</span>')+'</div>';
+    host.innerHTML='<section class="story registry lock">'+viewport+'<article>'+
+      header('CITA / ANTES DEL ALBA','Esclusa 06')+stats+
+      (s.result?'<div class="registry-item" data-lock-result="'+s.result+'"><b>'+(swept?'Te arrastró la corriente':'Al otro lado')+'</b>'+
+        '<p>'+(swept?'Vuelves a la orilla. Conservas '+(s.clue==='plan'?'el plano':'la cita')+'.':'Llegas a la marca de Iria por '+(s.result==='high'?'la pasarela.':'la puerta baja.'))+'</p></div>'+
+        (swept?'<button class="primary" data-lock-retry="1">Volver a intentar <span>↺</span></button>':''):
+        '<div class="registry-orders lock-orders">'+
+          (s.raised?crossing('low','Cruzar puerta baja'):move('raise','Izar puerta baja','Prepara el cruce ≤ '+L.low))+
+          (s.clue==='plan'?(s.bridge?crossing('high','Cruzar pasarela'):move('bridge','Bajar pasarela','El plano muestra la palanca')):'')+
+          (s.purges?move('drain','Purgar agua','Baja 5 antes de la subida'):'')+'</div>')+
       chapterReturn+'</article></section>';
   }
   const battleExit=()=>game.stage==='pier'?'pier-end':game.stage==='shore'?'shore-end':'ending';
@@ -501,7 +529,21 @@
     }
     else if(d.registry&&phase==='registry'&&G.registry.play(departure.registry,d.registry)){
       note(196,0,'triangle',.16);
-      redrawFocus(departure.registry.item?'[data-go="restart"]':'[data-registry="take"]');
+      redrawFocus(departure.registry.item?'[data-go="lock"]':'[data-registry="take"]');
+    }
+    else if(d.go==='lock'&&phase==='registry'&&departure.registry.item){
+      departure.lock=G.lock.start(departure.registry.item);
+      phase='lock'; redrawFocus('[data-lock-action="raise"]'); window.scrollTo(0,0);
+    }
+    else if(d.lockRetry&&phase==='lock'&&departure.lock.result==='swept'){
+      departure.lock=G.lock.start(departure.registry.item);
+      redrawFocus('[data-lock-action="raise"]');
+    }
+    else if(d.lockAction&&phase==='lock'&&G.lock.play(departure.lock,d.lockAction)){
+      const {result}=departure.lock;
+      note(result==='swept'?91:196,0,'triangle',.17);
+      redrawFocus(result==='swept'?'[data-lock-retry]':result?'[data-go="restart"]':
+        d.lockAction==='raise'?'[data-lock-action="cross-low"]':d.lockAction==='bridge'?'[data-lock-action="cross-high"]':'[data-lock-action]');
     }
     else if(d.tapeReplay&&phase==='shore-end'&&departure.tape?.choice==='keep'){
       departure.tape.replay=!departure.tape.replay;

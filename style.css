@@ -350,3 +350,16 @@ blockquote{border-left:2px solid #d0a876;color:#d7d4be;margin:.88rem 0 1.15rem;p
 .registry h1{font-size:clamp(34px,6vw,63px)}
 .registry-item{margin:12px 0 7px;background:#d6c39b;color:#222a29;border-left:4px solid #9a6d48;padding:9px 12px;font-size:.85rem}
 .registry-item p{margin:3px 0 0}
+.lock-scene{position:relative;overflow:hidden;background:#293b41;aspect-ratio:360/172;max-height:270px;align-self:center}
+.lock-shell,.lock-overlay{width:100%;height:100%;position:absolute;inset:0;object-fit:contain}
+.lock-water{fill:#4c7982;opacity:.76}
+.lock-current{stroke:#b1d0c8;stroke-width:2}
+.lock-bridge{stroke:#e7c48e;stroke-width:5;stroke-dasharray:13 1}
+.lock-gate{stroke:#8b7f69;stroke-width:12}
+.lock-overlay [data-lock-figure]{fill:#f4c97f;stroke:#201c1a;stroke-width:2}
+.lock-overlay [data-lock-figure=water]{opacity:.6}
+.lock-gauge{display:flex;flex-wrap:wrap;gap:7px;align-items:center;margin:8px 0;font-size:.73rem}
+.lock-gauge span{background:#152923;border:1px solid #53695a;padding:5px 7px}
+.lock-gauge b{color:#f3d9a1}
+.lock-orders .lock-risk{border-color:#b38263}
+.lock-orders .lock-risk small{color:#f4b790}
