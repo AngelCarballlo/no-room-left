@@ -69,7 +69,7 @@ async function protectRun(p){
   assert.equal(await p.locator('[data-lock-result]').count(),0);
   assert.deepEqual(await p.evaluate(()=>[localStorage.length,sessionStorage.length]),[0,0]);
 }
-async function spool(p,reply,rescued,choice=reply?'publish':'keep'){
+async function spool(p,reply,rescued,choice=reply&&process.env.QA_PRIVATE_RADIO!=='1'?'publish':'keep'){
   const play='[data-tape-play]';
   assert.equal(await p.locator(play).count(),1,'The recovered spool can be played from the existing coastal coda.');
   assert.equal(await p.locator('[data-go=registry]').count(),0);
@@ -118,7 +118,11 @@ async function spool(p,reply,rescued,choice=reply?'publish':'keep'){
   assert.equal(await reelState(),choice==='publish'?'sent':'held');
   assert.equal(await cabinet.getAttribute('data-cabinet'),'closed');
   assert.equal(await p.locator('.cabinet-paper').count(),1,'The actual sheet is visible inside the cabinet.');
-  const unlock=choice==='publish'?'unlock':process.env.QA_REGISTRY==='brace'?'brace':'copy';
+  const hasTablet=!reply&&choice==='keep';
+  assert.equal(await p.locator('[data-registry="tablet"]').count(),hasTablet?1:0,'Baliza must not offer a tablet it already spent on radio.');
+  assert.equal(await cabinet.getAttribute('data-tablet-state'),reply?'spent':'held');
+  if(hasTablet&&process.env.QA_OUT) await p.screenshot({path:path.join(process.env.QA_OUT,'registry-tablet-options.png')});
+  const unlock=choice==='publish'?'unlock':process.env.QA_REGISTRY==='tablet'&&hasTablet?'tablet':process.env.QA_REGISTRY==='brace'?'brace':'copy';
   const action='[data-registry="'+unlock+'"]';
   await aboveFold(p,action);
   assert.equal(await p.locator('[data-registry="unlock"]').count(),choice==='publish'?1:0);
@@ -126,7 +130,7 @@ async function spool(p,reply,rescued,choice=reply?'publish':'keep'){
   await touch(p,action);
   if(unlock!=='copy'){
     assert.equal(await cabinet.getAttribute('data-cabinet'),'open');
-    assert.equal(await reelState(),unlock==='brace'?'wedged':'sent');
+    assert.equal(await reelState(),unlock==='brace'?'wedged':choice==='publish'?'sent':'held');
     await aboveFold(p,'[data-registry="take"]'); await touch(p,'[data-registry="take"]');
   }
   const item=p.locator('[data-registry-item]');
@@ -136,6 +140,8 @@ async function spool(p,reply,rescued,choice=reply?'publish':'keep'){
   else assert.doesNotMatch(await item.textContent(),/Pasarela de servicio/);
   assert.equal(await reelState(),unlock==='brace'?'wedged':choice==='publish'?'sent':'held');
   assert.equal(await p.locator('[data-registry]').count(),0);
+  assert.equal(await cabinet.getAttribute('data-tablet-state'),unlock==='tablet'?'inserted':reply?'spent':'held');
+  assert.equal(await p.locator('.cabinet-tablet').count(),unlock==='tablet'?1:0);
   assert.equal(await p.locator('.cabinet-paper').count(),unlock==='copy'?1:0,'Only physically retrieving the plan empties its slot.');
   await aboveFold(p,'[data-go="restart"]');
   if(process.env.QA_OUT) await p.screenshot({path:path.join(process.env.QA_OUT,'registry-'+unlock+'.png')});
@@ -309,7 +315,7 @@ async function beacon(p,guide,rescued){
   assert.equal(await lamp.textContent(),'2 / 3');
   assert.equal(await pulse.getAttribute('data-beacon-pulse'),'2');
   assert.equal(await p.locator('[data-next-pulse]').count(),0);
-  assert.match(await p.locator('[data-route-power="lamp"]').textContent(),/\+1 luz/);
+  assert.match(await p.locator('[data-route-power="lamp"]').textContent(),/\+1 luz · guardas la tablilla/);
   if(process.env.QA_OUT) await p.screenshot({path:path.join(process.env.QA_OUT,'beacon-plan-'+guide+'.png')});
   await touch(p,'[data-route-power="'+(guide==='captive'?'lamp':'bridge')+'"]');
   assert.equal(await lamp.textContent(),'3 / 3');

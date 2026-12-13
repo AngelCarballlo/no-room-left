@@ -523,3 +523,32 @@ test('Lumbre trades the medic slot for follow-through and only combos on a targe
   assert.ok(game.play(split,[{id:'guard'},{id:'follow',target:0}]));
   assert.equal(split.foes[0].hp,3,'A strike from last turn cannot start the combo.');
 });
+
+test('a silent relay keeps a physical tablet that can open the registry while retaining anonymous testimony and tape',()=>{
+  const B=game.beacon, R=game.registry;
+  const silent=B.start(true), radio=B.start(true);
+  for(const s of [silent,radio])assert.ok(B.play(s,'lamp'));
+  assert.ok(B.play(silent,'lamp'));
+  assert.ok(B.play(radio,'bridge'));
+  assert.deepEqual([B.result(silent),B.result(radio)],['silent','reply']);
+  assert.deepEqual([silent.tablet,radio.tablet],[true,false]);
+
+  const open=R.start('keep',silent.tablet);
+  assert.equal(open.tablet,'held');
+  assert.equal(R.play(open,'unlock'),false);
+  assert.ok(R.play(open,'tablet'));
+  assert.deepEqual([open.tablet,open.gate,open.reel],['inserted','open','held']);
+  assert.equal(R.play(open,'tablet'),false);
+  assert.ok(R.play(open,'take'));
+  assert.deepEqual([open.item,open.reel],['plan','held']);
+
+  const used=R.start('keep',radio.tablet);
+  assert.equal(R.play(used,'tablet'),false);
+  assert.ok(R.play(used,'copy'));
+  assert.deepEqual([used.item,used.reel],['note','held']);
+
+  const retain=R.start('keep',true);
+  assert.ok(R.play(retain,'copy'));
+  assert.deepEqual([retain.tablet,retain.reel],['held','held']);
+  assert.equal(R.play(R.start('publish',true),'tablet'),false);
+});

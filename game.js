@@ -226,7 +226,7 @@
       (outcome?'<div class="beacon-result" data-beacon-result="'+outcome+'"><b>'+stories[outcome][0]+'</b><p>'+stories[outcome][1]+'</p></div>'+
         (outcome==='missed'?'<button class="primary" data-beacon-retry="1">Reintentar señal <span>↺</span></button>'+chapterReturn:'<button class="primary" data-go="shore">Bajar a la costa <span>→</span></button>'+chapterReturn):
         '<p class="beacon-instruction">Guía la barca: 3 de luz antes de la ola. La tablilla permite derivar una vez.</p>'+
-        '<div class="beacon-routes"><button data-route-power="lamp"><b>Enviar al faro</b><small>+'+power+' luz</small></button>'+
+        '<div class="beacon-routes"><button data-route-power="lamp"><b>Enviar al faro</b><small>+'+power+' luz'+(power===1&&s.tablet?' · guardas la tablilla':'')+'</small></button>'+
         '<button data-route-power="bridge" '+(G.beacon.can(s,'bridge')?'':'disabled')+'><b>Derivar con tablilla</b><small>'+(s.tablet?'+1 luz · oír radio':'Derivación usada')+'</small></button></div>')+
       '</article></section>';
   }
@@ -270,14 +270,15 @@
       chapterReturn+'</article></section>';
   }
   function registry(){
-    const {gate,reel,item}=departure.registry;
+    const {gate,reel,item,tablet}=departure.registry;
     const label={sent:'Original entregado',held:'Original contigo',wedged:'Carrete atrapado'};
     const option=(id,title,help)=>'<button data-registry="'+id+'"><b>'+title+'</b><small>'+help+'</small></button>';
-    host.innerHTML='<section class="story registry"><div class="registry-scene" data-cabinet="'+gate+'" data-reel-state="'+reel+'">'+
+    host.innerHTML='<section class="story registry"><div class="registry-scene" data-cabinet="'+gate+'" data-reel-state="'+reel+'" data-tablet-state="'+tablet+'">'+
       svg('cabinet','cabinet-shell')+
       (item==='plan'?'':'<svg class="cabinet-paper" viewBox="0 0 360 172" aria-hidden="true"><path d="m173 53 29 5-7 54-32-3z" fill="#253b48" stroke="#759098" stroke-width="2"/><path d="m176 65 21 3-3 29-20-3z" fill="#d3bf91" stroke="#98815b"/><path d="m179 72 15 2m-16 5 15 2m-16 5 11 2" stroke="#725d48" fill="none"/></svg>')+
       '<svg class="cabinet-grille" viewBox="0 0 360 172" aria-hidden="true"><path d="M104 29h152v105H104zm0 74h152M121 29v105m18-105v105m18-105v105m18-105v105m18-105v105m18-105v105m18-105v105m18-105v105"/></svg>'+
       (reel==='wedged'?svg('spool','cabinet-wedge'):'')+
+      (tablet==='inserted'?'<svg class="cabinet-tablet" viewBox="0 0 360 172" aria-hidden="true"><path d="M239 95h19v12h-19z" fill="#121d1c" stroke="#a59975" stroke-width="2"/><path d="m219 117 23-22 8 7-22 23z" fill="#8cae95" stroke="#233d36" stroke-width="2"/><path d="m225 115 7 6m-2-10 6 5m-2-10 5 5" stroke="#edf0bd" stroke-width="1.2"/></svg><span class="tablet-caption">Tablilla en el cierre</span>':'')+
       '<span class="plate">'+label[reel]+'</span></div><article>'+
       header('REFUGIO / CONSIGNA','Armario del refugio')+
       (item?'<div class="registry-item" data-registry-item="'+item+'"><b>'+(item==='plan'?'Plano de la esclusa':'Cita copiada')+'</b>'+
@@ -286,7 +287,8 @@
         (gate==='open'?'<p class="lede">El plano ya pasa por la abertura.</p><div class="registry-orders">'+option('take','Sacar el plano','Recupera el itinerario completo')+'</div>':
           reel==='sent'?'<p class="lede">La encargada oyó a Iria y te prestó la llave.</p><div class="registry-orders">'+option('unlock','Abrir con la llave','Sin dejar nada en la reja')+'</div>':
           '<p class="lede">Iria metió el plano en tu abrigo azul. Por la reja solo se lee el margen.</p><div class="registry-orders">'+
-          option('copy','Copiar el margen','Solo la cita · conservas la cinta')+option('brace','Calzar la reja','Plano entero · pierdes la cinta')+'</div>'))+
+          option('copy','Copiar el margen','Solo la cita · conservas la cinta')+option('brace','Calzar la reja','Plano entero · pierdes la cinta')+
+          (tablet==='held'?option('tablet','Encajar tablilla','Se queda en el cierre · conservas la cinta'):'')+'</div>'))+
       chapterReturn+'</article></section>';
   }
   function bankEntry(){
@@ -580,10 +582,11 @@
       redrawFocus(d.tapeChoice==='publish'?'[data-go="registry"]':'[data-tape-replay]');
     }
     else if(d.go==='registry'&&phase==='shore-end'&&departure.tape?.choice){
-      departure.registry=G.registry.start(departure.tape.choice);
+      departure.registry=G.registry.start(departure.tape.choice,departure.beacon.tablet);
       phase='registry'; redrawFocus('[data-registry]'); window.scrollTo(0,0);
     }
     else if(d.registry&&phase==='registry'&&G.registry.play(departure.registry,d.registry)){
+      if(d.registry==='tablet')departure.beacon.tablet=false;
       note(196,0,'triangle',.16);
       redrawFocus(departure.registry.item?'[data-go="lock"]':'[data-registry="take"]');
     }

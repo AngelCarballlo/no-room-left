@@ -294,9 +294,9 @@
     return {start,power,result,can,play,goal};
   })();
   const registry=(()=>{
-    function start(choice){
+    function start(choice,tablet=false){
       if(choice!=='publish'&&choice!=='keep')throw Error('Falta el testimonio');
-      return {gate:'closed',reel:choice==='publish'?'sent':'held',item:''};
+      return {gate:'closed',reel:choice==='publish'?'sent':'held',item:'',tablet:tablet?'held':'spent'};
     }
     function play(s,action){
       if(s.item)return false;
@@ -306,6 +306,8 @@
       }else if(action==='unlock'&&s.reel==='sent')s.gate='open';
       else if(action==='brace'&&s.reel==='held'){
         s.reel='wedged'; s.gate='open';
+      }else if(action==='tablet'&&s.reel==='held'&&s.tablet==='held'){
+        s.tablet='inserted'; s.gate='open';
       }else if(action==='copy'&&s.reel==='held')s.item='note';
       else return false;
       return true;
