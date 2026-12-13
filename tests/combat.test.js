@@ -592,3 +592,29 @@ test('the inspection float uses a narrow high-water window and longer preparatio
   assert.ok(L.play(quicker,'cross-high'));
   assert.deepEqual([quicker.result,quicker.turn],['high',2]);
 });
+
+test('only catching Arrastre at the mooring pins Rastra through its next attack', () => {
+  const B=()=>game.startBreakwater('boat',true);
+  const a={id:'anchor',target:0}, cut={id:'cut',target:0};
+  const cover=target=>({id:'moor',target});
+  const setup=()=>{const s=B(); assert.ok(game.play(s,[cut,a])); return s;};
+  const s=setup(), plan=[cover(0),{id:'mend',target:0}];
+  const initial=JSON.stringify(s);
+  assert.equal(game.preview(s,plan)[1].tethered,true);
+  assert.equal(JSON.stringify(s),initial);
+  assert.ok(game.play(s,plan));
+  assert.deepEqual(s.allies.map(x=>x.hp),[34,22]);
+  const third=[{id:'cut',target:1},{id:'anchor',target:1}];
+  assert.equal(game.preview(s,third)[1].interrupted,'moored');
+  assert.ok(game.play(s,third));
+  assert.deepEqual(s.allies.map(x=>x.hp),[34,4]);
+  assert.equal(s.foes[1].hp,2);
+  assert.ok(game.preview(s,[{id:'guard'},{id:'guard'}]).every(e=>e.interrupted===null));
+  const wrong=setup();
+  assert.equal(game.preview(wrong,[cover(1),{id:'mend',target:0}])[1].tethered,undefined);
+  assert.ok(game.play(wrong,[cover(1),{id:'mend',target:0}]));
+  assert.notEqual(game.preview(wrong,third)[1].interrupted,'moored');
+  const early=B();
+  assert.ok(game.play(early,[cover(0),a]));
+  assert.ok(game.preview(early,[cut,a]).every(x=>x.interrupted!=='moored'));
+});

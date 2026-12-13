@@ -84,7 +84,7 @@
   ];
   const shorePatterns=[
     [{title:'Golpe de costado',targets:[0],power:16},{title:'Cabo tenso',targets:[1],power:12}],
-    [{title:'Resaca',targets:[0,1],power:10},{title:'Arrastre',targets:[0],power:15}],
+    [{title:'Resaca',targets:[0,1],power:10},{title:'Arrastre',targets:[0],power:15,grabsCabo:true}],
     [{title:'Espolón',targets:[1],power:18},{title:'Barrido',targets:[0,1],power:8}]
   ];
   const bankPatterns=[
@@ -99,7 +99,7 @@
       const planned=row[i], targets=planned.targets.filter(j=>up(s.allies[j]));
       if(!targets.length) { const alive=s.allies.findIndex(up); if(alive>=0) targets.push(alive); }
       const flank=s.stage==='bank'&&s.turn===1&&i===(s.route==='low'?0:1);
-      return [{foe:i,title:flank?'Fuera de ángulo':planned.title,power:planned.power-(flank?6:0),targets}];
+      return [{foe:i,title:flank?'Fuera de ángulo':planned.title,power:planned.power-(flank?6:0),targets,...(planned.grabsCabo?{grabsCabo:true}:{})}];
     });
   }
   function can(s,who,id,target){
@@ -186,9 +186,11 @@
     for(const command of forecast){
       const enemy=s.foes[command.foe];
       const hits=[];
-      const projected={...command,hits,interrupted:up(enemy)?null:enemy.state};
+      const untying=enemy.id==='trawl'&&s.rastraTiedOn===s.turn;
+      const projected={...command,hits,interrupted:up(enemy)?(untying?'moored':null):enemy.state};
       threatened.push(projected);
       if(!up(enemy)) continue;
+      if(untying){notes.push('Rastra se suelta del cabo'); continue;}
       if(echo===command.foe){
         const other=1-echo, decoy=s.foes[other];
         if(up(decoy)){
@@ -198,7 +200,15 @@
         }
       }
       for(const i of command.targets) {
-        if(i===sheltered){projected.sheltered=i; continue;}
+        if(i===sheltered){
+          projected.sheltered=i;
+          if(command.grabsCabo){
+            projected.tethered=true;
+            s.rastraTiedOn=s.turn+1;
+            notes.unshift('Rastra queda amarrada');
+          }
+          continue;
+        }
         const damage=guard[i]?Math.ceil(command.power*.43):command.power;
         const loss=up(s.allies[i])?Math.min(s.allies[i].hp,damage):0;
         if(!loss) continue;

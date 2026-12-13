@@ -318,12 +318,13 @@ async function breakwater(p,reply,rescued){
     await aboveFold(p,'[data-target="1"]');
     await target(p,0);
     assert.match(await p.locator('[data-forecast="crusher"]').textContent(),/Ascua a cubierto.*Bruma.*10/);
-    assert.match(await p.locator('[data-forecast="trawl"]').textContent(),/Ascua a cubierto/);
+    assert.match(await p.locator('[data-forecast="trawl"]').textContent(),/Rastra queda amarrada/);
     await order(p,'anchor',0);
     if(process.env.QA_OUT) await p.screenshot({path:path.join(process.env.QA_OUT,'shore-boat-brace.png')});
     await aboveFold(p,'[data-commit]'); await commit(p);
     assert.equal(await p.locator('[data-unit="coal"] .meter').getAttribute('value'),'20');
     assert.equal(await p.locator('[data-unit="mist"] .meter').getAttribute('value'),'22');
+    assert.match(await p.locator('[data-forecast="trawl"]').textContent(),/Suelta el cabo/);
     assert.ok(await p.locator('[data-skill="moor"]').isDisabled());
     await order(p,'cut',1); await order(p,'anchor',0); await commit(p);
   }

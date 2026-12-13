@@ -238,7 +238,7 @@
       header('CAPÍTULO 02 / BAJAMAR','Rumbo al carrete')+
       '<p class="lede">La barca ha visto un carrete entre dos criaturas.</p><div class="shore-routes">'+
       (heard?'<button data-shore="east"><b>Rompiente Este</b><small>La señal revela el eco de la roca. Rebota un golpe.</small></button>':'')+
-      '<button data-shore="boat"><b>Seguir la barca</b><small>La barca resguarda a un aliado un turno.</small></button></div>'+chapterReturn+'</article></section>';
+      '<button data-shore="boat"><b>Seguir la barca</b><small>Resguarda a un aliado. El cabo puede trabar a Rastra.</small></button></div>'+chapterReturn+'</article></section>';
   }
   function shoreEnd(){
     if(G.result(game)==='shore'){spool();return;}
@@ -399,7 +399,8 @@
         const target=e.targets.map(i=>names(game.allies[i])).join(' + ');
         let danger=target+' <i>−'+e.power+'</i>';
         if(e.redirected) danger='<strong class="averted">Rebota → '+names(game.foes[e.redirected.foe])+' −'+e.redirected.loss+'</strong>';
-        else if(e.interrupted) danger='<strong class="averted">'+(e.interrupted==='freed'?'Liberar evita el ataque':'Ataque interrumpido')+'</strong>';
+        else if(e.tethered) danger='<strong class="averted">Rastra queda amarrada</strong>';
+        else if(e.interrupted) danger='<strong class="averted">'+(e.interrupted==='moored'?'Suelta el cabo':e.interrupted==='freed'?'Liberar evita el ataque':'Ataque interrumpido')+'</strong>';
         else if(e.sheltered!=null || e.hits && (e.hits.length!==e.targets.length || e.hits.some(h=>h.falls||h.loss!==e.power))){
           const hits=e.hits.map(h=>{
             const ally=game.allies[h.target], label=names(ally);
