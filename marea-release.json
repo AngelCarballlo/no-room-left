@@ -3,8 +3,8 @@
   "files": {
     "index.html": "83abcd08f4bc96cd81444a15453dd3cdd734950bfbc2dd2aa18c746c8359fb33",
     "style.css": "1ca835b155ef163cdba3a2c75ac6e40d064a5e1181474d1a961b947d8087d222",
-    "combat.js": "aa713de10f259a1107dc2b83d0604dd261a78e071b7f177f1ad61e31d8db7bda",
-    "game.js": "74905e16d4d5a5f50e8a24f65600930e24d6516dedb69deac69ad4c1e3cd8dbb",
+    "combat.js": "0f911fb582c44e222a145e41b5622b61da8f36640352ba049469c1feb462b6eb",
+    "game.js": "d75c49ee99dee00b93e4b5df7980c0c5782a8822d832a9bd01631d5617b22b8b",
     "art/arena.svg": "da31c1ed2dec45c19f011ca28f90ba868f34b4fcd58fedab257759cb0b12164c",
     "art/coal.svg": "fa5d8a1d333a955d9d145858804b2c5cf4ed67e79ced13d5907b95c296bfff1a",
     "art/mist.svg": "67718d1b3c829be0dc619147f6005e8dcdc647b0cac3037d4aa233246f01958d",

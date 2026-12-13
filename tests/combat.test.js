@@ -247,8 +247,21 @@ test('East needs the reply and one tactical echo redirects the actual attack', (
   const gone=B('east',true);
   gone.foes[1].hp=11;
   assert.equal(game.preview(gone,[echo,strike])[0].redirected,undefined);
+  assert.equal(game.preview(gone,[echo,strike])[0].echoLost,1);
   assert.ok(game.play(gone,[echo,strike]));
   assert.equal(gone.allies[0].hp,20);
+  assert.equal(gone.used,true);
+  assert.match(gone.log[0],/Eco gastado.*Rastra/);
+  const mute=B('east',true); mute.foes[0].hp=11;
+  const silence=[echo,{id:'anchor',target:0}];
+  const blocked=game.preview(mute,silence)[0];
+  assert.equal(blocked.echoLost,0);
+  assert.equal(blocked.interrupted,'down');
+  assert.deepEqual(blocked.hits,[]);
+  assert.ok(game.play(mute,silence));
+  assert.equal(mute.used,true);
+  assert.equal(mute.allies[0].hp,36,'A defeated emitter does not hit its original target.');
+  assert.match(mute.log[0],/Eco gastado.*Quebranto/);
 });
 
 test('the boat can shelter either ally, but not both; waiting can stop two attacks on the same ally', () => {

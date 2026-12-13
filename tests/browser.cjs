@@ -592,7 +592,36 @@ async function breakwater(p,reply,rescued){
   assert.match(await p.locator('.encounter h1').textContent(),reply?/Rompiente Este/:/Costa baja/);
   for(const id of ['crusher','trawl']) assert.ok(await p.locator('[data-unit="'+id+'"] img').evaluate(async img=>{await img.decode();return img.naturalWidth>0;}));
   await aboveFold(p,'[data-commit]');
-  if(reply){
+  if(reply&&process.env.QA_ECHO_LOSS){
+    await order(p,'cut',1); await order(p,'anchor',1); await commit(p);
+    assert.equal(await p.locator('[data-unit="trawl"] .meter').getAttribute('value'),'2');
+    await order(p,'echo',0);
+    assert.match(await p.locator('[data-forecast="crusher"]').textContent(),/Rebota.*Rastra/);
+    await order(p,'anchor',1);
+    const warning=p.locator('[data-echo-lost]');
+    if(process.env.QA_OUT) await p.screenshot({path:path.join(process.env.QA_OUT,'east-echo-plan-'+process.env.QA_ECHO_LOSS+'.png')});
+    assert.equal(await warning.count(),1,'A live forecast warns when the paired blow prevents the one-shot echo.');
+    assert.match(await warning.textContent(),/Eco perdido.*Rastra/);
+    assert.match(await p.locator('[data-forecast="crusher"]').textContent(),/Ascua.*Bruma.*10/);
+    assert.ok(await warning.evaluate(el=>{const r=el.getBoundingClientRect();return r.right<=el.parentElement.getBoundingClientRect().right;}));
+    await aboveFold(p,'[data-commit]');
+    if(process.env.QA_ECHO_LOSS==='spend'){
+      await commit(p);
+      assert.equal(await p.locator('[data-unit="coal"] .meter').getAttribute('value'),'10');
+      await touch(p,'[data-review-turn]');
+      assert.match(await p.locator('[data-review-events] li').first().textContent(),/Eco gastado.*Rastra/);
+      await touch(p,'[data-review-turn]');
+      await order(p,'cut',0); await order(p,'anchor',0); await commit(p);
+    }else{
+      await order(p,'anchor',0);
+      assert.equal(await warning.count(),0);
+      assert.match(await p.locator('[data-forecast="crusher"]').textContent(),/Rebota.*Rastra/);
+      await commit(p);
+      assert.equal(await p.locator('[data-unit="coal"] .meter').getAttribute('value'),'20');
+      assert.equal(await p.locator('[data-unit="mist"] .meter').getAttribute('value'),'32');
+    }
+    assert.ok(await p.locator('[data-skill="echo"]').isDisabled());
+  }else if(reply){
     await order(p,'echo',0);
     assert.ok(await p.locator('[data-skill="echo"]').isDisabled());
     assert.match(await p.locator('[data-forecast="crusher"]').textContent(),/Rebota.*Rastra.*16/);

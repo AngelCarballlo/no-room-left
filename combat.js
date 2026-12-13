@@ -225,12 +225,15 @@
         for(const victim of targets) impact(actor,victim,'attack',k.power,true);
       }
     }
+    const echoLost=echo<0?undefined:[echo,1-echo].find(i=>!up(s.foes[i]));
+    if(echoLost!=null)notes.unshift('Eco gastado: '+name(s.foes[echoLost])+' cayó');
     for(const command of forecast){
       const enemy=s.foes[command.foe];
       const hits=[];
       const untying=enemy.id==='trawl'&&s.rastraTiedOn===s.turn;
       const diverted=enemy.id==='lantern'&&s.pierDecoy&&s.turn===1;
       const projected={...command,hits,interrupted:up(enemy)?(untying?'moored':diverted?'diverted':null):enemy.state};
+      if(command.foe===echo&&echoLost!=null)projected.echoLost=echoLost;
       threatened.push(projected);
       if(!up(enemy)) continue;
       if(untying){notes.push('Rastra se suelta del cabo'); continue;}
