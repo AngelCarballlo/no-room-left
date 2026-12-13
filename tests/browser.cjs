@@ -140,7 +140,7 @@ async function beacon(p,guide,rescued){
   if(process.env.QA_OUT) await p.screenshot({path:path.join(process.env.QA_OUT,'beacon-end-'+guide+'.png')});
   await breakwater(p,guide!=='captive',rescued);
 }
-async function tidalPost(p,rescued,guide,catchFirst=false){
+async function tidalPost(p,rescued,guide,catchFirst=false,cargo=false){
   const next=p.locator('[data-go="refuge"]');
   assert.equal(await next.count(),1,'The completed chapter offers an optional playable Chapter 2 opening.');
   assert.equal(await next.evaluate(el=>el===document.activeElement),true);
@@ -160,7 +160,17 @@ async function tidalPost(p,rescued,guide,catchFirst=false){
   assert.ok(await p.locator(tile(2)).isDisabled());
   await aboveFold(p,'[data-watch-wait]');
   await aboveFold(p,talent);
-  if(guide==='coal'){
+  if(cargo){
+    assert.equal(await p.locator('[data-watch-tarp]').count(),1);
+    await touch(p,tile(7));
+    assert.equal(await light(),'7');
+    await touch(p,'[data-watch-wait]');
+    assert.equal(await player(),'7');
+    assert.match(await p.locator('.watch-status').textContent(),/lona/i);
+    assert.equal(await p.locator('[data-watch-retry]').count(),0);
+    assert.equal(await p.locator('[data-watch-tarp]').count(),0);
+    await touch(p,tile(4)); await touch(p,tile(1));
+  }else   if(guide==='coal'){
     assert.ok(await p.locator(talent).isDisabled());
     await touch(p,tile(7)); await touch(p,tile(8));
     assert.ok(await p.locator(tile(5)).isDisabled());
@@ -220,8 +230,22 @@ async function cross(p,history,firstSkiff=false,rescued=true){
   assert.equal(await p.locator('[data-chapter-end]').count(),0);
   await aboveFold(p,'[data-voyage="skiff"]');
   let safe=0;
+  const cargo=history==='canal'&&rescued;
+  assert.equal(await p.locator('[data-voyage="cargo"]').count(),1,'The first crossing can trade one place for the storm tarp.');
+  if(cargo){
+    await aboveFold(p,'[data-voyage="cargo"]');
+    assert.equal(await p.locator('[data-voyage="cargo"]').getAttribute('data-seats'),'1');
+    await touch(p,'[data-voyage="cargo"]'); safe=1;
+    assert.equal(await shore.textContent(),'1');
+    assert.equal(await p.locator('[data-bank="waiting"]').textContent(),String(total-1));
+    assert.equal(await p.locator('[data-voyage="cargo"]').count(),0);
+    assert.equal(await p.locator('[data-tarp-cargo]').count(),1);
+    if(process.env.QA_OUT) await p.screenshot({path:path.join(process.env.QA_OUT,'estuary-lona-320.png')});
+  }
+
   if(firstSkiff){
     await touch(p,'[data-voyage="skiff"]'); safe=2;
+    assert.equal(await p.locator('[data-voyage="cargo"]').count(),0);
     assert.equal(await shore.textContent(),'2');
     assert.equal(await p.locator('[data-chapter-end]').count(),0);
   }
@@ -243,7 +267,7 @@ async function cross(p,history,firstSkiff=false,rescued=true){
   assert.match(await p.locator('[data-chapter-end]').textContent(),/tu hermana volvió/i);
   assert.equal(await p.locator('[data-voyage]').count(),0);
   if(process.env.QA_OUT) await p.screenshot({path:path.join(process.env.QA_OUT,'estuary-end-'+history+'.png')});
-  await tidalPost(p,rescued,history==='train'?'coal':history==='canal'&&rescued?'captive':'mist',history==='customs');
+  await tidalPost(p,rescued,history==='train'?'coal':history==='canal'&&rescued?'captive':'mist',history==='customs',cargo);
 }
 async function evacuate(p,rescued,side,guide){
   assert.equal(await p.locator('[data-go="evac"]').count(),1,'Protecting the station opens a playable evacuation.');

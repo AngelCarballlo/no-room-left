@@ -200,9 +200,9 @@
     const roster=rescued=>rescued?['coal','mist','captive']:['coal','mist'];
     const adjacent=(a,b)=>Math.abs(a%3-b%3)+Math.abs(Math.floor(a/3)-Math.floor(b/3))===1;
     const light=s=>beam[s.turn%beam.length];
-    function start(guide,rescued){
+    function start(guide,rescued,tarp=false){
       if(!roster(rescued).includes(guide)) throw Error('Guía no disponible');
-      return {guide, at:6, turn:0, gate:false, shroud:false, spent:false, caught:false, done:false, cue:''};
+      return {guide, at:6, turn:0, gate:false, shroud:false, tarp, spent:false, caught:false, done:false, cue:''};
     }
     function can(s,kind,target){
       if(s.caught||s.done)return false;
@@ -227,6 +227,7 @@
       const covered=kind==='tile'&&s.shroud;
       if(s.at===light(s)){
         if(covered)s.cue='Bruma te cubrió del foco.';
+        else if(kind==='wait'&&s.tarp){s.tarp=false;s.cue='Te cubres con la lona.';}
         else s.caught=true;
       }
       if(kind==='tile')s.shroud=false;

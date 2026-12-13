@@ -342,3 +342,26 @@ test('unharmed Lumbre can save one crane pull but never a wiped party', () => {
   assert.equal(wiped.progress,2);
   assert.equal(game.result(wiped),'defeat');
 });
+
+test('the salvaged tarp hides one exposed wait, not movement or a second exposure', () => {
+  const B=game.lookout;
+  const bare=B.start('coal',false), tarp=B.start('coal',false,true);
+  for(const s of [bare,tarp]){
+    assert.ok(B.play(s,'tile',7));
+    assert.equal(B.light(s),7);
+    assert.ok(B.play(s,'wait'));
+  }
+  assert.equal(bare.caught,true);
+  assert.equal(tarp.caught,false);
+  assert.equal(tarp.tarp,false);
+  assert.equal(tarp.at,7);
+  assert.match(tarp.cue,/lona/i);
+  assert.ok(B.play(tarp,'tile',4));
+  assert.equal(B.light(tarp),4);
+  assert.ok(B.play(tarp,'wait'));
+  assert.equal(tarp.caught,true);
+  const moving=B.start('coal',false,true);
+  B.play(moving,'tile',3); B.play(moving,'tile',0); B.play(moving,'tile',1);
+  assert.equal(moving.caught,true);
+  assert.equal(moving.tarp,true);
+});

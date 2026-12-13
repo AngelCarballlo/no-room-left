@@ -36,6 +36,7 @@
     canal:{action:'Vendar al barquero',clue:'El barquero ya puede llevar su lancha.',name:'Lancha',seats:3}
   };
   const skiff={name:'Bote de servicio',seats:2};
+  const tarpBoat={name:'Bote con lona',seats:1};
   const refugeEntrance='<button class="primary" data-go="refuge">Seguir la firma <span>→</span></button>';
   const chapterReturn='<button class="quiet chapter-return" data-go="restart">Volver a la estación ↺</button>';
   const talents={
@@ -160,18 +161,19 @@
       header(escaped?'PASO ABIERTO':'A OSCURAS',title)+'<p class="lede">'+body+'</p>'+(escaped?crossingEntrance:restart)+'</article></section>';
   }
   function crossing(){
-    const {source,total,safe,ready,last}=departure.crossing;
+    const {source,total,safe,ready,last,tarp}=departure.crossing;
     const boat=ferry[source], done=safe===total;
-    const voyage=(id,craft)=>'<button data-voyage="'+id+'" data-seats="'+craft.seats+'"><b>'+craft.name+'</b><small>'+craft.seats+' plazas ↗</small></button>';
+    const voyage=(id,craft)=>'<button data-voyage="'+id+'" data-seats="'+craft.seats+'"><b>'+craft.name+'</b><small>'+craft.seats+(id==='cargo'?' plaza · primer viaje':' plazas ↗')+'</small></button>';
     host.innerHTML='<section class="story crossing"><div class="cross-chart"><div class="cross-map">'+svg('crossing','cross-art')+
       '<span class="cross-count left" data-bank="waiting" aria-label="Personas en el embarcadero">'+(total-safe)+'</span>'+
       '<span class="cross-count right" data-bank="safe" aria-label="Personas a salvo">'+safe+'</span>'+
+      (tarp?'<span class="cross-cargo" data-tarp-cargo>▧ Lona</span>':'')+
       (last?'<svg class="cross-boat '+last+'" aria-hidden="true" viewBox="0 0 64 32"><path d="M4 20h56l-10 9H14zM22 18V8h20v10m-13-8V5h6v5"/><path class="boat-light" d="M28 12h8"/></svg>':'')+
       '</div></div><article>'+header(done?'CAPÍTULO 01 / A SALVO':'ÚLTIMO ATRAQUE',done?'La otra orilla':'El estuario')+
       '<p class="cross-status" role="status">'+safe+' de '+total+' a salvo</p>'+
       (done?'<p class="chapter-note" data-chapter-end>En el libro del refugio está su firma: tu hermana volvió por los rezagados.</p>'+refugeEntrance+chapterReturn:
         (ready?'<p class="ferry-clue">'+boat.clue+'</p>':'<button class="quiet cross-use" data-use-crossing="1">'+boat.action+'</button>')+
-        '<div class="cross-boats" role="group" aria-label="Llevar pasajeros a la otra orilla">'+voyage('skiff',skiff)+(ready?voyage('special',boat):'')+'</div>')+
+        '<div class="cross-boats" role="group" aria-label="Llevar pasajeros a la otra orilla">'+voyage('skiff',skiff)+(ready?voyage('special',boat):'')+(safe===0?voyage('cargo',tarpBoat):'')+'</div>')+
       '</article></section>';
   }
   function refuge(){
@@ -184,7 +186,7 @@
       '</div>'+chapterReturn+'</article></section>';
   }
   function lookout(){
-    const state=departure.lookout, {guide,at,gate,caught,done,spent,shroud,cue}=state;
+    const state=departure.lookout, {guide,at,gate,caught,done,spent,shroud,tarp,cue}=state;
     const light=G.lookout.light(state);
     const status=caught?'Te vieron desde el puesto.':cue||'El foco se mueve tras cada paso.';
     const board='<div class="watch-grid" aria-label="Patio">'+court.map((name,i)=>{
@@ -199,7 +201,7 @@
         '<p class="watch-forecast">'+(caught?'Patio bajo vigilancia':'Próximo foco: '+court[light])+'</p>'+board+
         '<div class="watch-status" role="status">'+status+'</div>'+
         (caught?'<button class="primary" data-watch-retry="1">Reintentar el cruce <span>↺</span></button><button class="quiet chapter-return" data-go="refuge">Cambiar de guía</button>':
-          '<div class="watch-controls"><button class="quiet" data-watch-wait="1">Esperar</button>'+
+          '<div class="watch-controls"><button class="quiet" data-watch-wait="1"'+(tarp?' data-watch-tarp="1"':'')+'>'+(tarp?(at===light?'Esperar bajo lona':'Esperar · Lona lista'):'Esperar')+'</button>'+
           '<button class="quiet" data-watch-talent="1" '+(G.lookout.can(state,'talent')?'':'disabled')+'>'+
           (shroud?'Paso cubierto':spent?'Ayuda usada':talents[guide].label)+'</button></div>'))+
       '</section>';
@@ -394,7 +396,7 @@
     else if(d.go==='crossing'){
       const source=phase==='pier-end'&&G.result(game)==='escaped'?'train':phase==='evac'&&departure?.evacDone?departure.evacPath:'';
       if(!Object.hasOwn(ferry,source))return;
-      departure.crossing={source,total:source==='train'?3:6,safe:0,ready:false,last:''};
+      departure.crossing={source,total:source==='train'?3:6,safe:0,ready:false,last:'',tarp:false};
       phase='crossing'; redrawFocus('[data-use-crossing]'); window.scrollTo(0,0);
     }
     else if(d.useCrossing&&phase==='crossing'){
@@ -405,21 +407,24 @@
       redrawFocus('[data-voyage="special"]');
     }
     else if(d.voyage&&phase==='crossing'){
-      const trip=departure.crossing, craft=d.voyage==='skiff'?skiff:d.voyage==='special'&&trip.ready?ferry[trip.source]:null;
+      const trip=departure.crossing, cargo=d.voyage==='cargo'&&trip.safe===0;
+      const craft=cargo?tarpBoat:d.voyage==='skiff'?skiff:d.voyage==='special'&&trip.ready?ferry[trip.source]:null;
       if(!craft||trip.safe===trip.total)return;
+      if(cargo)trip.tarp=true;
       trip.safe=Math.min(trip.total,trip.safe+craft.seats); trip.last=d.voyage;
       note(195,0,'triangle',.18);
-      redrawFocus(trip.safe===trip.total?'[data-go="refuge"]':'[data-voyage="'+d.voyage+'"]');
+      const nextBoat=cargo?(trip.ready?'special':'skiff'):d.voyage;
+      redrawFocus(trip.safe===trip.total?'[data-go="refuge"]':'[data-voyage="'+nextBoat+'"]');
     }
     else if(d.go==='refuge'&&departure?.crossing?.safe===departure?.crossing?.total&&departure?.crossing){
       phase='refuge'; redrawFocus('[data-guide]'); window.scrollTo(0,0);
     }
     else if(d.guide&&phase==='refuge'&&G.lookout.roster(departure.outcome==='rescue').includes(d.guide)){
-      departure.lookout=G.lookout.start(d.guide,departure.outcome==='rescue');
+      departure.lookout=G.lookout.start(d.guide,departure.outcome==='rescue',departure.crossing.tarp);
       phase='lookout'; redrawFocus('[data-watch-tile]:not([disabled])'); window.scrollTo(0,0);
     }
     else if(d.watchRetry&&phase==='lookout'&&departure.lookout.caught){
-      departure.lookout=G.lookout.start(departure.lookout.guide,departure.outcome==='rescue');
+      departure.lookout=G.lookout.start(departure.lookout.guide,departure.outcome==='rescue',departure.crossing.tarp);
       redrawFocus('[data-watch-tile]:not([disabled])');
     }
     else if(phase==='lookout'&&(d.watchTile!=null||d.watchWait||d.watchTalent)){
