@@ -14,7 +14,7 @@
   const sortingWindows={order:2,hook:3};
   const actions=(s,who)=>s.stage==='sorting'?[...sets[who].slice(0,-1),s.route==='order'?'audit':'catch-cart']:
     s.stage==='pier'?[...sets[who].slice(0,-1),'winch']:
-    s.stage==='shore'?[...sets[who].slice(0,-1),s.route==='east'?'echo':'moor']:
+    s.stage==='shore'?[...sets[who].slice(0,-1),s.route==='east'?'echo':s.boatTarp?'tarp-boat':'moor']:
     s.stage==='bank'?(s.allies[who].id==='captive'?['charge','follow','guard','escort']:
       [...sets[who].slice(0,-1),'escort',...(who===0&&s.kit&&s.allies[0].hp<s.allies[0].max?['dress']:[])]):
     s.route==='signal'&&s.turn===1&&who===1?['anchor','ground','ward','unhook']:sets[who];
@@ -27,6 +27,7 @@
     ground:{name:'Poner a tierra', help:'Turno 1 · sin herir', cost:3, kind:'ground'},
     echo:{name:'Eco cruzado', help:'Rebota al otro rival', target:true, cost:0, kind:'tactic'},
     moor:{name:'Amarrar barca', help:'Un aliado · todo el turno', target:true, ally:true, cost:0, kind:'tactic'},
+    'tarp-boat':{name:'Izar lona', help:'Ambos a cubierto · un turno', cost:0, kind:'tactic'},
     escort:{name:'Escoltar a Iria', help:'Abre un paso y resiste', target:true, cost:0, kind:'escort'},
     winch:{name:'Girar grúa', help:'Cuenta si sobrevives', cost:0, kind:'winch'},
     audit:{name:'Cotejar orden',help:'En Sello · Buril en pie',cost:0,kind:'claim'},
@@ -58,9 +59,9 @@
     return {stage:'pier', progress:0, relevo:healthy&&!lure, pierDecoy:healthy&&lure, allies:[unit('coal',2),unit('mist',rescued?3:2)],
       foes:[unit('clamp'),unit('lantern')], turn:1, log:[], events:[]};
   }
-  function startBreakwater(route,heard){
-    if(route!=='boat'&&!(route==='east'&&heard))throw Error('Ruta desconocida');
-    return {stage:'shore',route,used:false,allies:[unit('coal',2),unit('mist',2)],
+  function startBreakwater(route,heard,boatTarp=false){
+    if(route!=='boat'&&!(route==='east'&&heard&&!boatTarp))throw Error('Ruta desconocida');
+    return {stage:'shore',route,boatTarp,used:false,allies:[unit('coal',2),unit('mist',2)],
       foes:[unit('crusher'),unit('trawl')],turn:1,log:[],events:[]};
   }
   const bankLanes=['Embarcadero','Escalera'];
@@ -188,7 +189,7 @@
     }
     const queue=plan.map((p,i)=>p?{...p,i}:null).filter(Boolean);
     const priority={ward:0,guard:0,heal:1,ground:1,rescue:2,tactic:2,attack:3,follow:4,winch:5,escort:5,claim:5};
-    let echo=-1, sheltered=-1;
+    let echo=-1, sheltered=-1, canopy=false;
     queue.sort((a,b)=>priority[skills[a.id].kind]-priority[skills[b.id].kind]);
     for(const {id,target,i} of queue){
       const actor=s.allies[i], k=skills[id];
@@ -218,6 +219,10 @@
         if(id==='echo'){
           echo=target;
           notes.push(name(actor)+' · '+k.name);
+        } else if(id==='tarp-boat'){
+          canopy=true;
+          notes.push('Ambos bajo la lona');
+          for(const ally of s.allies)if(up(ally)) events.push({actor:actor.id,target:ally.id,kind:'guard'});
         } else {
           sheltered=target;
           notes.push(name(s.allies[target])+' se resguarda en la barca');
@@ -254,6 +259,7 @@
           continue;
         }
       }
+      if(canopy){projected.canopy=true;continue;}
       for(const i of command.targets) {
         if(i===sheltered){
           projected.sheltered=i;

@@ -61,7 +61,7 @@
     (state==='taut'?'M2 12 L98 15':'M2 12 C24 31 64 44 98 15')+'"/><circle cx="2" cy="12" r="2"/><circle cx="98" cy="15" r="2"/></svg>':'';
   const position=(u,slot,chain,arenaTarget)=> {
     const event=lastEvents.filter(e=>e.target===u.id).at(-1);
-    const cue=event ? (event.kind==='rescue'?'LIBRE':(event.kind==='heal'?'+':'−')+event.amount) : '';
+    const cue=event ? (event.kind==='rescue'?'LIBRE':event.kind==='guard'?'A CUBIERTO':(event.kind==='heal'?'+':'−')+event.amount) : '';
     return '<div class="figurine '+slot+' '+u.state+(event?' effect '+event.kind:'')+'" data-unit="'+u.id+'"'+
       (arenaTarget!=null?' data-arena-target="'+arenaTarget+'"':'')+'>'+
       '<div class="unit-tag"><b>'+names(u)+'</b><span>'+ (u.state==='freed'?'Libre':u.hp+' / '+u.max)+'</span>'+bar(u)+(chain||'')+'</div>'+
@@ -231,7 +231,7 @@
         '<p class="watch-forecast">'+(caught?'Patio bajo vigilancia':'Próximo foco: '+court[light])+'</p>'+board+
         '<div class="watch-status" role="status">'+status+'</div>'+
         (caught?'<button class="primary" data-watch-retry="1">Reintentar el cruce <span>↺</span></button><button class="quiet chapter-return" data-go="refuge">Cambiar de guía</button>':
-          '<div class="watch-controls"><button class="quiet" data-watch-wait="1"'+(tarp?' data-watch-tarp="1"':'')+'>'+(tarp?(at===light?'Esperar bajo lona':'Esperar · Lona lista'):'Esperar')+'</button>'+
+          '<div class="watch-controls"><button class="quiet" data-watch-wait="1"'+(tarp?' data-watch-tarp="1"':'')+'>'+(tarp?(at===light?'Esperar · Gastas lona':'Esperar · Lona lista'):'Esperar')+'</button>'+
           '<button class="quiet" data-watch-talent="1" '+(G.lookout.can(state,'talent')?'':'disabled')+'>'+
           (shroud?'Paso cubierto':spent?'Ayuda usada':G.lookout.noisyCut(state)?'Cortar · Foco al archivo':talents[guide].label)+'</button></div>'))+
       '</section>';
@@ -258,12 +258,14 @@
       '</article></section>';
   }
   function shoreEntry(){
-    const heard=G.beacon.result(departure.beacon)==='reply';
+    const heard=G.beacon.result(departure.beacon)==='reply', tarp=departure.lookout.tarp;
     host.innerHTML='<section class="story shore-entry"><div class="hero-scene"><span class="plate">COSTA / BAJAMAR</span></div><article>'+
       header('CAPÍTULO 02 / BAJAMAR','Rumbo al carrete')+
       '<p class="lede">La barca ha visto un carrete entre dos criaturas.</p><div class="shore-routes">'+
       (heard?'<button data-shore="east"><b>Rompiente Este</b><small>La señal revela el eco de la roca. Rebota un golpe.</small></button>':'')+
-      '<button data-shore="boat"><b>Seguir la barca</b><small>Resguarda a un aliado. El cabo puede trabar a Rastra.</small></button></div>'+chapterReturn+'</article></section>';
+      '<button data-shore="boat"><b>'+(tarp?'Barca con cabo':'Seguir la barca')+'</b><small>Resguarda a un aliado. El cabo puede trabar a Rastra.</small></button>'+
+      (tarp?'<button data-shore="boat-tarp"><b>Barca con lona</b><small>Resguarda a los dos. No traba a Rastra.</small></button>':'')+
+      '</div>'+chapterReturn+'</article></section>';
   }
   function shoreEnd(){
     if(G.result(game)==='shore'){spool();return;}
@@ -562,6 +564,7 @@
         const target=e.targets.map(i=>names(game.allies[i])).join(' + ');
         let danger=target+' <i>−'+e.power+'</i>';
         if(e.redirected) danger='<strong class="averted">Rebota → '+names(game.foes[e.redirected.foe])+' −'+e.redirected.loss+'</strong>';
+        else if(e.canopy) danger='<strong class="averted">Ambos bajo la lona</strong>';
         else if(e.tethered) danger='<strong class="averted">Rastra queda amarrada</strong>';
         else if(e.interrupted) danger='<strong class="averted">'+(e.interrupted==='moored'?'Suelta el cabo':e.interrupted==='diverted'?'Lumbre desvía el haz':e.interrupted==='freed'?'Liberar evita el ataque':'Ataque interrumpido')+'</strong>';
         else if(e.sheltered!=null || e.hits && (e.hits.length!==e.targets.length || e.hits.some(h=>h.falls||h.loss!==e.power))){
@@ -804,9 +807,9 @@
       phase='shore-entry'; redrawFocus('[data-shore]',keyboard,true);
     }
     else if(d.shore&&phase==='shore-entry'){
-      const heard=G.beacon.result(departure.beacon)==='reply';
-      if(d.shore!=='boat'&&!(d.shore==='east'&&heard))return;
-      game=G.startBreakwater(d.shore,heard);
+      const heard=G.beacon.result(departure.beacon)==='reply', tarp=d.shore==='boat-tarp';
+      if(d.shore!=='boat'&&!(d.shore==='east'&&heard)&&!(tarp&&departure.lookout.tarp))return;
+      game=G.startBreakwater(tarp?'boat':d.shore,heard,tarp);
       phase='battle'; actor=0; pending=''; plan=[null,null]; lastEvents=[];
       note(125,0,'triangle',.29); enterBattleFocus(keyboard);
     }

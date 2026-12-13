@@ -278,7 +278,7 @@ test('East needs the reply and one tactical echo redirects the actual attack', (
   assert.match(mute.log[0],/Eco gastado.*Quebranto/);
 });
 
-test('the boat can shelter either ally, but not both; waiting can stop two attacks on the same ally', () => {
+test('the boat rope can shelter either ally, but not both; waiting can stop two attacks on the same ally', () => {
   const B=()=>game.startBreakwater('boat',false);
   const a={id:'anchor',target:1}, t={id:'cut',target:1};
   const cover=(target)=>({id:'moor',target});
@@ -925,4 +925,40 @@ test('the stand-alone rescue drill needs both allies standing and Lumbre freed a
   assert.equal(story.allies[0].hp,36);
   assert.equal(game.chainState(story),'taut');
   assert.equal(story.practice,undefined);
+});
+
+test('the retained tarp replaces the boat rope: both allies sheltered once, but Rastra never tied',()=>{
+  const move=(id,target)=>({id,target}), B=game.startBreakwater;
+  const rope=B('boat',false), tarp=B('boat',false,true);
+  assert.throws(()=>B('east',true,true),/Ruta/);
+  assert.equal(game.can(rope,0,'tarp-boat'),false);
+  assert.equal(game.can(tarp,0,'moor',0),false);
+  assert.equal(game.can(tarp,0,'tarp-boat'),true);
+  for(const s of [rope,tarp])assert.ok(game.play(s,[move('cut',0),move('anchor',1)]));
+  const ropePlan=[move('moor',0),move('anchor',0)], tarpPlan=[move('tarp-boat'),move('anchor',0)];
+  const before=JSON.stringify(tarp);
+  const projected=game.preview(tarp,tarpPlan);
+  assert.ok(projected.every(e=>e.canopy&&e.hits.length===0&&!e.tethered));
+  assert.equal(JSON.stringify(tarp),before);
+  assert.ok(game.play(rope,ropePlan));
+  assert.ok(game.play(tarp,tarpPlan));
+  assert.deepEqual(rope.allies.map(x=>x.hp),[20,22]);
+  assert.deepEqual(tarp.allies.map(x=>x.hp),[20,32]);
+  assert.deepEqual(tarp.events.filter(e=>e.kind==='guard').map(e=>e.target),['coal','mist']);
+  assert.equal(game.can(tarp,0,'tarp-boat'),false);
+  const split=[move('cut',0),move('anchor',1)];
+  assert.equal(game.preview(rope,split)[1].interrupted,'moored');
+  assert.equal(game.preview(tarp,split)[1].interrupted,null);
+  assert.ok(game.play(rope,split)&&game.play(tarp,split));
+  assert.deepEqual(rope.allies.map(x=>x.hp),[20,22]);
+  assert.deepEqual(tarp.allies.map(x=>x.hp),[12,24]);
+  // Redirecting Bruma's T2 strike to Rastra sets up its defeat before T3;
+  // the tarp then protects Bruma's HP going into the still-live Quebranto hit.
+  for(const canvas of [false,true]){
+    const s=B('boat',false,canvas);
+    assert.ok(game.play(s,[move('cut',0),move('anchor',1)]));
+    assert.ok(game.play(s,[canvas?move('tarp-boat'):move('moor',0),move('anchor',1)]));
+    assert.ok(game.play(s,split));
+    assert.deepEqual(s.allies.map(x=>x.hp),canvas?[20,14]:[20,4]);
+  }
 });

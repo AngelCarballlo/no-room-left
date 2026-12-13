@@ -657,11 +657,48 @@ async function breakwater(p,reply,rescued){
   await touch(p,'[data-go="shore"]');
   assert.equal(await p.locator('[data-shore="east"]').count(),reply?1:0);
   assert.equal(await p.locator('[data-shore="boat"]').count(),1);
-  await touch(p,'[data-shore="'+(reply?'east':'boat')+'"]');
+  const mode=process.env.QA_COAST_TARP, saved=['canvas','canvas-rastra','rope','east'].includes(mode);
+  const canvas='[data-shore="boat-tarp"]';
+  if(mode){
+    if(process.env.QA_OUT)await p.screenshot({path:path.join(process.env.QA_OUT,'shore-tarp-choice-'+mode+'.png')});
+    assert.equal(await p.locator(canvas).count(),saved?1:0,'Only a retained tarp provides the second boat setup.');
+  }
+  if(saved){
+    await aboveFold(p,canvas); await aboveFold(p,'[data-shore="boat"]');
+    if(reply)await aboveFold(p,'[data-shore="east"]');
+  }
+  await touch(p,mode?.startsWith('canvas')?canvas:'[data-shore="'+(reply?'east':'boat')+'"]');
   assert.match(await p.locator('.encounter h1').textContent(),reply?/Rompiente Este/:/Costa baja/);
   for(const id of ['crusher','trawl']) assert.ok(await p.locator('[data-unit="'+id+'"] img').evaluate(async img=>{await img.decode();return img.naturalWidth>0;}));
   await aboveFold(p,'[data-commit]');
-  if(reply&&process.env.QA_ECHO_LOSS){
+  if(!reply&&['canvas','canvas-rastra','rope'].includes(mode)){
+    const tarp=mode.startsWith('canvas'), rastraFirst=mode==='canvas-rastra', tactic=tarp?'tarp-boat':'moor';
+    await order(p,'cut',0); await order(p,'anchor',1); await commit(p);
+    assert.equal(await p.locator('[data-skill="'+tactic+'"]').count(),1);
+    assert.equal(await p.locator('[data-skill="'+(tarp?'moor':'tarp-boat')+'"]').count(),0);
+    await order(p,tactic,tarp?undefined:0); await order(p,'anchor',rastraFirst?1:0);
+    const trawl=p.locator('[data-forecast="trawl"]');
+    assert.match(await trawl.textContent(),tarp?/Ambos bajo la lona/:/Rastra queda amarrada/);
+    await aboveFold(p,'[data-commit]');
+    if(process.env.QA_OUT)await p.screenshot({path:path.join(process.env.QA_OUT,'shore-tarp-plan-'+mode+'.png')});
+    if(tarp&&await p.evaluate(()=>!matchMedia('(prefers-reduced-motion: reduce)').matches)){
+      await touch(p,'[data-commit]');
+      assert.deepEqual(await p.locator('.figurine.effect.guard .impact').allTextContents(),['A CUBIERTO','A CUBIERTO']);
+      if(process.env.QA_OUT)await p.screenshot({path:path.join(process.env.QA_OUT,'shore-tarp-live-'+mode+'.png')});
+      await p.waitForFunction(()=>!!document.querySelector('[data-actor]:not([disabled])'),{},{timeout:2000});
+    }else await commit(p);
+    assert.equal(await p.locator('[data-unit="coal"] .meter').getAttribute('value'),'20');
+    assert.equal(await p.locator('[data-unit="mist"] .meter').getAttribute('value'),tarp?'32':'22');
+    assert.equal(await p.locator('[data-skill="'+tactic+'"]').isDisabled(),true);
+    if(tarp)assert.doesNotMatch(await trawl.textContent(),/Suelta el cabo/);
+    else assert.match(await trawl.textContent(),/Suelta el cabo/);
+    await order(p,'cut',0); await order(p,'anchor',1); await commit(p);
+    const hp=rastraFirst?['20','14']:tarp?['12','24']:['20','22'];
+    assert.equal(await p.locator('[data-unit="coal"] .meter').getAttribute('value'),hp[0]);
+    assert.equal(await p.locator('[data-unit="mist"] .meter').getAttribute('value'),hp[1]);
+    await order(p,'cut',rastraFirst?0:1); await order(p,'ward'); await commit(p);
+    console.log('PASS coast charter exchange',mode,'Ascua '+hp[0]+' / Bruma '+hp[1]);
+  }else if(reply&&process.env.QA_ECHO_LOSS){
     await order(p,'cut',1); await order(p,'anchor',1); await commit(p);
     assert.equal(await p.locator('[data-unit="trawl"] .meter').getAttribute('value'),'2');
     await order(p,'echo',0);
@@ -719,7 +756,9 @@ async function breakwater(p,reply,rescued){
     await order(p,'cut',1); await order(p,'anchor',0); await commit(p);
   }
   if(process.env.QA_OUT) await p.screenshot({path:path.join(process.env.QA_OUT,'shore-'+(reply?'east':'boat')+'.png')});
-  await order(p,'cut',0); await order(p,'anchor',0); await commit(p);
+  if(await p.locator('[data-go="shore-end"]').count()===0){
+    await order(p,'cut',0); await order(p,'anchor',0); await commit(p);
+  }
   await touch(p,'[data-go="shore-end"]');
   assert.match(await p.locator('[data-shore-end]').textContent(),/Carrete/);
   await spool(p,reply,rescued);
@@ -813,12 +852,20 @@ async function tidalPost(p,rescued,guide,catchFirst=false,cargo=false){
   if(cargo){
     assert.equal(await p.locator('[data-watch-tarp]').count(),1);
     await marker();
-    await touch(p,'[data-watch-wait]');
-    assert.equal(await player(),'7');
-    assert.match(await p.locator('.watch-status').textContent(),/lona/i);
-    assert.equal(await p.locator('[data-watch-retry]').count(),0);
-    assert.equal(await p.locator('[data-watch-tarp]').count(),0);
-    await touch(p,tile(4)); await touch(p,tile(1));
+    assert.match(await p.locator('[data-watch-wait]').textContent(),/Gastas lona/);
+    const saved=['canvas','canvas-rastra','rope','east'].includes(process.env.QA_COAST_TARP);
+    if(saved){
+      await touch(p,tile(4)); await touch(p,'[data-watch-wait]');
+      assert.equal(await p.locator('[data-watch-tarp]').count(),1,'Waiting in shade never spends the tarp.');
+      await touch(p,tile(1));
+    }else{
+      await touch(p,'[data-watch-wait]');
+      assert.equal(await player(),'7');
+      assert.match(await p.locator('.watch-status').textContent(),/lona/i);
+      assert.equal(await p.locator('[data-watch-retry]').count(),0);
+      assert.equal(await p.locator('[data-watch-tarp]').count(),0);
+      await touch(p,tile(4)); await touch(p,tile(1));
+    }
   }else   if(guide==='coal'){
     assert.ok(await p.locator(talent).isDisabled());
     await touch(p,tile(7)); await touch(p,tile(4));
@@ -944,7 +991,7 @@ async function cross(p,history,firstSkiff=false,rescued=true){
   assert.match(await p.locator('[data-chapter-end]').textContent(),/tu hermana volvió/i);
   assert.equal(await p.locator('[data-voyage]').count(),0);
   if(process.env.QA_OUT) await p.screenshot({path:path.join(process.env.QA_OUT,'estuary-end-'+history+'.png')});
-  await tidalPost(p,rescued,history==='train'?'coal':history==='canal'&&rescued?'captive':'mist',history==='customs',cargo);
+  await tidalPost(p,rescued,history==='train'?'coal':history==='canal'&&rescued&&process.env.QA_COAST_TARP!=='east'?'captive':'mist',history==='customs',cargo);
 }
 async function evacuate(p,rescued,side,guide){
   assert.equal(await p.locator('[data-go="evac"]').count(),1,'Protecting the station opens a playable evacuation.');

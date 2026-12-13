@@ -67,7 +67,7 @@ blockquote{border-left:2px solid #d0a876;color:#d7d4be;margin:.88rem 0 1.15rem;p
 .meter::-moz-progress-bar{background:var(--unit-bar)}
 .impact{position:absolute;top:45%;right:15%;z-index:4;font:800 clamp(15px,2.4vw,22px) ui-monospace,monospace;color:#ffe8b5;text-shadow:0 1px 4px #000;animation:mark .49s both;white-space:nowrap}
 .effect .sprite{animation:impact .38s ease-out both}
-.effect.heal .sprite,.effect.rescue .sprite{animation:glow .47s ease-out both}
+.effect.heal .sprite,.effect.rescue .sprite,.effect.guard .sprite{animation:glow .47s ease-out both}
 @keyframes impact{25%{transform:translate(5px,-3px);filter:brightness(1.7) drop-shadow(0 0 6px #ffc785)}}
 @keyframes glow{27%{transform:translateY(-6px);filter:brightness(1.25) drop-shadow(0 0 7px #c5ffcf)}}
 @keyframes mark{0%{opacity:0;transform:translateY(10px)}30%{opacity:1}100%{opacity:0;transform:translateY(-11px)}}
