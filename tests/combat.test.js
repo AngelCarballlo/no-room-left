@@ -218,12 +218,26 @@ test('the beacon rewards planning the tablet bypass for the weak pulse, not simp
   assert.ok(B.play(plain,'lamp'));
   assert.ok(B.play(plain,'lamp'));
   assert.equal(B.result(plain),'silent');
+  const before=JSON.stringify(early);
+  assert.equal(B.preview(early,'bridge'),2);
+  assert.equal(B.preview(early,'lamp'),3);
+  assert.equal(JSON.stringify(early),before);
   assert.ok(B.play(early,'bridge'));
   assert.equal(early.lamp,1);
-  assert.equal(B.can(early,'bridge'),false);
-  assert.ok(B.play(early,'lamp'));
-  assert.equal(early.lamp,2);
+  assert.equal(early.turn,1);
+  assert.equal(early.tablet,false);
+  assert.equal(early.lamp+B.power(early),2,'Even spending the entire remaining pulse cannot guide the boat.');
   assert.equal(B.result(early),'missed');
+  assert.equal(B.can(early,'bridge'),false);
+  assert.equal(B.play(early,'lamp'),false);
+  const retry=B.start(true);
+  assert.ok(B.play(retry,'lamp'));
+  assert.equal(B.preview(retry,'bridge'),3);
+  assert.equal(B.preview(retry,'lamp'),3);
+  assert.ok(B.play(retry,'lamp'));
+  assert.equal(retry.tablet,true);
+  assert.equal(B.result(retry),'silent');
+  assert.equal(dual.tablet,false);
 });
 
 test('East needs the reply and one tactical echo redirects the actual attack', () => {

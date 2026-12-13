@@ -284,6 +284,7 @@ blockquote{border-left:2px solid #d0a876;color:#d7d4be;margin:.88rem 0 1.15rem;p
 .beacon-routes b,.beacon-routes small{display:block}
 .beacon-routes b{font-size:.8rem}
 .beacon-routes small{margin-top:5px;font-size:.72rem;color:var(--quiet)}
+.beacon-routes [data-beacon-shortfall]{color:#ffbf91}
 .beacon-result{margin:0 0 12px;padding:8px 10px;background:#24372c;border-left:3px solid #a9cd88}
 .beacon-result[data-beacon-result=missed]{border-color:#e2af7b}
 .beacon-result b{font-size:.85rem;color:#e2e8c1}

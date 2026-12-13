@@ -737,13 +737,20 @@ async function beacon(p,guide,rescued){
   assert.equal(await pulse.getAttribute('data-beacon-pulse'),'1');
   assert.match(await p.locator('[data-next-pulse]').textContent(),/Luego: 1/);
   assert.match(await p.locator('[data-route-power="lamp"]').textContent(),/\+2 luz/);
+  const bridge=p.locator('[data-route-power="bridge"]');
   await aboveFold(p,'[data-route-power="bridge"]');
+  if(process.env.QA_OUT) await p.screenshot({path:path.join(process.env.QA_OUT,'beacon-first-'+guide+'.png')});
+  assert.equal(await bridge.isEnabled(),true,'The risky decision remains available.');
+  assert.match(await bridge.textContent(),/tope 2\/3/i);
   if(guide==='mist'){
     await touch(p,'[data-route-power="bridge"]');
     assert.equal(await lamp.textContent(),'1 / 3');
-    assert.ok(await p.locator('[data-route-power="bridge"]').isDisabled());
-    await touch(p,'[data-route-power="lamp"]');
+    assert.equal(await pulse.getAttribute('data-beacon-pulse'),'1','The doomed attempt ends without showing a nonexistent second action.');
+    assert.equal(await p.locator('[data-route-power]').count(),0);
     assert.equal(await p.locator('[data-beacon-result]').getAttribute('data-beacon-result'),'missed');
+    assert.equal(await p.locator('[data-go="shore"]').count(),0);
+    await aboveFold(p,'[data-beacon-retry]');
+    if(process.env.QA_OUT) await p.screenshot({path:path.join(process.env.QA_OUT,'beacon-early-loss.png')});
     await touch(p,'[data-beacon-retry]');
     assert.equal(await lamp.textContent(),'0 / 3');
     assert.equal(await pulse.getAttribute('data-beacon-pulse'),'1');
@@ -754,14 +761,16 @@ async function beacon(p,guide,rescued){
   assert.equal(await p.locator('[data-next-pulse]').count(),0);
   assert.match(await p.locator('[data-route-power="lamp"]').textContent(),/\+1 luz · guardas la tablilla/);
   if(process.env.QA_OUT) await p.screenshot({path:path.join(process.env.QA_OUT,'beacon-plan-'+guide+'.png')});
-  await touch(p,'[data-route-power="'+(guide==='captive'?'lamp':'bridge')+'"]');
+  assert.doesNotMatch(await bridge.textContent(),/tope/);
+  const reply=guide!=='captive'&&process.env.QA_BEACON_KEEP!=='1';
+  await touch(p,'[data-route-power="'+(reply?'bridge':'lamp')+'"]');
   assert.equal(await lamp.textContent(),'3 / 3');
   const result=p.locator('[data-beacon-result]');
-  assert.equal(await result.getAttribute('data-beacon-result'),guide==='captive'?'silent':'reply');
-  assert.match(await result.textContent(),guide==='captive'?/Sin respuesta/:/Rompiente Este/);
+  assert.equal(await result.getAttribute('data-beacon-result'),reply?'reply':'silent');
+  assert.match(await result.textContent(),reply?/Rompiente Este/:/Sin respuesta/);
   assert.equal(await p.locator('[data-route-power]').count(),0);
   if(process.env.QA_OUT) await p.screenshot({path:path.join(process.env.QA_OUT,'beacon-end-'+guide+'.png')});
-  await breakwater(p,guide!=='captive',rescued);
+  await breakwater(p,reply,rescued);
 }
 async function tidalPost(p,rescued,guide,catchFirst=false,cargo=false){
   const next=p.locator('[data-go="refuge"]');
@@ -1522,7 +1531,7 @@ async function lateKeys(p,radio) {
   await check(go('beacon')); await key(go('beacon')); await check(lamp);
   if(process.env.QA_OUT) await p.screenshot({path:path.join(process.env.QA_OUT,'keyboard-late-beacon.png')});
   if(radio){
-    await key(bridge); await check(lamp); await key(lamp); await check('[data-beacon-retry]');
+    await key(bridge); await check('[data-beacon-retry]');
     await key('[data-beacon-retry]'); await check(lamp);
   }
   await key(lamp); await check(lamp);

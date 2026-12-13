@@ -238,20 +238,23 @@
   }
   function beacon(){
     const s=departure.beacon, power=G.beacon.power(s), next=G.beacon.power(s,1), outcome=G.beacon.result(s);
+    const pulse=outcome?s.turn:s.turn+1, bridge=G.beacon.preview(s,'bridge');
+    const short=bridge!=null&&bridge<G.beacon.goal;
     const stories={
-      missed:['Sin luz al llegar la ola','La barca se aparta de los bajos. La baliza quedó a oscuras.'],
+      missed:['Luz insuficiente','Con el pulso que queda no llegas a '+G.beacon.goal+'.'],
       silent:['Barca guiada · Sin respuesta','La barca cruza el canal. La frecuencia queda en silencio.'],
       reply:['Barca guiada · Mensaje recibido','«Rompiente Este», dice tu hermana antes de que se corte la señal.']
     };
     host.innerHTML='<section class="story beacon" data-lit="'+(s.lamp===G.beacon.goal)+'"><div class="beacon-art">'+svg('beacon','beacon-drawing')+'</div><article>'+
       header('CAPÍTULO 02 / ESTACIÓN COSTERA','Baliza Norte')+
-      '<div class="beacon-telemetry"><div><b data-beacon-pulse="'+Math.min(2,s.turn+1)+'">'+(outcome?'PULSO 2 / 2':'PULSO '+(s.turn+1)+' / 2 · '+power+' de carga')+'</b>'+(next?'<small data-next-pulse>Luego: '+next+'</small>':'')+'</div>'+
+      '<div class="beacon-telemetry"><div><b data-beacon-pulse="'+pulse+'">PULSO '+pulse+' / 2'+(outcome?'':' · '+power+' de carga')+'</b>'+(next?'<small data-next-pulse>Luego: '+next+'</small>':'')+'</div>'+
       '<div><span>Faro <b data-lamp>'+s.lamp+' / '+G.beacon.goal+'</b></span><span>Radio <b>'+(s.heard?'Activa':'Apagada')+'</b></span></div></div>'+
       (outcome?'<div class="beacon-result" data-beacon-result="'+outcome+'"><b>'+stories[outcome][0]+'</b><p>'+stories[outcome][1]+'</p></div>'+
         (outcome==='missed'?'<button class="primary" data-beacon-retry="1">Reintentar señal <span>↺</span></button>'+chapterReturn:'<button class="primary" data-go="shore">Bajar a la costa <span>→</span></button>'+chapterReturn):
         '<p class="beacon-instruction">Guía la barca: 3 de luz antes de la ola. La tablilla permite derivar una vez.</p>'+
         '<div class="beacon-routes"><button data-route-power="lamp"><b>Enviar al faro</b><small>+'+power+' luz'+(power===1&&s.tablet?' · guardas la tablilla':'')+'</small></button>'+
-        '<button data-route-power="bridge" '+(G.beacon.can(s,'bridge')?'':'disabled')+'><b>Derivar con tablilla</b><small>'+(s.tablet?'+1 luz · oír radio':'Derivación usada')+'</small></button></div>')+
+        '<button data-route-power="bridge" '+(bridge==null?'disabled':'')+'><b>Derivar con tablilla</b><small'+(short?' data-beacon-shortfall':'')+'>'+
+        (s.tablet?(short?'+1 luz · tope '+bridge+'/'+G.beacon.goal:'+1 luz · oír radio'):'Derivación usada')+'</small></button></div>')+
       '</article></section>';
   }
   function shoreEntry(){
