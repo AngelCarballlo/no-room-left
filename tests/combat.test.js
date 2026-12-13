@@ -801,3 +801,39 @@ test('the sorting siding has distinct evidence windows, and verification needs B
   assert.equal(game.result(defended),'sorting');
   assert.ok(defended.foes.every(game.up),'No opponent must be defeated to hook the cart.');
 });
+
+test('the last load can be rescued outright or secured with opposite orders for each proof', () => {
+  const L=game.lastLoad;
+  assert.ok(L);
+  const rescue=L.start('hook');
+  assert.ok(L.play(rescue,'lower'));
+  assert.equal(rescue.load,'ground');
+  assert.equal(rescue.farero,'gone');
+  assert.equal(L.result(rescue),'rescued');
+  assert.equal(L.play(rescue,'gate'),false);
+
+  const bad=L.start('order');
+  assert.ok(L.play(bad,'prepare'));
+  assert.ok(L.play(bad,'gate'));
+  assert.equal(bad.load,'fallen');
+  assert.equal(L.result(bad),'failed');
+  assert.equal(L.play(bad,'lower'),false);
+
+  const proof=L.start('order');
+  assert.ok(L.play(proof,'prepare'));
+  assert.equal(proof.farero,'held');
+  assert.ok(L.play(proof,'lower'));
+  assert.equal(L.result(proof),null);
+  const mercy=structuredClone(proof);
+  assert.ok(L.play(mercy,'release'));
+  assert.equal(L.result(mercy),'rescued');
+  assert.ok(L.play(proof,'gate'));
+  assert.equal(L.result(proof),'caught');
+  const hook=L.start('hook');
+  assert.ok(L.play(hook,'prepare'));
+  assert.ok(L.play(hook,'gate'));
+  assert.equal(hook.farero,'caught');
+  assert.equal(L.result(hook),null);
+  assert.ok(L.play(hook,'lower'));
+  assert.equal(L.result(hook),'caught');
+});

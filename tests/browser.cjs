@@ -458,6 +458,49 @@ async function sorting(p,choice){
  assert.match(await p.locator('[data-sorting-proof]').textContent(),choice==='keep'?/Tren.*Farero/:/caja.*Farero/is);
  await aboveFold(p,'[data-go="restart"]');
  if(process.env.QA_OUT)await p.screenshot({path:path.join(process.env.QA_OUT,'sorting-win-'+choice+'.png')});
+ await lastLoad(p,choice,false);
+}
+async function lastLoad(p,choice,letGo){
+ const start='[data-go="last-load"]', action=id=>'[data-load-action="'+id+'"]';
+ assert.equal(await p.locator(start).count(),1,'The Farero proof now has a playable resolution.');
+ await aboveFold(p,start);await touch(p,start);
+ assert.match(await p.locator('h1').textContent(),/La última carga/);
+ const board=p.locator('[data-last-load]');
+ const cargo=()=>board.getAttribute('data-load-position'),farero=()=>board.getAttribute('data-farero');
+ const art=p.locator('.last-load-art');
+ assert.ok(await art.evaluate(async img=>{await img.decode();return img.naturalWidth>0}));
+ if(p.url().startsWith('file:'))assert.match(await art.getAttribute('src'),/^data:image\/svg\+xml;base64,/);
+ assert.equal(await cargo(),'up'); assert.equal(await farero(),'leaving');
+ for(const id of ['prepare','lower','gate'])await aboveFold(p,action(id));
+ assert.match(await p.locator(action('gate')).textContent(),/cae|caen/i);
+ if(process.env.QA_OUT)await p.screenshot({path:path.join(process.env.QA_OUT,'last-load-start-'+choice+'.png')});
+ if(choice==='keep'&&!letGo){
+   await touch(p,action('gate'));
+   assert.equal(await cargo(),'fallen'); assert.equal(await board.getAttribute('data-last-result'),'failed');
+   assert.match(await p.locator('h1').textContent(),/Cede el bastidor/);
+   await touch(p,'[data-go="last-retry"]');
+   assert.equal(await cargo(),'up'); assert.equal(await farero(),'leaving');
+ }
+ await touch(p,action('prepare'));
+ if(choice==='keep'){
+   assert.equal(await farero(),'held');
+   await touch(p,action('lower'));
+   assert.equal(await cargo(),'ground');
+   assert.equal(await p.locator('[data-go="last-retry"]').count(),0);
+   await touch(p,action(letGo?'release':'gate'));
+ }else{
+   assert.equal(await p.locator('[data-load-supported]').count(),1);
+   await touch(p,action('gate')); assert.equal(await farero(),'caught'); assert.equal(await cargo(),'up');
+   await touch(p,action('lower'));
+ }
+ assert.equal(await cargo(),'ground');
+ assert.equal(await farero(),letGo?'gone':'caught');
+ assert.equal(await board.getAttribute('data-last-result'),letGo?'rescued':'caught');
+ assert.match(await p.locator('[data-chapter-03]').textContent(),/Fin.*capítulo 03/i);
+ assert.equal(await p.locator('[data-load-action],[data-go="last-retry"]').count(),0);
+ await aboveFold(p,'[data-go="restart"]');
+ if(process.env.QA_OUT)await p.screenshot({path:path.join(process.env.QA_OUT,'last-load-end-'+choice+(letGo?'-let-go':'')+'.png')});
+ console.log('PASS actual final',choice,letGo?'cages safe, Farero released':'cages safe, Farero stopped');
 }
 async function breakwater(p,reply,rescued){
   const next=p.locator('[data-go="shore"]');

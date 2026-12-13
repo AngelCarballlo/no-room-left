@@ -100,6 +100,8 @@
       harborScene();
     } else if(phase==='sorting-end'){
       sortingEnd();
+    } else if(phase==='last-load'){
+      lastLoadScene();
     } else if(phase==='beacon'){
       beacon();
     } else if(phase==='lookout'){
@@ -440,9 +442,49 @@
       header(won?'CAPÍTULO 03 / APARTADERO':'APARTADERO / VÍA VACÍA',won?'Prueba recuperada':'La carga se va',true)+
       (won?'<div class="harbor-inventory" data-sorting-proof="'+game.route+'"><i aria-hidden="true">'+(order?'▤':'⌂')+'</i><div><b>'+
         (order?'Tren del Farero':'Una caja del Farero')+'</b><p>'+
-        (order?'Buril imprimió el destino oculto en la orden de carga.':'Bajo el sello de la caja está grabado el nombre del Farero.')+'</p></div></div>':
+        (order?'Buril imprimió el destino oculto en la orden de carga.':'Bajo el sello de la caja está grabado el nombre del Farero.')+'</p></div></div>'+
+        '<button class="primary" data-go="last-load">Al hangar del Farero <span>→</span></button>':
         '<p class="lede">'+(game.claim==='no-witness'?'Buril cae y la orden sale sin cotejar.':'La vagoneta cruza la última aguja.')+'</p>'+
         '<button class="primary" data-go="sorting-retry">Volver a la entrada <span>↺</span></button>')+chapterReturn+'</article></section>';
+  }
+  function lastLoadScene(){
+    const L=G.lastLoad,s=departure.lastLoad,end=L.result(s),order=s.proof==='order';
+    const grounded=s.load==='ground',hooked=s.proof==='hook'&&s.prepared,retained=s.farero==='held',stopped=s.farero==='caught';
+    const pos=s.load==='up'?'translate(104 63)':grounded?'translate(104 113)':'translate(128 145) rotate(19)';
+    const tag='<svg class="last-load-overlay" viewBox="0 0 360 160" aria-hidden="true">'+
+      (s.load==='up'?'<path d="M118 33v30m50-30v30" stroke="#baaa8a" stroke-width="2.5"/>':'')+
+      (hooked&&!grounded?'<path data-load-supported d="M64 30q8 20 53 45" stroke="#efc581" stroke-width="3" fill="none"/>'+
+        '<path d="m55 105 3-10 6 3 6-5 8 7 3 8-7 6H61z" fill="#789281" stroke="#253c36" stroke-width="2"/><path d="M64 103h3m5 0h3" stroke="#f4d492" stroke-width="2"/>':'')+
+      '<g transform="'+pos+'" stroke="#28342e" stroke-width="2"><path d="M0 0h69v30H0z" fill="#8a6547"/><path d="M8 5h53v20H8zm18 0v20m16-20v20" fill="#433f33" stroke="#b69163"/>'+
+        (grounded?'<path d="M0 3l10-17h63L69 3z" fill="#ad8861"/>':'<circle cx="19" cy="14" r="2" fill="#f2d489"/><circle cx="51" cy="14" r="2" fill="#f2d489"/>')+'</g>'+
+      (grounded?'<g data-load-rescued><path d="m93 136-9-13 6-7 11 2 7 11-2 9zm89-25 11-5 10 5 5 10-4 8-16 2-8-10z" fill="#90aa86" stroke="#243c36" stroke-width="2"/><path d="M93 125h4m93-8h4" stroke="#ffe096" stroke-width="2"/></g>':'')+
+      (s.farero==='gone'?'':'<g data-farero-figure fill="#2f3c40" stroke="#a48e75" stroke-width="1.5"><circle cx="290" cy="83" r="8"/><path d="m283 91 15 0 10 28-35 2z"/><path d="M279 80h21l-4-7h-11z" fill="#7e6a56"/></g>')+
+      (retained?'<g stroke="#d4b77a" stroke-width="3"><path d="M249 97v24m63-24v24"/><circle cx="249" cy="93" r="3" fill="#d4b77a"/><circle cx="312" cy="93" r="3" fill="#d4b77a"/></g>':'')+
+      (stopped?'<path data-farero-gate d="M245 54v68m13-68v68m13-68v68m13-68v68m13-68v68m13-68v68m13-68v68m13-68v68m-91-59h91m-91 46h91" stroke="#c5a77e" stroke-width="2.5"/>':'')+'</svg>';
+    const action=(id,label,risk)=>L.can(s,id)?'<button data-load-action="'+id+'"><b>'+label+'</b><small>'+risk+'</small></button>':'';
+    const prepare=action('prepare',order?'Mostrar la orden':'Dar el gancho a Mimbre',order?'La cuadrilla retiene al Farero.':'Sujeta el bastidor.');
+    const lower=action('lower','Bajar las jaulas',s.farero==='leaving'?'El Farero puede irse.':'La salida está cubierta.');
+    const gate=action('gate','Cerrar la salida',s.load==='up'&&!hooked?'Sin apoyo, cae la carga.':'El Farero queda dentro.');
+    const release=action('release','Dejarlo ir','Las jaulas ya están a salvo.');
+    const hint=end==='failed'?'La carga cae fuera del alcance. Iria te aparta del cable.':
+      end==='caught'?'Las jaulas quedan abiertas. El Farero se queda con la cuadrilla.':
+      end==='rescued'?'El Farero se va sin carga. Todas las jaulas están abiertas.':
+      retained&&!grounded?'Iria: «Lo sujetan. Baja las jaulas antes de cerrar».':
+      hooked&&!stopped?'Iria: «Mimbre tiene el bastidor. Cierra y luego baja».':
+      stopped&&!grounded?'Iria: «Ya no tiene salida. Baja las jaulas».':
+      grounded?'Iria abre la primera jaula. La cuadrilla todavía lo retiene.':
+      order?'Iria: «Con la orden lo retienen. Baja antes de cerrar».':
+      'Iria: «Mimbre reconoce la anilla. Sujeta antes de cerrar».';
+    host.innerHTML='<section class="story last-load" data-last-load="'+s.proof+'" data-load-position="'+s.load+'" data-farero="'+s.farero+'" data-last-result="'+(end||'')+'">'+
+      '<div class="last-load-scene" role="img" aria-label="'+
+        (grounded?'Jaulas abiertas en tierra':s.load==='fallen'?'El bastidor cayó':'Jaulas suspendidas')+'. '+
+        (stopped?'Farero tras la verja':s.farero==='gone'?'Farero se fue':'Salida abierta')+'">'+svg('farero-bay','last-load-art')+tag+'</div><article>'+
+      (end&&end!=='failed'?'<div class="eyebrow" data-chapter-03>FIN / CAPÍTULO 03</div><h1 tabindex="-1">Todos a tierra</h1>':
+        header('CAPÍTULO 03 / HANGAR',end==='failed'?'Cede el bastidor':'La última carga',true))+
+      '<p class="last-load-status" role="status">'+hint+'</p>'+
+      (end==='failed'?'<button class="primary" data-go="last-retry">Rehacer la maniobra <span>↺</span></button>':
+        end?'<p class="last-load-close">Iria: «Esta vez no hay que abrir a escondidas».</p>':
+        '<div class="last-load-actions">'+prepare+lower+gate+release+'</div>')+chapterReturn+'</article></section>';
   }
   const battleExit=()=>game.stage==='sorting'?'sorting-end':game.stage==='bank'?'bank-end':game.stage==='pier'?'pier-end':game.stage==='shore'?'shore-end':'ending';
   function stopFeedback(){
@@ -797,6 +839,15 @@
     }
     else if(d.go==='sorting-end'&&phase==='battle'&&game.stage==='sorting'&&G.result(game)){
       phase='sorting-end'; redrawFocus(G.result(game)==='sorting'?'.sorting-end h1':'[data-go="sorting-retry"]',keyboard,true);
+    }
+    else if(d.go==='last-load'&&phase==='sorting-end'&&G.result(game)==='sorting'||
+      d.go==='last-retry'&&phase==='last-load'&&G.lastLoad.result(departure.lastLoad)==='failed'){
+      departure.lastLoad=G.lastLoad.start(departure.harbor.found);
+      phase='last-load'; redrawFocus('.last-load h1',keyboard,true);
+    }
+    else if(phase==='last-load'&&d.loadAction&&G.lastLoad.play(departure.lastLoad,d.loadAction)){
+      const end=G.lastLoad.result(departure.lastLoad);
+      redrawFocus(end==='failed'?'[data-go="last-retry"]':end?'.last-load h1':'[data-load-action]',keyboard,true);
     }
     else if(d.tapeReplay&&phase==='shore-end'&&departure.tape?.choice==='keep'){
       departure.tape.replay=!departure.tape.replay;

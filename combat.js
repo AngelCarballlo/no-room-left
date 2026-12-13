@@ -442,5 +442,38 @@
     }
     return {start,nodes,can,play};
   })();
-  return {units,sets,actions,skills,up,start,startPier,startBreakwater,startBank,startSorting,sortingWindows,bankLanes,craneGoal,shared,play,intentions,forecast,preview,can,result,chainState,lookout,beacon,registry,lock,secondCrate,harbor};
+  const lastLoad=(()=>{
+    function start(proof){
+      if(!['order','hook'].includes(proof))throw Error('Prueba no recuperada');
+      return {proof,load:'up',farero:'leaving',prepared:false};
+    }
+    function result(s){
+      if(s.load==='fallen')return 'failed';
+      if(s.load==='ground')return s.farero==='gone'?'rescued':s.farero==='caught'?'caught':null;
+      return null;
+    }
+    function can(s,action){
+      if(result(s))return false;
+      if(action==='prepare')return !s.prepared&&s.load==='up'&&s.farero==='leaving';
+      if(action==='lower')return s.load==='up';
+      if(action==='gate')return s.farero==='leaving'||s.farero==='held';
+      return action==='release'&&s.load==='ground'&&s.farero==='held';
+    }
+    function play(s,action){
+      if(!can(s,action))return false;
+      if(action==='prepare'){
+        s.prepared=true;
+        if(s.proof==='order')s.farero='held';
+      }else if(action==='lower'){
+        s.load='ground';
+        if(s.farero==='leaving')s.farero='gone';
+      }else if(action==='gate'){
+        if(s.load==='up'&&!(s.proof==='hook'&&s.prepared))s.load='fallen';
+        else s.farero='caught';
+      }else s.farero='gone';
+      return true;
+    }
+    return {start,result,can,play};
+  })();
+  return {units,sets,actions,skills,up,start,startPier,startBreakwater,startBank,startSorting,sortingWindows,bankLanes,craneGoal,shared,play,intentions,forecast,preview,can,result,chainState,lookout,beacon,registry,lock,secondCrate,harbor,lastLoad};
 });
