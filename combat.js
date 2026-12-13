@@ -256,5 +256,24 @@
     }
     return {start,power,result,can,play,goal};
   })();
-  return {units,sets,actions,skills,up,start,startPier,startBreakwater,craneGoal,shared,play,intentions,forecast,preview,can,result,chainState,lookout,beacon};
+  const registry=(()=>{
+    function start(choice){
+      if(choice!=='publish'&&choice!=='keep')throw Error('Falta el testimonio');
+      return {gate:'closed',reel:choice==='publish'?'sent':'held',item:''};
+    }
+    function play(s,action){
+      if(s.item)return false;
+      if(s.gate==='open'){
+        if(action!=='take')return false;
+        s.item='plan';
+      }else if(action==='unlock'&&s.reel==='sent')s.gate='open';
+      else if(action==='brace'&&s.reel==='held'){
+        s.reel='wedged'; s.gate='open';
+      }else if(action==='copy'&&s.reel==='held')s.item='note';
+      else return false;
+      return true;
+    }
+    return {start,play};
+  })();
+  return {units,sets,actions,skills,up,start,startPier,startBreakwater,craneGoal,shared,play,intentions,forecast,preview,can,result,chainState,lookout,beacon,registry};
 });

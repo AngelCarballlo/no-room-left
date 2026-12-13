@@ -87,6 +87,8 @@
       shoreEntry();
     } else if(phase==='shore-end'){
       shoreEnd();
+    } else if(phase==='registry'){
+      registry();
     } else if(phase==='beacon'){
       beacon();
     } else if(phase==='lookout'){
@@ -258,8 +260,28 @@
           '<button data-tape-choice="keep"><b>Guardar la voz</b><small>Solo el aviso sin firma. Conservas la cinta.</small></button></div>':
         choice?'<div class="spool-report" data-spool-report="'+choice+'"><b>'+channel+' · Aviso recibido</b>'+
           '<p>'+(sent?'Iria: «Abrí la reja del refugio sin permiso». ':'Sin firma. ')+'Registro en el bolsillo del abrigo azul.</p></div>'+
-          (sent?'':'<button class="quiet spool-replay" data-tape-replay="1" aria-expanded="'+replay+'">'+(replay?'Cerrar transcripción':'Rebobinar mi cinta')+'</button>'):
+          '<div class="tape-next">'+(sent?'':'<button class="quiet spool-replay" data-tape-replay="1" aria-expanded="'+replay+'">'+(replay?'Cerrar transcripción':'Rebobinar mi cinta')+'</button>')+
+          '<button class="primary" data-go="registry">Ir al armario <span>→</span></button></div>':
         '<button class="primary" data-tape-play="1">Reproducir carrete <span>▷</span></button>')+
+      chapterReturn+'</article></section>';
+  }
+  function registry(){
+    const {gate,reel,item}=departure.registry;
+    const label={sent:'Original entregado',held:'Original contigo',wedged:'Carrete atrapado'};
+    const option=(id,title,help)=>'<button data-registry="'+id+'"><b>'+title+'</b><small>'+help+'</small></button>';
+    host.innerHTML='<section class="story registry"><div class="registry-scene" data-cabinet="'+gate+'" data-reel-state="'+reel+'">'+
+      svg('cabinet','cabinet-shell')+
+      (item==='plan'?'':'<svg class="cabinet-paper" viewBox="0 0 360 172" aria-hidden="true"><path d="m173 53 29 5-7 54-32-3z" fill="#253b48" stroke="#759098" stroke-width="2"/><path d="m176 65 21 3-3 29-20-3z" fill="#d3bf91" stroke="#98815b"/><path d="m179 72 15 2m-16 5 15 2m-16 5 11 2" stroke="#725d48" fill="none"/></svg>')+
+      '<svg class="cabinet-grille" viewBox="0 0 360 172" aria-hidden="true"><path d="M104 29h152v105H104zm0 74h152M121 29v105m18-105v105m18-105v105m18-105v105m18-105v105m18-105v105m18-105v105m18-105v105"/></svg>'+
+      (reel==='wedged'?svg('spool','cabinet-wedge'):'')+
+      '<span class="plate">'+label[reel]+'</span></div><article>'+
+      header('REFUGIO / CONSIGNA','Armario del refugio')+
+      (item?'<div class="registry-item" data-registry-item="'+item+'"><b>'+(item==='plan'?'Plano de la esclusa':'Cita copiada')+'</b>'+
+        '<p>Esclusa 06 · puerta baja · al alba.</p>'+(item==='plan'?'<p>Pasarela de servicio marcada al dorso.</p>':'')+'</div>':
+        (gate==='open'?'<p class="lede">El plano ya pasa por la abertura.</p><div class="registry-orders">'+option('take','Sacar el plano','Recupera el itinerario completo')+'</div>':
+          reel==='sent'?'<p class="lede">La encargada oyó a Iria y te prestó la llave.</p><div class="registry-orders">'+option('unlock','Abrir con la llave','Sin dejar nada en la reja')+'</div>':
+          '<p class="lede">Iria metió el plano en tu abrigo azul. Por la reja solo se lee el margen.</p><div class="registry-orders">'+
+          option('copy','Copiar el margen','Solo la cita · conservas la cinta')+option('brace','Calzar la reja','Plano entero · pierdes la cinta')+'</div>'))+
       chapterReturn+'</article></section>';
   }
   const battleExit=()=>game.stage==='pier'?'pier-end':game.stage==='shore'?'shore-end':'ending';
@@ -471,7 +493,15 @@
     }
     else if(['publish','keep'].includes(d.tapeChoice)&&phase==='shore-end'&&departure.tape?.played&&!departure.tape.choice){
       departure.tape.choice=d.tapeChoice; note(223);
-      redrawFocus(d.tapeChoice==='publish'?'[data-go="restart"]':'[data-tape-replay]');
+      redrawFocus(d.tapeChoice==='publish'?'[data-go="registry"]':'[data-tape-replay]');
+    }
+    else if(d.go==='registry'&&phase==='shore-end'&&departure.tape?.choice){
+      departure.registry=G.registry.start(departure.tape.choice);
+      phase='registry'; redrawFocus('[data-registry]'); window.scrollTo(0,0);
+    }
+    else if(d.registry&&phase==='registry'&&G.registry.play(departure.registry,d.registry)){
+      note(196,0,'triangle',.16);
+      redrawFocus(departure.registry.item?'[data-go="restart"]':'[data-registry="take"]');
     }
     else if(d.tapeReplay&&phase==='shore-end'&&departure.tape?.choice==='keep'){
       departure.tape.replay=!departure.tape.replay;

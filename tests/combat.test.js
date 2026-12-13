@@ -378,3 +378,30 @@ test('the salvaged tarp hides one exposed wait, not movement or a second exposur
   assert.equal(moving.caught,true);
   assert.equal(moving.tarp,true);
 });
+
+test('the registry trades physical evidence against custody, with no free anonymous extraction', () => {
+  const R=game.registry;
+  assert.ok(R,'The testimony opens a playable registry objective');
+  assert.throws(()=>R.start(''),/testimonio/);
+  const signed=R.start('publish');
+  assert.equal(R.play(signed,'brace'),false);
+  assert.equal(R.play(signed,'take'),false);
+  assert.ok(R.play(signed,'unlock'));
+  assert.ok(R.play(signed,'take'));
+  assert.deepEqual([signed.item,signed.reel],['plan','sent']);
+  assert.equal(R.play(signed,'take'),false);
+
+  const copy=R.start('keep');
+  assert.equal(R.play(copy,'unlock'),false);
+  assert.ok(R.play(copy,'copy'));
+  assert.deepEqual([copy.item,copy.reel],['note','held']);
+  assert.equal(R.play(copy,'brace'),false);
+
+  const wedge=R.start('keep');
+  assert.equal(R.play(wedge,'take'),false);
+  assert.ok(R.play(wedge,'brace'));
+  assert.deepEqual([wedge.item,wedge.reel],['','wedged']);
+  assert.equal(R.play(wedge,'copy'),false);
+  assert.ok(R.play(wedge,'take'));
+  assert.deepEqual([wedge.item,wedge.reel],['plan','wedged']);
+});

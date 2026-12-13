@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 172">
+ <defs>
+  <linearGradient id="wall" x2="0" y2="1"><stop stop-color="#293b41"/><stop offset="1" stop-color="#14282c"/></linearGradient>
+  <linearGradient id="iron" x2="1" y2="1"><stop stop-color="#7b806b"/><stop offset="1" stop-color="#434c45"/></linearGradient>
+ </defs>
+ <path fill="url(#wall)" d="M0 0h360v172H0z"/>
+ <path d="M0 24h95m170 0h95m-360 38h95m170 0h95M0 137h93m174 0h93m-360 20h360" fill="none" stroke="#607776" stroke-opacity=".38"/>
+ <path d="M24 7v130m293-98v98M66 61v76m222 0v19m-274 0v16m94-16v16m143-16v16m91-16v16" stroke="#607776" stroke-opacity=".25"/>
+ <path d="M84 21h192v126H84z" fill="#121d1d" stroke="#112423" stroke-width="8"/>
+ <path d="M96 16h168v129H96z" fill="url(#iron)" stroke="#a59975" stroke-width="2"/>
+ <path d="M104 29h152v105H104z" fill="#142323" stroke="#252827"/>
+ <path d="M108 121h144l9 23H99z" fill="#6c6450"/>
+ <path d="m120 117 6 6h105l10-6" fill="none" stroke="#c4a275" stroke-width="2"/>
+ <path d="M113 20h37m59 0h39M109 138h39m68 0h34" stroke="#aaa083" opacity=".65"/>
+ <g fill="#c0ae86"><circle cx="100" cy="21" r="2"/><circle cx="260" cy="21" r="2"/><circle cx="100" cy="140" r="2"/><circle cx="260" cy="140" r="2"/></g>
+</svg>

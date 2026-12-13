@@ -38,6 +38,7 @@ async function aboveFold(page, selector) {
 async function spool(p,reply,rescued,choice=reply?'publish':'keep'){
   const play='[data-tape-play]';
   assert.equal(await p.locator(play).count(),1,'The recovered spool can be played from the existing coastal coda.');
+  assert.equal(await p.locator('[data-go=registry]').count(),0);
   assert.equal(await p.locator(play).evaluate(el=>el===document.activeElement),true);
   assert.equal(await p.locator('[data-spool-custody]').getAttribute('data-spool-custody'),'held');
   const reel=p.locator('.spool-reel');
@@ -54,6 +55,7 @@ async function spool(p,reply,rescued,choice=reply?'publish':'keep'){
   await touch(p,'[data-tape-choice="'+choice+'"]');
   const report=p.locator('[data-spool-report]');
   assert.equal(await report.getAttribute('data-spool-report'),choice);
+  if(choice==='publish') assert.equal(await p.locator('[data-go="registry"]').evaluate(el=>el===document.activeElement),true);
   assert.match(await report.textContent(),reply?/Rompiente Este/:/Barca/);
   assert.match(await report.textContent(),choice==='publish'?/Iria.*Abrí la reja/s:/Sin firma.*abrigo azul/s);
   assert.equal(await p.locator('[data-spool-custody]').getAttribute('data-spool-custody'),choice==='publish'?'sent':'held');
@@ -73,6 +75,37 @@ async function spool(p,reply,rescued,choice=reply?'publish':'keep'){
   }else assert.equal(await p.locator('[data-tape-replay]').count(),0);
   await aboveFold(p,'[data-go="restart"]');
   if(process.env.QA_OUT) await p.screenshot({path:path.join(process.env.QA_OUT,'tape-'+choice+'-'+(rescued?'rescued':'crew')+'.png')});
+  const registry='[data-go="registry"]';
+  assert.equal(await p.locator(registry).count(),1,'A filed alert opens the registry objective.');
+  await aboveFold(p,registry); await touch(p,registry);
+  assert.match(await p.locator('h1').textContent(),/Armario del refugio/);
+  const cabinet=p.locator('[data-cabinet]');
+  const reelState=()=>cabinet.getAttribute('data-reel-state');
+  assert.equal(await reelState(),choice==='publish'?'sent':'held');
+  assert.equal(await cabinet.getAttribute('data-cabinet'),'closed');
+  assert.equal(await p.locator('.cabinet-paper').count(),1,'The actual sheet is visible inside the cabinet.');
+  const unlock=choice==='publish'?'unlock':process.env.QA_REGISTRY==='brace'?'brace':'copy';
+  const action='[data-registry="'+unlock+'"]';
+  await aboveFold(p,action);
+  assert.equal(await p.locator('[data-registry="unlock"]').count(),choice==='publish'?1:0);
+  assert.equal(await p.locator('[data-registry="brace"]').count(),choice==='publish'?0:1);
+  await touch(p,action);
+  if(unlock!=='copy'){
+    assert.equal(await cabinet.getAttribute('data-cabinet'),'open');
+    assert.equal(await reelState(),unlock==='brace'?'wedged':'sent');
+    await aboveFold(p,'[data-registry="take"]'); await touch(p,'[data-registry="take"]');
+  }
+  const item=p.locator('[data-registry-item]');
+  assert.equal(await item.getAttribute('data-registry-item'),unlock==='copy'?'note':'plan');
+  assert.match(await item.textContent(),/Esclusa 06.*al alba/s);
+  if(unlock!=='copy') assert.match(await item.textContent(),/Pasarela de servicio/);
+  else assert.doesNotMatch(await item.textContent(),/Pasarela de servicio/);
+  assert.equal(await reelState(),unlock==='brace'?'wedged':choice==='publish'?'sent':'held');
+  assert.equal(await p.locator('[data-registry]').count(),0);
+  assert.equal(await p.locator('.cabinet-paper').count(),unlock==='copy'?1:0,'Only physically retrieving the plan empties its slot.');
+  await aboveFold(p,'[data-go="restart"]');
+  if(process.env.QA_OUT) await p.screenshot({path:path.join(process.env.QA_OUT,'registry-'+unlock+'.png')});
+
 }
 async function breakwater(p,reply,rescued){
   const next=p.locator('[data-go="shore"]');

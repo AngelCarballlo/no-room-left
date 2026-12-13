@@ -334,3 +334,19 @@ blockquote{border-left:2px solid #d0a876;color:#d7d4be;margin:.88rem 0 1.15rem;p
 .cross-cargo{position:absolute;right:4%;bottom:8%;color:#e6d0a4;background:#1a302fe8;border:1px solid #aa946e;padding:3px 4px;font:700 .62rem ui-monospace,monospace}
 .cross-boats [data-voyage=cargo]{border-color:#9b8465}
 .watch-controls [data-watch-tarp]{color:#e8c99a;border-color:#a58661}
+.tape-next{display:flex;flex-wrap:wrap;gap:6px}
+.tape-next .primary{flex:1;min-width:145px}
+.registry-scene{position:relative;overflow:hidden;background:#14282c;aspect-ratio:360/172;max-height:270px;align-self:center}
+.registry-scene .cabinet-shell,.cabinet-grille,.cabinet-paper{width:100%;height:100%;position:absolute;inset:0;object-fit:contain}
+.cabinet-grille{fill:none;stroke:#9b987f;stroke-width:3;stroke-linecap:round;filter:drop-shadow(2px 3px 1px #111c1b)}
+.registry-scene[data-cabinet=open] .cabinet-grille{transform:translateY(-28%)}
+.registry-scene .cabinet-wedge{position:absolute;height:22%;bottom:22%;left:58%;transform:rotate(-15deg)}
+.registry-scene .plate{bottom:4%;left:4%}
+.registry-orders{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.registry-orders button{min-height:62px;padding:8px}
+.registry-orders button:only-child{grid-column:1/-1}
+.registry-orders b,.registry-orders small{display:block}
+.registry-orders small{margin-top:4px;color:var(--quiet);font-size:.72rem}
+.registry h1{font-size:clamp(34px,6vw,63px)}
+.registry-item{margin:12px 0 7px;background:#d6c39b;color:#222a29;border-left:4px solid #9a6d48;padding:9px 12px;font-size:.85rem}
+.registry-item p{margin:3px 0 0}
