@@ -816,6 +816,105 @@ async function keyRescuePier(p) {
   assert.ok(tabs<45,'Keyboard navigation is still taking unnecessary Tab presses: '+tabs);
   console.log('PASS trusted Tab/Enter intro -> rescue -> freight -> first Muelle pull, '+tabs+' Tab presses; both orientations.');
 }
+async function lateKeys(p,radio) {
+  const B='[data-go="', S='[data-skill="', T='[data-target="';
+  const button=(prefix,id)=>prefix+id+'"]';
+  const go=id=>button(B,id), skill=id=>button(S,id), target=id=>button(T,id);
+  const registry=id=>'[data-registry="'+id+'"]';
+  const lock=id=>'[data-lock-action="'+id+'"]';
+  const lamp='[data-route-power="lamp"]', bridge='[data-route-power="bridge"]';
+  const tabs=[];
+  const focused=sel=>p.evaluate(s=>document.activeElement?.matches(s),sel);
+  async function key(sel){
+    let n=0;
+    for(;n<25&&!await focused(sel);n++) await p.keyboard.press('Tab');
+    assert.ok(n<25,'Keyboard could not reach '+sel);
+    tabs.push(n);
+    await p.keyboard.press('Enter');
+  }
+  async function check(sel){
+    assert.ok(await focused(sel),'Focus is not on '+sel);
+    const rect=await p.locator(sel).boundingBox(), height=p.viewportSize().height;
+    assert.ok(rect&&rect.y>=-1&&rect.y+rect.height<=height+1,'Focused '+sel+' is outside '+height+'px: '+JSON.stringify(rect));
+  }
+  async function orderK(id,t){
+    await key(skill(id));
+    if(t!=null)await key(target(t));
+  }
+  async function commitK(){
+    await key('[data-commit]');
+    await p.waitForFunction(()=>!document.querySelector('[data-commit]')||!!document.querySelector('.orders button[data-actor]:not([disabled])'),{},{timeout:2000});
+  }
+  await rescue(p);
+  for(const s of [go('ending'),'[data-destination="train"]','[data-work="train"]',go('freight'),
+    '[data-read-knocks]','[data-knock="short"]','[data-knock="long"]',go('pier')]) await touch(p,s);
+  await order(p,'winch'); await order(p,'ward'); await commit(p);
+  await order(p,'guard'); await order(p,'winch'); await commit(p);
+  assert.equal(await p.locator('[data-grua] b').textContent(),'2 / 3');
+  await p.evaluate(()=>{window.lateKeyEvents=[];document.addEventListener('keydown',e=>{if(e.key==='Tab'||e.key==='Enter')window.lateKeyEvents.push(e.isTrusted);},true);});
+  await p.setViewportSize({width:568,height:320});
+  await orderK('winch'); await orderK('ward');
+  assert.equal(await p.locator('[data-winch-preview]').getAttribute('data-winch-preview'),'safe');
+  await commitK();
+  assert.equal(await p.locator('[data-grua] b').textContent(),'3 / 3');
+  await check(go('pier-end')); await key(go('pier-end')); await check(go('crossing'));
+  await key(go('crossing')); await check('[data-use-crossing]'); await key('[data-use-crossing]');
+  await check('[data-voyage="special"]'); await key('[data-voyage="special"]');
+  await check(go('refuge')); await key(go('refuge')); await check('[data-guide="coal"]');
+  await key('[data-guide="captive"]'); await key('[data-watch-talent]');
+  await key('[data-watch-tile="1"]'); await key('[data-watch-tile="2"]');
+  await check(go('beacon')); await key(go('beacon')); await check(lamp);
+  if(process.env.QA_OUT) await p.screenshot({path:path.join(process.env.QA_OUT,'keyboard-late-beacon.png')});
+  if(radio){
+    await key(bridge); await check(lamp); await key(lamp); await check('[data-beacon-retry]');
+    await key('[data-beacon-retry]'); await check(lamp);
+  }
+  await key(lamp); await check(lamp);
+  await key(radio?bridge:lamp);
+  assert.equal(await p.locator('[data-beacon-result]').getAttribute('data-beacon-result'),radio?'reply':'silent');
+  await check(go('shore')); await key(go('shore'));
+  const shore='[data-shore="'+(radio?'east':'boat')+'"]';
+  await check(shore); await key(shore);
+  if(radio){
+    await orderK('echo',0); await orderK('anchor',1); await commitK();
+    await orderK('cut',0); await orderK('anchor',1); await commitK();
+  }else{
+    await orderK('cut',1); await orderK('anchor',1); await commitK();
+    await orderK('moor',0); await orderK('anchor',0); await commitK();
+    await orderK('cut',1); await orderK('anchor',0); await commitK();
+  }
+  await orderK('cut',0); await orderK('anchor',0); await commitK();
+  await check(go('shore-end')); await key(go('shore-end')); await check('[data-tape-play]');
+  await key('[data-tape-play]'); await check('[data-tape-choice="publish"]'); await key('[data-tape-choice="keep"]');
+  await check('[data-tape-replay]'); await key('[data-tape-replay]'); await check('[data-tape-replay]'); await key('[data-tape-replay]');
+  await key(go('registry')); await check(registry('copy'));
+  assert.equal(await p.locator(registry('tablet')).count(),radio?0:1);
+  if(radio)await key(registry('copy'));
+  else{
+    await key(registry('tablet')); await check(registry('take')); await key(registry('take'));
+  }
+  await check(go('lock')); await key(go('lock')); await check(lock('raise'));
+  if(radio){
+    await key(lock('raise')); await check(lock('cross-low')); await key(lock('cross-low'));
+    assert.equal(await p.locator('[data-lock-result]').getAttribute('data-lock-result'),'swept');
+    await check('[data-lock-retry]'); await key('[data-lock-retry]');
+    await key(lock('raise')); await key(lock('drain')); await check(lock('cross-low')); await key(lock('cross-low'));
+  }else{
+    await key(lock('bridge')); await check(lock('cross-high')); await key(lock('cross-high'));
+  }
+  assert.equal(await p.locator('[data-lock-result]').getAttribute('data-lock-result'),radio?'low':'high');
+  await check('[data-bank-partner="mist"]');
+  if(process.env.QA_OUT) await p.screenshot({path:path.join(process.env.QA_OUT,'keyboard-late-'+(radio?'low':'high')+'.png')});
+  await key('[data-bank-partner="mist"]');
+  const side=radio?0:1;
+  await orderK('cut',side); await orderK('ward'); await commitK();
+  await orderK('escort',side); await orderK('anchor',side); await commitK();
+  await key(go('bank-end')); await check('[data-bank-escape] h1');
+  assert.equal(await p.locator('[data-bank-escape]').getAttribute('data-bank-escape'),String(side));
+  await p.keyboard.press('Tab'); await check(go('restart'));
+  assert.ok(await p.evaluate(()=>window.lateKeyEvents.length>40&&window.lateKeyEvents.every(Boolean)));
+  console.log('PASS '+(radio?'radio/low':'silent/high')+' decisive crank and later keyboard traversal; '+(tabs.reduce((a,b)=>a+b,0)+1)+' Tab; every tracked focus visible.');
+}
 async function decisiveTouch(p){
   await intro(p,'drain');
   await order(p,'cut',1); await order(p,'anchor',0); await touch(p,'[data-commit]');
@@ -862,7 +961,10 @@ async function decisiveTouch(p){
     const keyboard=await wk.newContext({...devices['iPhone 13'], viewport:{width:320,height:568},
       screen:{width:320,height:568}, deviceScaleFactor:1, reducedMotion:'reduce'});
     const keys=await keyboard.newPage();
-    await keys.goto(url()); await keyRescuePier(keys); await keyboard.close();
+    await keys.goto(url()); await keyRescuePier(keys);
+    await keys.reload(); await lateKeys(keys,false);
+    await keys.setViewportSize({width:320,height:568}); await keys.reload(); await lateKeys(keys,true);
+    await keyboard.close();
 
     const testCabin=await wk.newContext({...devices['iPhone 13'], viewport:{width:320,height:568},
       screen:{width:320,height:568}, deviceScaleFactor:1, reducedMotion:'reduce'});

@@ -67,7 +67,7 @@
       '<div class="unit-tag"><b>'+names(u)+'</b><span>'+ (u.state==='freed'?'Libre':u.hp+' / '+u.max)+'</span>'+bar(u)+(chain||'')+'</div>'+
       svg(u.id,'sprite')+(cue?'<i class="impact" aria-hidden="true">'+cue+'</i>':'')+'</div>';
   };
-  const header=(sup,title)=>'<div class="scene-heading"><p class="eyebrow">'+sup+'</p><h1>'+title+'</h1></div>';
+  const header=(sup,title,focusable=false)=>'<div class="scene-heading"><p class="eyebrow">'+sup+'</p><h1'+(focusable?' tabindex="-1"':'')+'>'+title+'</h1></div>';
   function story(){
     if(phase==='intro'){
       host.innerHTML='<section class="story opening"><div class="hero-scene">'+svg('coal','hero-coal')+svg('mist','hero-mist')+'<span class="plate">47 M / BAJAMAR</span></div><article>'+
@@ -342,7 +342,7 @@
         lane+'. '+(rescued?'Lumbre descansa en el banco':'El sitio de Lumbre queda vacío')+'">'+
         (rescued?svg('captive','bench-lumbre'):'')+(reel==='held'?svg('spool','bench-reel'):'')+
         '<span class="plate">RIBERA / '+lane.toUpperCase()+'</span></div><article>'+
-      '<div data-bank-escape="'+game.escaped+'">'+header('FIN / CAPÍTULO 02','Iria cruza')+
+      '<div data-bank-escape="'+game.escaped+'">'+header('FIN / CAPÍTULO 02','Iria cruza',true)+
         '<blockquote>Iria deja la taza. «Los dos golpes los dio Lumbre desde la caja. '+
         (rescued?'Aquí ya no tiene que avisar':'Todavía le dejo sitio')+'».</blockquote>'+
         '<p class="reunion-testimony" data-final-testimony="'+reel+'">'+reaction[reel]+'</p></div>'+
@@ -445,9 +445,12 @@
     pending=''; note(293.66);
     drawKeyboardFocus(next>=0?firstSkill:'[data-commit]',keyboard);
   }
-  function redrawFocus(selector,scroll=false){
+  function redrawFocus(selector,scroll=false,top=false){
     draw();
-    host.querySelector(selector)?.focus({preventScroll:!scroll});
+    if(top)window.scrollTo(0,0);
+    const control=host.querySelector(selector);
+    control?.focus({preventScroll:true});
+    if(scroll)control?.scrollIntoView({block:'nearest',inline:'nearest'});
   }
   function drawKeyboardFocus(selector,keyboard){
     if(keyboard)redrawFocus(selector,true);
@@ -526,20 +529,20 @@
       note(120,0,'triangle',.29); enterBattleFocus(keyboard);
     }
     else if(d.go==='pier-end'&&game?.stage==='pier'&&G.result(game)){
-      phase='pier-end'; redrawFocus(G.result(game)==='escaped'?'[data-go="crossing"]':'[data-go="restart"]'); window.scrollTo(0,0);
+      phase='pier-end'; redrawFocus(G.result(game)==='escaped'?'[data-go="crossing"]':'[data-go="restart"]',keyboard,true);
     }
     else if(d.go==='crossing'){
       const source=phase==='pier-end'&&G.result(game)==='escaped'?'train':phase==='evac'&&departure?.evacDone?departure.evacPath:'';
       if(!Object.hasOwn(ferry,source))return;
       departure.crossing={source,total:source==='train'?3:6,safe:0,ready:false,last:'',tarp:false};
-      phase='crossing'; redrawFocus('[data-use-crossing]'); window.scrollTo(0,0);
+      phase='crossing'; redrawFocus('[data-use-crossing]',keyboard,true);
     }
     else if(d.useCrossing&&phase==='crossing'){
       const trip=departure.crossing;
       if(trip.ready||trip.safe===trip.total)return;
       trip.ready=true;
       note(168,0,'triangle',.09); note(154,.2,'triangle',.24);
-      redrawFocus('[data-voyage="special"]');
+      redrawFocus('[data-voyage="special"]',keyboard);
     }
     else if(d.voyage&&phase==='crossing'){
       const trip=departure.crossing, cargo=d.voyage==='cargo'&&trip.safe===0;
@@ -549,42 +552,42 @@
       trip.safe=Math.min(trip.total,trip.safe+craft.seats); trip.last=d.voyage;
       note(195,0,'triangle',.18);
       const nextBoat=cargo?(trip.ready?'special':'skiff'):d.voyage;
-      redrawFocus(trip.safe===trip.total?'[data-go="refuge"]':'[data-voyage="'+nextBoat+'"]');
+      redrawFocus(trip.safe===trip.total?'[data-go="refuge"]':'[data-voyage="'+nextBoat+'"]',keyboard);
     }
     else if(d.go==='refuge'&&departure?.crossing?.safe===departure?.crossing?.total&&departure?.crossing){
-      phase='refuge'; redrawFocus('[data-guide]'); window.scrollTo(0,0);
+      phase='refuge'; redrawFocus('[data-guide]',keyboard,true);
     }
     else if(d.guide&&phase==='refuge'&&G.lookout.roster(departure.outcome==='rescue').includes(d.guide)){
       departure.lookout=G.lookout.start(d.guide,departure.outcome==='rescue',departure.crossing.tarp);
-      phase='lookout'; redrawFocus('[data-watch-tile]:not([disabled])'); window.scrollTo(0,0);
+      phase='lookout'; redrawFocus('[data-watch-tile]:not([disabled])',keyboard,true);
     }
     else if(d.watchRetry&&phase==='lookout'&&departure.lookout.caught){
       departure.lookout=G.lookout.start(departure.lookout.guide,departure.outcome==='rescue',departure.crossing.tarp);
-      redrawFocus('[data-watch-tile]:not([disabled])');
+      redrawFocus('[data-watch-tile]:not([disabled])',keyboard);
     }
     else if(phase==='lookout'&&(d.watchTile!=null||d.watchWait||d.watchTalent)){
       const state=departure.lookout, kind=d.watchTile!=null?'tile':d.watchWait?'wait':'talent';
       if(!G.lookout.play(state,kind,Number(d.watchTile)))return;
       note(state.caught?104:231);
-      redrawFocus(state.done?'[data-go="beacon"]':state.caught?'[data-watch-retry]':'[data-watch-tile]:not([disabled])');
+      redrawFocus(state.done?'[data-go="beacon"]':state.caught?'[data-watch-retry]':'[data-watch-tile]:not([disabled])',keyboard);
     }
     else if(d.go==='beacon'&&phase==='lookout'&&departure.lookout.done){
       departure.beacon=G.beacon.start(true);
-      phase='beacon'; redrawFocus('[data-route-power="lamp"]'); window.scrollTo(0,0);
+      phase='beacon'; redrawFocus('[data-route-power="lamp"]',keyboard,true);
     }
     else if(d.beaconRetry&&phase==='beacon'&&G.beacon.result(departure.beacon)==='missed'){
-      departure.beacon=G.beacon.start(true); redrawFocus('[data-route-power="lamp"]');
+      departure.beacon=G.beacon.start(true); redrawFocus('[data-route-power="lamp"]',keyboard);
     }
     else if(d.routePower&&phase==='beacon'){
       if(!G.beacon.play(departure.beacon,d.routePower))return;
       const outcome=G.beacon.result(departure.beacon);
       note(outcome==='missed'?104:outcome==='reply'?352:232);
-      redrawFocus(outcome==='missed'?'[data-beacon-retry]':outcome?'[data-go="shore"]':'[data-route-power="lamp"]');
+      redrawFocus(outcome==='missed'?'[data-beacon-retry]':outcome?'[data-go="shore"]':'[data-route-power="lamp"]',keyboard);
     }
     else if(d.go==='shore'){
       const relay=departure?.beacon&&G.beacon.result(departure.beacon);
       if(!['reply','silent'].includes(relay)||(phase!=='beacon'&&!(phase==='shore-end'&&G.result(game)==='defeat')))return;
-      phase='shore-entry'; redrawFocus('[data-shore]'); window.scrollTo(0,0);
+      phase='shore-entry'; redrawFocus('[data-shore]',keyboard,true);
     }
     else if(d.shore&&phase==='shore-entry'){
       const heard=G.beacon.result(departure.beacon)==='reply';
@@ -596,38 +599,38 @@
     else if(d.go==='shore-end'&&game?.stage==='shore'&&G.result(game)){
       const won=G.result(game)==='shore';
       if(won)departure.tape={played:false,choice:'',replay:false};
-      phase='shore-end'; redrawFocus(won?'[data-tape-play]':'[data-go="shore"]'); window.scrollTo(0,0);
+      phase='shore-end'; redrawFocus(won?'[data-tape-play]':'[data-go="shore"]',keyboard,true);
     }
     else if(d.tapePlay&&phase==='shore-end'&&departure.tape&&!departure.tape.played){
       departure.tape.played=true; note(168,0,'triangle',.09); note(154,.2,'triangle',.24);
-      redrawFocus('[data-tape-choice]');
+      redrawFocus('[data-tape-choice]',keyboard);
     }
     else if(['publish','keep'].includes(d.tapeChoice)&&phase==='shore-end'&&departure.tape?.played&&!departure.tape.choice){
       departure.tape.choice=d.tapeChoice; note(223);
-      redrawFocus(d.tapeChoice==='publish'?'[data-go="registry"]':'[data-tape-replay]');
+      redrawFocus(d.tapeChoice==='publish'?'[data-go="registry"]':'[data-tape-replay]',keyboard);
     }
     else if(d.go==='registry'&&phase==='shore-end'&&departure.tape?.choice){
       departure.registry=G.registry.start(departure.tape.choice,departure.beacon.tablet);
-      phase='registry'; redrawFocus('[data-registry]'); window.scrollTo(0,0);
+      phase='registry'; redrawFocus('[data-registry]',keyboard,true);
     }
     else if(d.registry&&phase==='registry'&&G.registry.play(departure.registry,d.registry)){
       if(d.registry==='tablet')departure.beacon.tablet=false;
       note(196,0,'triangle',.16);
-      redrawFocus(departure.registry.item?'[data-go="lock"]':'[data-registry="take"]');
+      redrawFocus(departure.registry.item?'[data-go="lock"]':'[data-registry="take"]',keyboard);
     }
     else if(d.go==='lock'&&phase==='registry'&&departure.registry.item){
       departure.lock=G.lock.start(departure.registry.item);
-      phase='lock'; redrawFocus('[data-lock-action="raise"]'); window.scrollTo(0,0);
+      phase='lock'; redrawFocus('[data-lock-action="raise"]',keyboard,true);
     }
     else if(d.lockRetry&&phase==='lock'&&departure.lock.result==='swept'){
       departure.lock=G.lock.start(departure.registry.item);
-      redrawFocus('[data-lock-action="raise"]');
+      redrawFocus('[data-lock-action="raise"]',keyboard);
     }
     else if(d.lockAction&&phase==='lock'&&G.lock.play(departure.lock,d.lockAction)){
       const {result}=departure.lock;
       note(result==='swept'?91:196,0,'triangle',.17);
       redrawFocus(result==='swept'?'[data-lock-retry]':result?(departure.outcome==='rescue'?'[data-bank-partner="mist"]':'[data-go="bank"]'):
-        d.lockAction==='raise'?'[data-lock-action="cross-low"]':d.lockAction==='bridge'?'[data-lock-action="cross-high"]':'[data-lock-action]');
+        d.lockAction==='raise'?'[data-lock-action="cross-low"]':d.lockAction==='bridge'?'[data-lock-action="cross-high"]':'[data-lock-action]',keyboard);
     }
     else if((d.bankPartner||d.go==='bank')&&['low','high'].includes(departure?.lock?.result)){
       if(phase==='lock'&&departure.outcome==='rescue'){
@@ -639,12 +642,14 @@
       note(139,0,'triangle',.21); enterBattleFocus(keyboard);
     }
     else if(d.go==='bank-end'&&game?.stage==='bank'&&G.result(game)){
-      phase='bank-end'; redrawFocus(G.result(game)==='bank'?'[data-go="restart"]':'[data-go="bank"]'); window.scrollTo(0,0);
+      phase='bank-end';
+      const won=G.result(game)==='bank';
+      redrawFocus(won?(keyboard?'[data-bank-escape] h1':'[data-go="restart"]'):'[data-go="bank"]',keyboard,true);
     }
     else if(d.tapeReplay&&phase==='shore-end'&&departure.tape?.choice==='keep'){
       departure.tape.replay=!departure.tape.replay;
       if(departure.tape.replay){note(168,0,'triangle',.09); note(154,.2,'triangle',.24);}
-      redrawFocus('[data-tape-replay]');
+      redrawFocus('[data-tape-replay]',keyboard);
     }
     else if(d.go==='freight'&&departure?.done&&departure.route==='train'){
       Object.assign(departure,{knockCount:0,knockMiss:false,knockClue:false});
