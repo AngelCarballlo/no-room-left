@@ -73,9 +73,9 @@
     return {stage:'bank',route,kit,signed,escaped:null,escort:null,allies:[unit('coal',2),unit(partner,2)],
       foes:[unit('cimbra'),unit('sonda')],turn:1,log:[],events:[]};
   }
-  function startSorting(route){
+  function startSorting(route,approach){
     if(!Object.hasOwn(sortingWindows,route))throw Error('Pista no recuperada');
-    return {stage:'sorting',route,claim:null,allies:[unit('coal',2),unit('mist',2)],
+    return {stage:'sorting',route,...(route==='hook'&&['bajo','grua'].includes(approach)?{approach}:{}),claim:null,allies:[unit('coal',2),unit('mist',2)],
       foes:[unit('buril'),unit('roldana')],turn:1,log:[],events:[]};
   }
   const up=x=>!!x&&x.state==='up'&&x.hp>0;
@@ -124,7 +124,8 @@
     const cycle=s.stage==='sorting'?sortingPatterns:s.stage==='pier'?pierPatterns:s.stage==='shore'?shorePatterns:s.stage==='bank'?bankPatterns:patterns, row=cycle[(s.turn-1)%cycle.length];
     return s.foes.flatMap((f,i)=>{
       if(!up(f)) return [];
-      const planned=row[i], targets=planned.targets.filter(j=>up(s.allies[j]));
+      const planned=row[i], crossed=s.stage==='sorting'&&s.approach==='bajo'&&planned.targets.length===1;
+      const targets=(crossed?[1-planned.targets[0]]:planned.targets).filter(j=>up(s.allies[j]));
       if(!targets.length) { const alive=s.allies.findIndex(up); if(alive>=0) targets.push(alive); }
       const flank=s.stage==='bank'&&s.turn===1&&i===(s.route==='low'?0:1);
       return [{foe:i,title:flank?'Fuera de ángulo':planned.title,power:planned.power-(flank?6:0),targets,...(planned.grabsCabo?{grabsCabo:true}:{})}];
@@ -486,6 +487,7 @@
         s.cue=moored?'El cabo te sujeta en el bajo.':'La corriente te deja en Escollera.';
       }else{
         if(target==='pasarela')s.cue='La placa abre el torno.';
+        if(target==='gancho')s.approach=s.at;
         s.at=target;
         if(s.rope==='armed')s.rope='ready';
       }

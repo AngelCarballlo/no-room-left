@@ -415,7 +415,7 @@ async function chapter3(p,rescued,choice,side){
  assert.equal(await p.locator('[data-crate-action]').count(),0);
  await aboveFold(p,'[data-go="restart"]');
  if(process.env.QA_OUT)await p.screenshot({path:path.join(process.env.QA_OUT,'crate-'+choice+'.png')});
- await exploreHarbor(p,choice,false);
+ await exploreHarbor(p,choice,choice==='release'&&process.env.QA_SORT_APPROACH==='bajo');
 }
 async function exploreHarbor(p,choice,ropeSelected){
  const go='[data-go="harbor"]', select=id=>'[data-harbor-cell="'+id+'"]';
@@ -438,8 +438,15 @@ async function exploreHarbor(p,choice,ropeSelected){
   assert.equal(await at(),'canal');assert.equal(await line(),'ready');
   assert.ok(await p.locator(select('pasarela')).isDisabled());
   assert.match(await p.locator(select('bajo')).getAttribute('aria-label'),/Escollera/i);
+  if(process.env.QA_SORT_APPROACH){
+   const advice=p.locator('[data-harbor-approaches]');
+   await aboveFold(p,'[data-harbor-approaches]');
+   assert.match(await advice.textContent(),/Bajo con cabo.*Ascua.*Grúa.*Bruma/s);
+   await aboveFold(p,select('bajo')); await aboveFold(p,select('escollera')); await aboveFold(p,'[data-harbor-line]');
+   if(process.env.QA_OUT)await p.screenshot({path:path.join(process.env.QA_OUT,'harbor-approaches.png')});
+  }
   if(ropeSelected){await aboveFold(p,'[data-harbor-line]');await touch(p,'[data-harbor-line]');assert.equal(await line(),'armed');}
-  await touch(p,select('bajo'));
+  await touch(p,select(process.env.QA_SORT_APPROACH==='grua'?'escollera':'bajo'));
   assert.equal(await at(),ropeSelected?'bajo':'escollera');
   assert.equal(await line(),ropeSelected?'spent':'ready');
   if(!ropeSelected){await touch(p,select('grua'));assert.equal(await at(),'grua');}
@@ -464,6 +471,9 @@ async function sorting(p,choice){
  const skill=choice==='keep'?'audit':'catch-cart', key=p.locator('[data-skill="'+skill+'"]');
  assert.ok(await key.isDisabled());
  assert.match(await p.locator('[data-sorting-deadline]').textContent(),choice==='keep'?/Sello/:/Bifurcación/);
+ if(choice==='release'&&process.env.QA_SORT_APPROACH){
+  await sortingApproach(p,process.env.QA_SORT_APPROACH,key,step);
+ }else{
  if(choice==='keep'){
   await order(p,'cut',0); await order(p,'anchor',0); await commit(p);
   assert.equal(await step(),'2'); assert.ok(await key.isEnabled());
@@ -527,6 +537,7 @@ async function sorting(p,choice){
  await aboveFold(p,'[data-commit]');
  if(process.env.QA_OUT)await p.screenshot({path:path.join(process.env.QA_OUT,'sorting-plan-'+choice+'.png')});
  await commit(p);
+ }
  assert.equal(await step(),choice==='keep'?'2':'3','The stopped wagon must remain at the captured position.');
  assert.ok(await p.locator('[data-unit="buril"].up,[data-unit="roldana"].up').count()>0,'Interception is not a wipe objective.');
  await touch(p,'[data-go="sorting-end"]');
@@ -535,6 +546,39 @@ async function sorting(p,choice){
  await aboveFold(p,'[data-go="restart"]');
  if(process.env.QA_OUT)await p.screenshot({path:path.join(process.env.QA_OUT,'sorting-win-'+choice+'.png')});
  await lastLoad(p,choice,process.env.QA_LAST_LET_GO==='1');
+}
+async function sortingApproach(p,side,key,step){
+ const below=side==='bajo', hp=async id=>Number(await p.locator('[data-unit="'+id+'"] .meter').getAttribute('value'));
+ const target=()=>p.locator('[data-forecast="buril"]').textContent();
+ const claim=p.locator('[data-sorting-claim]');
+ assert.match(await target(),below?/Bruma.*16/:/Ascua.*16/);
+ assert.equal(await p.locator('[data-unit="coal"].'+(below?'near-right':'near-left')).count(),1);
+ assert.equal(await hp('coal'),36);assert.equal(await hp('mist'),44);
+ await order(p,'cut',1);await order(p,'anchor',1);await commit(p);
+ await order(p,'cut',1);await order(p,'ward');await commit(p);
+ assert.equal(await step(),'3');assert.ok(await key.isEnabled());
+ await order(p,'catch-cart');await order(p,'mend',1);
+ assert.equal(await claim.getAttribute('data-sorting-claim'),below?'down':'safe');
+ assert.match(await target(),below?/Ascua cae.*20/:/Bruma.*22/);
+ await aboveFold(p,'[data-commit]');
+ if(process.env.QA_OUT)await p.screenshot({path:path.join(process.env.QA_OUT,'sorting-cross-risk-'+side+'.png')});
+ await commit(p);
+ if(below){
+  await touch(p,'[data-go="sorting-end"]');
+  assert.match(await p.locator('h1').textContent(),/La carga se va/);
+  await touch(p,'[data-go="sorting-retry"]');
+  assert.equal(await step(),'1');assert.equal(await hp('coal'),36);assert.equal(await hp('mist'),44);
+  assert.match(await target(),/Bruma.*16/);
+  await order(p,'cut',1);await order(p,'ward');await commit(p);
+  await order(p,'cut',1);await order(p,'anchor',0);await commit(p);
+  await order(p,'guard');await order(p,'catch-cart');
+  assert.equal(await claim.getAttribute('data-sorting-claim'),'safe');
+  await aboveFold(p,'[data-commit]');
+  if(process.env.QA_OUT)await p.screenshot({path:path.join(process.env.QA_OUT,'sorting-bajo-bruma.png')});
+  await commit(p);
+ }
+ assert.deepEqual([await hp('coal'),await hp('mist')],below?[19,20]:[12,20]);
+ console.log('PASS Sorting approach cross-plan',side);
 }
 async function lastLoad(p,choice,letGo){
  const start='[data-go="last-load"]', action=id=>'[data-load-action="'+id+'"]';

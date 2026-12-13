@@ -1007,3 +1007,46 @@ test('Ascua may intercept one aimed hit for Bruma at a cost without redirecting 
   assert.equal(game.chainState(station),'freed');
   assert.deepEqual(station.allies.map(x=>x.hp),[11,34]);
 });
+
+test('Bajo and Grúa shift single-target sorting blows and reward different crane-side operators', () => {
+  const H=game.harbor, o=(id,target)=>({id,target});
+  function arrive(side){
+    const s=H.start('released');
+    if(side==='bajo') {
+      assert.ok(H.play(s,'rope')); assert.ok(H.play(s,'move','bajo'));
+    } else {
+      assert.ok(H.play(s,'move','escollera')); assert.ok(H.play(s,'move','grua'));
+    }
+    assert.ok(H.play(s,'move','gancho'));
+    assert.equal(s.approach,side);
+    return game.startSorting(s.found,s.approach);
+  }
+  const plans={
+    grua:[[o('cut',1),o('anchor',1)],[o('cut',1),o('ward')],[o('catch-cart'),o('mend',1)]],
+    bajo:[[o('cut',1),o('ward')],[o('cut',1),o('anchor',0)],[o('guard'),o('catch-cart')]]
+  };
+  for(const [side,strategy,result,hp,claim] of [
+    ['grua','grua','sorting',[12,20],'safe'],['bajo','grua','missed',[0,34],'down'],
+    ['bajo','bajo','sorting',[19,20],'safe'],['grua','bajo','sorting',[12,15],'safe']
+  ]){
+    const s=arrive(side), base=game.startSorting('hook');
+    assert.deepEqual(s.allies,base.allies); assert.deepEqual(s.foes,base.foes);
+    for(const [i,pair] of plans[strategy].entries()){
+      if(i===2)assert.equal(game.forecast(s,pair).claim,claim);
+      assert.ok(game.play(s,pair));
+    }
+    assert.equal(game.result(s),result);
+    assert.deepEqual(s.allies.map(x=>x.hp),hp);
+    assert.ok(game.up(s.foes[0]));
+  }
+  const left=arrive('bajo'), right=arrive('grua');
+  for(const turn of [1,2,3]){
+    left.turn=right.turn=turn;
+    assert.deepEqual(game.intentions(left),game.intentions(right).map(hit=>({
+      ...hit,targets:hit.targets.length===1?[1-hit.targets[0]]:hit.targets
+    })));
+  }
+  const order=game.startSorting('order','bajo');
+  assert.deepEqual(order,game.startSorting('order'));
+  assert.equal(game.sortingWindows.order,2);
+});

@@ -443,6 +443,7 @@
       header('CAPÍTULO 03 / '+(s.source==='kept'?'PLACA 09':'MARCA 02'),'Dársena de arrastre',true)+
       '<div class="harbor-map" role="group" aria-label="Plano de la dársena">'+svg('drag-dock','harbor-drawing')+cells+
         (s.rope==='spent'?'<svg class="harbor-mooring" viewBox="0 0 300 210" aria-hidden="true"><path d="M106 115q34 24 92 42" stroke="#f1ca8a" stroke-width="2.4" fill="none"/></svg>':'')+'</div>'+
+      (s.source==='released'&&!s.found?'<p class="harbor-status" data-harbor-approaches><b>Buril en Bifurcación:</b> Bajo con cabo → Ascua · Grúa → Bruma.</p>':'')+
       (inventory||'<p class="harbor-status" data-harbor-status role="status">'+(s.cue||(s.source==='kept'?'Busca el torno marcado con tu placa.':'Sigue la marca hasta el gancho.'))+'</p>')+
       (s.rope==='none'?'':'<div class="harbor-line">'+
         '<span class="harbor-token"><i aria-hidden="true">'+(s.rope==='spent'?'×':'⌁')+'</i> '+lineText[s.rope]+'</span>'+
@@ -540,13 +541,13 @@
     const selectedSkill=G.skills[pending];
     const arenaTarget=(i,ally)=>!showing&&selectedSkill?.target&&pending!=='escort'&&pending!=='winch'&&
       !!selectedSkill.ally===ally&&G.can(game,actor,pending,i)?i:null;
-    const turn=String(game.turn).padStart(2,'0');
+    const turn=String(game.turn).padStart(2,'0'), fromBajo=sorting&&game.approach==='bajo';
     const review=game.log.length?'<details class="turn-review" data-turn-review><summary data-review-turn aria-label="Ver resultado del turno '+(game.turn-1)+'"><span>Ver turno</span></summary>'+
       '<div class="turn-review-panel"><b>Turno '+String(game.turn-1).padStart(2,'0')+'</b>'+
       '<ol data-review-events>'+game.log.map(line=>'<li>'+line+'</li>').join('')+'</ol></div></details>':'';
     host.innerHTML='<section class="combat'+(sorting?' sorting-combat':pier?' pier-combat':shore?' shore-combat':bank?' bank-combat':' station-combat')+'"'+
       (practice?' data-practice-result="'+(outcome||'')+'"':'')+'><header class="encounter"><div><p class="eyebrow">'+
-      (practice?'ENSAYO / 1 TURNO':sorting?'CAPÍTULO 03 / VÍA 06':pier?'TURNO '+turn+' / '+objective:shore?'CAPÍTULO 02 / COSTA':bank?'CAPÍTULO 02 / RETIRADA':
+      (practice?'ENSAYO / 1 TURNO':sorting?(game.approach?'VÍA 06 / '+(fromBajo?'BAJO':'GRÚA'):'CAPÍTULO 03 / VÍA 06'):pier?'TURNO '+turn+' / '+objective:shore?'CAPÍTULO 02 / COSTA':bank?'CAPÍTULO 02 / RETIRADA':
         scouting?routeName+' / TURNO '+turn:'EST. 07 / '+routeName)+'</p><h1>'+(practice?'Rescate':sorting?'Apartadero 06':pier?'Muelle 04':shore?(game.route==='east'?'Rompiente Este':'Costa baja'):bank?'Ribera':'Vía de carga')+'</h1></div>'+
       (pier?'<span class="turn crane" data-grua aria-label="Progreso de la grúa">Grúa <b>'+game.progress+' / '+G.craneGoal+'</b></span>':
         sorting?'<span class="sorting-step" data-sorting-step="'+cartStep+'"><b>'+['Entrada','Sello','Bifurcación','Salida'][cartStep-1]+'</b>'+
@@ -558,7 +559,7 @@
         (sorting&&cartStep<4?'<svg class="sorting-cart" data-cart-step="'+cartStep+'" viewBox="0 0 42 21" aria-hidden="true"><path d="M3 3h36l-4 12H7zM0 16h42"/><circle cx="11" cy="17" r="3"/><circle cx="31" cy="17" r="3"/></svg>':'')+
         '<span class="field-mark">'+(sorting?'APARTADERO / VÍA 06':pier?'GRÚA 6 / REMOLCADOR':shore?'BAJAMAR':bank?'EMBARCADERO / ESCALERA':'P-03 / 07')+'</span>'+chainLink(chain)+position(game.foes[0],'far-left','',arenaTarget(0,false))+
         position(game.foes[1],'far-right',chain?chainBadge(chain,chainPlan):'',arenaTarget(1,false))+
-        position(game.allies[0],'near-left','',arenaTarget(0,true))+position(game.allies[1],'near-right','',arenaTarget(1,true))+
+        position(game.allies[0],fromBajo?'near-right':'near-left','',arenaTarget(0,true))+position(game.allies[1],fromBajo?'near-left':'near-right','',arenaTarget(1,true))+
       '</div>'+
       '<div class="forecast" aria-label="Intenciones enemigas">'+(forecast.length?forecast.map(e=>{
         const target=e.targets.map(i=>names(game.allies[i])).join(' + ');
@@ -890,7 +891,7 @@
       redrawFocus(departure.harbor.found?'.harbor h1':d.harborLine?'[data-harbor-line]':'[data-harbor-cell]:not([disabled])',keyboard);
     }
     else if(departure?.harbor?.found&&(d.go==='sorting'&&phase==='harbor'||d.go==='sorting-retry'&&phase==='sorting-end'&&G.result(game)!=='sorting')){
-      game=G.startSorting(departure.harbor.found);
+      game=G.startSorting(departure.harbor.found,departure.harbor.approach);
       phase='battle'; actor=0; pending=''; plan=[null,null]; lastEvents=[];
       enterBattleFocus(keyboard);
     }
