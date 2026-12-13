@@ -251,19 +251,32 @@ test('East needs the reply and one tactical echo redirects the actual attack', (
   assert.equal(gone.allies[0].hp,20);
 });
 
-test('the boat route remains viable without radio and its amarre blocks only the first attack', () => {
-  assert.equal(typeof game.startBreakwater,'function');
-  const s=game.startBreakwater('boat',false), moor={id:'moor'}, strike={id:'anchor',target:1};
-  assert.equal(game.can(s,0,'echo',0),false);
-  assert.equal(game.play(s,[moor,moor]),false);
-  const forecast=game.preview(s,[moor,strike]);
-  assert.equal(forecast[0].interrupted,'moor');
-  assert.notEqual(forecast[1].interrupted,'moor');
-  assert.ok(game.play(s,[moor,strike]));
-  assert.deepEqual(s.allies.map(x=>x.hp),[36,32]);
-  assert.equal(game.can(s,1,'moor'),false);
-  assert.ok(game.play(s,[{id:'cut',target:1},strike]));
-  for(let i=0;i<2;i++) assert.ok(game.play(s,[{id:'cut',target:0},{id:'anchor',target:0}]));
+test('the boat can shelter either ally, but not both; waiting can stop two attacks on the same ally', () => {
+  const B=()=>game.startBreakwater('boat',false);
+  const a={id:'anchor',target:1}, t={id:'cut',target:1};
+  const cover=(target)=>({id:'moor',target});
+  const first=B();
+  assert.equal(game.can(first,0,'echo',0),false);
+  assert.equal(game.can(first,0,'moor'),false,'Choose who takes shelter');
+  assert.equal(game.play(first,[cover(0),cover(1)]),false);
+  for(const [target,hp] of [[0,[36,32]],[1,[20,44]]]){
+    const s=B();
+    assert.ok(game.play(s,[cover(target),a]));
+    assert.deepEqual(s.allies.map(x=>x.hp),hp);
+    assert.equal(game.can(s,1,'moor',target),false);
+  }
+  const s=B();
+  assert.ok(game.play(s,[t,a]));
+  assert.deepEqual(s.allies.map(x=>x.hp),[20,32]);
+  const plan=[cover(0),{id:'anchor',target:0}];
+  const before=JSON.stringify(s);
+  const f=game.preview(s,plan);
+  assert.equal(JSON.stringify(s),before);
+  assert.deepEqual(f.map(e=>[e.sheltered,e.hits]),[[0,[{target:1,loss:10}]],[0,[]]]);
+  assert.ok(game.play(s,plan));
+  assert.deepEqual(s.allies.map(x=>x.hp),[20,22]);
+  assert.ok(game.play(s,[t,plan[1]]));
+  assert.ok(game.play(s,[{id:'cut',target:0},plan[1]]));
   assert.equal(game.result(s),'shore');
 });
 

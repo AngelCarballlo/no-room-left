@@ -86,17 +86,35 @@ async function breakwater(p,reply,rescued){
   assert.match(await p.locator('.encounter h1').textContent(),reply?/Rompiente Este/:/Costa baja/);
   for(const id of ['crusher','trawl']) assert.ok(await p.locator('[data-unit="'+id+'"] img').evaluate(async img=>{await img.decode();return img.naturalWidth>0;}));
   await aboveFold(p,'[data-commit]');
-  if(reply) await order(p,'echo',0); else await order(p,'moor');
-  assert.ok(await p.locator('[data-skill="'+(reply?'echo':'moor')+'"]').isDisabled());
-  assert.match(await p.locator('[data-forecast="crusher"]').textContent(),reply?/Rebota.*Rastra.*16/:/Barca cubre el golpe/);
-  await order(p,'anchor',1); await commit(p);
-  assert.equal(await p.locator('[data-unit="trawl"] .meter').getAttribute('value'),reply?'1':'17');
-  assert.equal(await p.locator('[data-unit="coal"] .meter').getAttribute('value'),'36');
-  assert.equal(await p.locator('[data-unit="mist"] .meter').getAttribute('value'),'32');
-  assert.ok(await p.locator('[data-skill="'+(reply?'echo':'moor')+'"]').isDisabled(),'The once-per-fight tactic is spent after executing.');
+  if(reply){
+    await order(p,'echo',0);
+    assert.ok(await p.locator('[data-skill="echo"]').isDisabled());
+    assert.match(await p.locator('[data-forecast="crusher"]').textContent(),/Rebota.*Rastra.*16/);
+    await order(p,'anchor',1); await commit(p);
+    assert.equal(await p.locator('[data-unit="trawl"] .meter').getAttribute('value'),'1');
+    assert.equal(await p.locator('[data-unit="coal"] .meter').getAttribute('value'),'36');
+    assert.equal(await p.locator('[data-unit="mist"] .meter').getAttribute('value'),'32');
+    assert.ok(await p.locator('[data-skill="echo"]').isDisabled());
+    await order(p,'cut',0); await order(p,'anchor',1); await commit(p);
+  }else{
+    await order(p,'cut',1); await order(p,'anchor',1); await commit(p);
+    await action(p,'moor');
+    assert.ok(await p.locator('.battle-message').evaluate(el=>getComputedStyle(el).textOverflow==='ellipsis'&&el.scrollHeight<=el.clientHeight),'Compact shore result must not slice its second line.');
+    assert.equal(await p.locator('[data-target]').count(),2,'Choose which ally shelters aboard.');
+    await aboveFold(p,'[data-target="1"]');
+    await target(p,0);
+    assert.match(await p.locator('[data-forecast="crusher"]').textContent(),/Ascua a cubierto.*Bruma.*10/);
+    assert.match(await p.locator('[data-forecast="trawl"]').textContent(),/Ascua a cubierto/);
+    await order(p,'anchor',0);
+    if(process.env.QA_OUT) await p.screenshot({path:path.join(process.env.QA_OUT,'shore-boat-brace.png')});
+    await aboveFold(p,'[data-commit]'); await commit(p);
+    assert.equal(await p.locator('[data-unit="coal"] .meter').getAttribute('value'),'20');
+    assert.equal(await p.locator('[data-unit="mist"] .meter').getAttribute('value'),'22');
+    assert.ok(await p.locator('[data-skill="moor"]').isDisabled());
+    await order(p,'cut',1); await order(p,'anchor',0); await commit(p);
+  }
   if(process.env.QA_OUT) await p.screenshot({path:path.join(process.env.QA_OUT,'shore-'+(reply?'east':'boat')+'.png')});
-  await order(p,'cut',reply?0:1); await order(p,'anchor',1); await commit(p);
-  for(let i=0;i<(reply?1:2);i++){await order(p,'cut',0); await order(p,'anchor',0); await commit(p);}
+  await order(p,'cut',0); await order(p,'anchor',0); await commit(p);
   await touch(p,'[data-go="shore-end"]');
   assert.match(await p.locator('[data-shore-end]').textContent(),/Carrete/);
   await spool(p,reply,rescued);

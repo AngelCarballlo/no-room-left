@@ -328,6 +328,7 @@ blockquote{border-left:2px solid #d0a876;color:#d7d4be;margin:.88rem 0 1.15rem;p
 }
 .figurine[data-unit=captive] .unit-tag{min-width:86px}
 @media(max-width:365px){
+ .shore-combat .battle-message.has-result,
  .station-combat .battle-message.has-result{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 }
 .cross-cargo{position:absolute;right:4%;bottom:8%;color:#e6d0a4;background:#1a302fe8;border:1px solid #aa946e;padding:3px 4px;font:700 .62rem ui-monospace,monospace}

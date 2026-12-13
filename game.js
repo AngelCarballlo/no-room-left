@@ -230,7 +230,7 @@
       header('CAPÍTULO 02 / BAJAMAR','Rumbo al carrete')+
       '<p class="lede">La barca ha visto un carrete entre dos criaturas.</p><div class="shore-routes">'+
       (heard?'<button data-shore="east"><b>Rompiente Este</b><small>La señal revela el eco de la roca. Rebota un golpe.</small></button>':'')+
-      '<button data-shore="boat"><b>Seguir la barca</b><small>El amarre cubre el primer golpe.</small></button></div>'+chapterReturn+'</article></section>';
+      '<button data-shore="boat"><b>Seguir la barca</b><small>La barca resguarda a un aliado un turno.</small></button></div>'+chapterReturn+'</article></section>';
   }
   function shoreEnd(){
     if(G.result(game)==='shore'){spool();return;}
@@ -294,9 +294,11 @@
         const target=e.targets.map(i=>names(game.allies[i])).join(' + ');
         let danger=target+' <i>−'+e.power+'</i>';
         if(e.redirected) danger='<strong class="averted">Rebota → '+names(game.foes[e.redirected.foe])+' −'+e.redirected.loss+'</strong>';
-        else if(e.interrupted) danger='<strong class="averted">'+(e.interrupted==='freed'?'Liberar evita el ataque':e.interrupted==='moor'?'Barca cubre el golpe':'Ataque interrumpido')+'</strong>';
-        else if(e.hits && (e.hits.length!==e.targets.length || e.hits.some(h=>h.loss!==e.power))){
-          danger=e.hits.length?e.hits.map(h=>names(game.allies[h.target])+' <i>−'+h.loss+'</i>').join(' · '):'Sin blanco';
+        else if(e.interrupted) danger='<strong class="averted">'+(e.interrupted==='freed'?'Liberar evita el ataque':'Ataque interrumpido')+'</strong>';
+        else if(e.sheltered!=null || e.hits && (e.hits.length!==e.targets.length || e.hits.some(h=>h.loss!==e.power))){
+          const hits=e.hits.map(h=>names(game.allies[h.target])+' <i>−'+h.loss+'</i>');
+          if(e.sheltered!=null) hits.unshift('<strong class="averted">'+names(game.allies[e.sheltered])+' a cubierto</strong>');
+          danger=hits.join(' · ')||'Sin blanco';
         }
         return '<div data-forecast="'+game.foes[e.foe].id+'"><span>'+names(game.foes[e.foe])+' · '+e.title+'</span><b>'+danger+'</b></div>';
       }).join(''):'<div><b>'+(pier&&!ended?'Sin ataques enemigos':'Fin del combate')+'</b></div>')+'</div>'+
@@ -305,7 +307,7 @@
       (ended?'<div class="panel finale"><button class="primary" data-go="'+battleExit()+'">Continuar <span>→</span></button></div>':
         '<div class="panel orders"><div class="team">'+game.allies.map((u,i)=>
           '<button data-actor="'+i+'" aria-pressed="'+(actor===i)+'" '+(!alive(u)||showing?'disabled':'')+'><span>'+svg(u.id)+'<b>'+names(u)+'</b></span>'+
-          '<small>'+(alive(u)?(plan[i]?(plan[i].id==='winch'&&plan[i].target===1?'Giro con Lumbre':G.skills[plan[i].id].name):u.focus+' pulso'+(u.focus===1?'':'s')):'Fuera de combate')+'</small></button>'
+          '<small>'+(alive(u)?(plan[i]?(plan[i].id==='winch'&&plan[i].target===1?'Giro con Lumbre':plan[i].id==='moor'?'Amarre: '+names(game.allies[plan[i].target]):G.skills[plan[i].id].name):u.focus+' pulso'+(u.focus===1?'':'s')):'Fuera de combate')+'</small></button>'
         ).join('')+'</div>'+
         (pending?targetOptions():actionOptions(person))+
         '<button class="commit primary" data-commit="1" '+(planned!==required||showing||pending?'disabled':'')+'>'+(showing?'En curso…':'Ejecutar turno')+
@@ -325,7 +327,7 @@
     if(pending==='winch')return '<div class="target-line"><b>Girar grúa</b><button class="quiet" data-back="1">Cambiar</button></div><div class="targets">'+
       '<button data-target="0">'+svg(game.allies[actor].id)+'<span><b>Girar solo</b><small>Guarda el relevo</small></span></button>'+
       '<button data-target="1">'+svg('captive')+'<span><b>Con Lumbre</b><small>Sostiene si caes</small></span></button></div>';
-    const k=G.skills[pending], list=k.kind==='heal'?game.allies:game.foes;
+    const k=G.skills[pending], list=k.ally?game.allies:game.foes;
     return '<div class="target-line"><b>'+k.name+'</b><button class="quiet" data-back="1">Cambiar</button></div><div class="targets">'+list.map((u,i)=>
       '<button data-target="'+i+'" '+(!G.can(game,actor,pending,i)?'disabled':'')+'>'+svg(u.id)+'<span><b>'+names(u)+'</b><small>'+u.hp+' / '+u.max+' PV</small></span></button>'
     ).join('')+'</div>';

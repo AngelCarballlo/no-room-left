@@ -18,12 +18,12 @@
     storm:{name:'Abanico', help:'11 daño por rival', cost:2, kind:'attack', power:11},
     ground:{name:'Poner a tierra', help:'Turno 1 · sin herir', cost:3, kind:'ground'},
     echo:{name:'Eco cruzado', help:'Rebota al otro rival', target:true, cost:0, kind:'tactic'},
-    moor:{name:'Amarrar barca', help:'Frena el primer golpe', cost:0, kind:'tactic'},
+    moor:{name:'Amarrar barca', help:'Un aliado · todo el turno', target:true, ally:true, cost:0, kind:'tactic'},
     winch:{name:'Girar grúa', help:'Cuenta si sobrevives', cost:0, kind:'winch'},
     guard:{name:'Cubrirse', help:'Reduce daño recibido', cost:0, kind:'guard'},
     unhook:{name:'Liberar', help:'Lumbre: '+releaseAt+' PV o menos', target:true, cost:1, kind:'rescue'},
     anchor:{name:'Golpe de marea', help:'11 daño · un blanco', target:true, cost:0, kind:'attack', power:11},
-    mend:{name:'Restituir', help:'+14 PV a un aliado', target:true, cost:2, kind:'heal', power:14},
+    mend:{name:'Restituir', help:'+14 PV a un aliado', target:true, ally:true, cost:2, kind:'heal', power:14},
     ward:{name:'Dar cobertura', help:'Protege a los dos', cost:2, kind:'ward'}
   };
   const shared=id=>id==='winch'||skills[id]?.kind==='tactic';
@@ -90,7 +90,7 @@
     if(id==='winch') return target==null||target===0||target===1&&s.relevo;
     if(k.kind==='rescue') return target===1&&chainState(s)==='loose';
     if(!k.target) return true;
-    return up((k.kind==='heal'?s.allies:s.foes)[target]);
+    return up((k.ally?s.allies:s.foes)[target]);
   }
   function play(s,plan){
     if(result(s)!==null||!Array.isArray(plan)||plan.length!==2) return false;
@@ -123,7 +123,7 @@
     }
     const queue=plan.map((p,i)=>p?{...p,i}:null).filter(Boolean);
     const priority={ward:0,guard:0,heal:1,ground:1,rescue:2,tactic:2,attack:3,winch:4};
-    let echo=-1, moored=false;
+    let echo=-1, sheltered=-1;
     queue.sort((a,b)=>priority[skills[a.id].kind]-priority[skills[b.id].kind]);
     for(const {id,target,i} of queue){
       const actor=s.allies[i], k=skills[id];
@@ -145,8 +145,14 @@
         events.push({actor:actor.id,target:'captive',kind:'rescue'});
       } else if(k.kind==='tactic'&&!s.used){
         s.used=true;
-        if(id==='echo') echo=target; else moored=true;
-        notes.push(name(actor)+' · '+k.name);
+        if(id==='echo'){
+          echo=target;
+          notes.push(name(actor)+' · '+k.name);
+        } else {
+          sheltered=target;
+          notes.push(name(s.allies[target])+' se resguarda en la barca');
+          events.push({actor:actor.id,target:s.allies[target].id,kind:'guard'});
+        }
       } else if(k.kind==='attack'){
         const targets=k.target?[s.foes[target]]:s.foes;
         for(const victim of targets) impact(actor,victim,'attack',k.power,true);
@@ -158,9 +164,6 @@
       const projected={...command,hits,interrupted:up(enemy)?null:enemy.state};
       threatened.push(projected);
       if(!up(enemy)) continue;
-      if(moored){
-        moored=false; projected.interrupted='moor'; notes.push('La barca tomó el golpe'); continue;
-      }
       if(echo===command.foe){
         const other=1-echo, decoy=s.foes[other];
         if(up(decoy)){
@@ -170,6 +173,7 @@
         }
       }
       for(const i of command.targets) {
+        if(i===sheltered){projected.sheltered=i; continue;}
         const damage=guard[i]?Math.ceil(command.power*.43):command.power;
         const loss=up(s.allies[i])?Math.min(s.allies[i].hp,damage):0;
         if(!loss) continue;
