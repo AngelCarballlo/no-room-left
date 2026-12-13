@@ -980,6 +980,43 @@ async function evacuate(p,rescued,side,guide){
   if(process.env.QA_OUT) await p.screenshot({path:path.join(process.env.QA_OUT,'evac-end-'+side+'.png')});
   await cross(p,side,side==='customs',rescued);
 }
+
+async function freightRotate(p,healthy,decoy){
+  if(healthy)await rescueGrounded(p); else await rescue(p);
+  for(const s of ['[data-go="ending"]','[data-destination="train"]','[data-work="train"]','[data-go="freight"]','[data-read-knocks]','[data-knock="short"]'])await touch(p,s);
+  const landscape={width:568,height:320},portrait={width:320,height:568};
+  await p.setViewportSize(landscape);
+  const long='[data-knock="long"]'; await p.locator(long).evaluate(el=>el.scrollIntoView({block:"end"}));
+  const tap=async selector=>{
+    const r=await p.locator(selector).boundingBox();
+    console.log(selector,r,'viewport',p.viewportSize());
+    assert.ok(r.y>=0&&r.y+r.height<=p.viewportSize().height+1,selector+' not completely visible');
+    await p.touchscreen.tap(r.x+r.width/2,r.y+r.height/2);
+  };
+  await tap(long);
+  assert.equal(await p.locator('[data-cargo]').count(),1);
+  if(process.env.QA_OUT)await p.screenshot({path:path.join(process.env.QA_OUT,'postigo-unlocked-'+(healthy?'well':'hurt')+'.png')});
+  const options=healthy?['[data-go="pier"]','[data-go="pier-decoy"]']:['[data-go="pier"]'];
+  for(const s of options){
+    const r=await p.locator(s).boundingBox();
+    console.log('After second knock',s,r);
+    assert.ok(r.y>=0&&r.y+r.height<=landscape.height+1,s+' is behind the landscape fold after opening the postigo');
+  }
+  if(healthy&&!decoy){
+    assert.equal(await p.locator('[data-go="pier"]').evaluate(el=>el===document.activeElement),true);
+    await p.keyboard.press('Enter');
+  }else await tap('[data-go="'+(decoy?'pier-decoy':'pier')+'"]');
+  await p.setViewportSize(portrait);
+  assert.match(await p.locator('h1').textContent(),/Muelle 04/);
+  const forecast=await p.locator('[data-forecast="lantern"]').textContent();
+  if(decoy)assert.match(forecast,/Lumbre desvía el haz/);
+  await action(p,'winch');
+  assert.equal(await p.locator('[data-target="1"]').count(),healthy&&!decoy?1:0);
+  if(healthy&&!decoy) await target(p,0);
+  await order(p,'ward'); await commit(p);
+  assert.equal(await p.locator('[data-grua] b').textContent(),'1 / 3');
+  assert.equal(await p.locator('[data-unit="mist"] .meter').getAttribute('value'),decoy?'44':'37');
+}
 async function ending(p,expected,route,rescued=false,pierPlan='protect',exit=rescued?'canal':'customs',guide) {
   await touch(p,'[data-go="ending"]');
   assert.match(await p.locator('.epilogue h1').textContent(),expected);
@@ -1826,6 +1863,7 @@ async function chainFromFirstOrders(p,route){
     await cabinPage.reload(); await firstKnockdown(cabinPage,true);
     await cabinPage.reload(); await stationRematch(cabinPage,'signal',false);
     await cabinPage.reload(); await stationRematch(cabinPage,'drain',true);
+    await cabinPage.reload(); await freightRotate(cabinPage,true,true);
     await cabinPage.reload(); await rescueGrounded(cabinPage);
     process.env.QA_BOX='keep';
     await ending(cabinPage,/Dos golpes/,'train',true,'handoff');

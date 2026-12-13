@@ -917,6 +917,7 @@
       note(d.knock==='short'?168:154,0,'triangle',d.knock==='short'?.09:.24);
       if(open) note(260,.16,'triangle',.28);
       redrawFocus(open?'[data-go="pier"]':'[data-knock="'+d.knock+'"]');
+      if(open)host.querySelector('.pier-approaches,[data-go="pier"]').scrollIntoView({block:'nearest'});
     }
     else if(d.clue) { seenClue=!seenClue; note(208); drawKeyboardFocus('[data-clue]',keyboard); }
     else if(d.route) startStation(d.route,keyboard);
