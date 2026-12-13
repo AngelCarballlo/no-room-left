@@ -450,10 +450,12 @@ async function tidalPost(p,rescued,guide,catchFirst=false,cargo=false){
     await touch(p,tile(4)); await touch(p,tile(1));
   }else   if(guide==='coal'){
     assert.ok(await p.locator(talent).isDisabled());
-    await touch(p,tile(7)); await touch(p,tile(8));
+    await touch(p,tile(7)); await touch(p,tile(4));
     assert.ok(await p.locator(tile(5)).isDisabled());
+    assert.match(await p.locator(talent).textContent(),/^Cortar reja$/);
     await touch(p,talent);
     assert.equal(await player(),'5');
+    assert.notEqual(await light(),'2','The cut from the Patio does not alter the focus.');
     assert.equal(await p.locator('[data-watch-cell="5"]').getAttribute('data-gate'),'open');
   }else if(guide==='captive'){
     await touch(p,talent);

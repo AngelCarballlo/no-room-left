@@ -260,10 +260,11 @@
     const beam=[4,7,1];
     const roster=rescued=>rescued?['coal','mist','captive']:['coal','mist'];
     const adjacent=(a,b)=>Math.abs(a%3-b%3)+Math.abs(Math.floor(a/3)-Math.floor(b/3))===1;
-    const light=s=>beam[s.turn%beam.length];
+    const light=s=>s.archiveSweep?2:beam[s.turn%beam.length];
+    const noisyCut=s=>s.guide==='coal'&&s.at===8&&can(s,'talent');
     function start(guide,rescued,tarp=false){
       if(!roster(rescued).includes(guide)) throw Error('Guía no disponible');
-      return {guide, at:6, turn:0, gate:false, shroud:false, tarp, spent:false, caught:false, done:false, cue:''};
+      return {guide, at:6, turn:0, gate:false, shroud:false, tarp, spent:false, caught:false, done:false, cue:'', archiveSweep:false};
     }
     function can(s,kind,target){
       if(s.caught||s.done)return false;
@@ -276,11 +277,12 @@
     }
     function play(s,kind,target){
       if(!can(s,kind,target))return false;
+      const rings=kind==='talent'&&noisyCut(s);
       s.cue='';
       if(kind==='talent'){
         s.spent=true;
         if(s.guide==='mist'){s.shroud=true;s.cue='Bruma cubre el siguiente paso.';return true;}
-        if(s.guide==='coal'){s.gate=true;s.at=5;s.cue='Ascua abre la reja.';}
+        if(s.guide==='coal'){s.gate=true;s.at=5;s.cue=rings?'El hierro suena al cortar.':'Ascua abre la reja.';}
         else {s.at=0;s.cue='Lumbre te guía por el desagüe.';}
       } else if(kind==='tile'){
         s.at=target;
@@ -293,10 +295,11 @@
       }
       if(kind==='tile')s.shroud=false;
       s.turn++;
+      s.archiveSweep=rings;
       s.done=!s.caught&&s.at===2;
       return true;
     }
-    return {start,roster,light,can,play};
+    return {start,roster,light,noisyCut,can,play};
   })();
   const beacon=(()=>{
     const supply=[2,1], goal=3;

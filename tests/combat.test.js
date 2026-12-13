@@ -167,7 +167,7 @@ test('the tidal post telegraphs the next beam and each companion opens a differe
   assert.equal(coal.turn,0);
   assert.equal(watch.play(coal,'talent'),false);
   assert.ok(watch.play(coal,'tile',7));
-  assert.ok(watch.play(coal,'tile',8));
+  assert.ok(watch.play(coal,'tile',4));
   assert.ok(watch.play(coal,'talent'));
   assert.equal(coal.at,5);
   assert.equal(coal.gate,true);
@@ -671,4 +671,29 @@ test('healthy Lumbre can draw Farol away instead of staying for a reserve pull',
   assert.ok(game.play(front,second));
   assert.equal(game.result(front),'escaped');
   for(const rescued of [false,true]) assert.equal(game.preview(B(rescued,false,true),first)[1].interrupted,null);
+});
+
+test('the iron run from Cobertizo lights Archivo once after Ascua cuts, while the central approach stays quiet', () => {
+  const B=game.lookout;
+  const get=(moves,s=B.start('coal',false))=>{
+    for(const i of moves)assert.ok(i==null?B.play(s,'wait'):B.play(s,'tile',i));
+    return s;
+  };
+  const south=get([7,8]);
+  const centre=get([7,4]);
+  for(const s of [south,centre]) assert.ok(B.play(s,'talent'));
+  assert.equal(south.at,5); assert.equal(centre.at,5);
+  assert.equal(B.light(south),2);
+  assert.equal(B.light(centre),4);
+  assert.ok(B.play(south,'tile',2)); assert.equal(south.caught,true); assert.equal(south.done,false);
+  assert.ok(B.play(centre,'tile',2)); assert.equal(centre.done,true);
+
+  const ramp=get([null,null,7]);
+  assert.equal(B.light(ramp),4,'The central approach is exposed at this moment.');
+  const exposed=structuredClone(ramp);
+  assert.ok(B.play(exposed,'tile',4)); assert.equal(exposed.caught,true);
+  get([8],ramp); assert.equal(ramp.caught,false,'The offset route still has a use if the centre is under the focus.');
+  assert.ok(B.play(ramp,'talent')); assert.equal(B.light(ramp),2);
+  assert.ok(B.play(ramp,'wait')); assert.equal(B.light(ramp),4);
+  assert.ok(B.play(ramp,'tile',2)); assert.equal(ramp.done,true);
 });
