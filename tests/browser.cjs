@@ -1317,6 +1317,101 @@ async function decisiveTouch(p){
   console.log('PASS normal-motion decisive touch: first trusted tap at '+Math.round(next.stamp-turn.stamp)+' ms advances and retains next-scene selection/focus after the 470 ms timeout.');
 }
 
+async function protectHeader(p){
+ const home='.mast #game-home', gate='[data-go="yard"]', clue='[data-clue]';
+ const button=p.locator(home);
+ const restart=p.getByRole('dialog',{name:'¿Volver a la estación?'});
+ const cancel=p.getByRole('button',{name:'Seguir jugando'});
+ const original=p.url();
+ assert.equal(await button.count(),1);
+ const homeBox=await button.boundingBox();
+ assert.ok(homeBox.height>=44&&homeBox.y>=0&&homeBox.y+homeBox.height<=45);
+ await p.keyboard.press('Tab');
+ assert.equal(await button.evaluate(el=>el===document.activeElement&&el.matches(':focus-visible')),true);
+ assert.equal(await button.evaluate(el=>getComputedStyle(el).outlineOffset),'-2px');
+ await p.keyboard.press('Enter');
+ assert.equal(await restart.count(),0);
+ await button.tap();
+ assert.equal(p.url(),original);
+ assert.equal(await restart.count(),0,'No progress to lose from the title.');
+ await touch(p,gate); await button.tap();
+ assert.equal(await restart.count(),0,'An unread yard can be left without a confirmation.');
+ assert.equal(await p.locator(gate).count(),1);
+ await touch(p,gate);await touch(p,clue);
+ const clueOpen=await p.locator(clue).getAttribute('aria-pressed');
+ assert.equal(clueOpen,'true');
+ await button.tap();
+ assert.equal(await restart.count(),1);
+ assert.equal(await cancel.evaluate(el=>el===document.activeElement),true);
+ await p.keyboard.press('Escape');
+ assert.equal(await restart.count(),0);
+ assert.equal(await button.evaluate(el=>el===document.activeElement),true);
+ assert.equal(await p.locator(clue).getAttribute('aria-pressed'),clueOpen);
+ await touch(p,'[data-route="drain"]');await order(p,'cut',1);await action(p,'anchor');
+ assert.equal(await p.locator('[data-target]').count(),2);
+ const queued=p.locator('[data-actor="0"] small');
+ assert.match(await queued.textContent(),/Tajo/);
+ await button.tap();
+ assert.equal(await restart.count(),1);
+ if(process.env.QA_OUT)await p.screenshot({path:path.join(process.env.QA_OUT,'mast-confirm-320.png')});
+ await cancel.tap();
+ assert.equal(await restart.count(),0);
+ assert.equal(p.url(),original);
+ assert.equal(await button.evaluate(el=>el===document.activeElement),true);
+ assert.match(await queued.textContent(),/Tajo/);
+ assert.equal(await p.locator('[data-target]').count(),2);
+ await p.keyboard.press('Enter');
+ assert.equal(await restart.count(),1);
+ await p.getByRole('button',{name:'Abandonar partida'}).tap();
+ assert.equal(p.url(),original); assert.equal(await p.locator(gate).count(),1);
+ assert.equal(await p.locator(gate).evaluate(el=>el===document.activeElement),true);
+ await touch(p,gate);
+ assert.equal(await p.locator(clue).getAttribute('aria-pressed'),'false');
+ await touch(p,'[data-route="signal"]');
+ assert.equal(await p.locator('[data-target]').count(),0);
+ assert.equal(await p.locator('[data-unit="captive"] .meter').getAttribute('value'),'34');
+ assert.equal(await p.locator('[data-unit="coal"] .meter').getAttribute('value'),'36');
+ assert.ok(await p.locator('[data-commit]').isDisabled());
+ assert.doesNotMatch(await p.locator('[data-actor="0"] small').textContent(),/Tajo/);
+ console.log('PASS header safely restarts on confirmation, keeps clue/pending/queued orders on cancel',original);
+}
+
+async function restartDuringFeedback(p){
+ await intro(p,'drain');
+ await order(p,'cut',1);await order(p,'anchor',0);
+ const coords=async locator=>{
+   const box=await locator.boundingBox(); assert.ok(box);
+   return [box.x+box.width/2,box.y+box.height/2];
+ };
+ const execute=await coords(p.locator('[data-commit]')), home=await coords(p.locator('#game-home'));
+ await p.evaluate(()=>{
+   window.restartDuringActiveFeedback=[];
+   document.addEventListener('click',event=>{
+     if(event.target.closest('[data-commit],#game-home,[data-restart-confirm]')){
+       window.restartDuringActiveFeedback.push({time:performance.now(),trusted:event.isTrusted,
+         busy:document.querySelector('[data-commit]')?.textContent.includes('En curso')});
+     }
+   },true);
+ });
+ await p.touchscreen.tap(...execute);
+ await p.touchscreen.tap(...home);
+ const modal=p.getByRole('dialog',{name:'¿Volver a la estación?'});
+ assert.equal(await modal.count(),1);
+ await p.touchscreen.tap(...await coords(p.getByRole('button',{name:'Abandonar partida'})));
+ const seen=await p.evaluate(()=>window.restartDuringActiveFeedback);
+ assert.equal(seen.length,3);
+ assert.ok(seen.every(e=>e.trusted)&&seen[1].busy);
+ assert.ok(seen[2].busy&&seen[2].time-seen[0].time<470,'The actual confirmation landed inside the feedback interval.');
+ await p.waitForTimeout(540);
+ assert.equal(await p.locator('[data-go="yard"]').count(),1);
+ assert.equal(await p.locator('[data-go="yard"]').evaluate(el=>el===document.activeElement),true);
+ await intro(p,'signal');
+ assert.equal(await p.locator('[data-target]').count(),0);
+ assert.equal(await p.locator('[data-unit="coal"] .meter').getAttribute('value'),'36');
+ assert.ok(await p.locator('[data-commit]').isDisabled());
+ console.log('PASS native restart during feedback returns to a clean title and fresh fight');
+}
+
 (async()=>{
   await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
   const wk=await webkit.launch();
@@ -1328,6 +1423,7 @@ async function decisiveTouch(p){
     const moving=await normal.newPage(); await moving.goto(url());
     await arenaTouch(moving,true); await moving.reload();
     await decisiveTouch(moving);
+    await moving.reload(); await restartDuringFeedback(moving);
     await normal.close();
 
     const keyboard=await wk.newContext({...devices['iPhone 13'], viewport:{width:320,height:568},
@@ -1342,6 +1438,7 @@ async function decisiveTouch(p){
     const testCabin=await wk.newContext({...devices['iPhone 13'], viewport:{width:320,height:568},
       screen:{width:320,height:568}, deviceScaleFactor:1, reducedMotion:'reduce'});
     const cabinPage=await testCabin.newPage(); await cabinPage.goto(url());
+    await protectHeader(cabinPage); await cabinPage.reload();
     await intro(cabinPage,'drain');await order(cabinPage,'cut',1);await order(cabinPage,'anchor',0);await commit(cabinPage);
     await inspectTurn(cabinPage,'station');
     await cabinPage.reload(); await openingPreflight(cabinPage);

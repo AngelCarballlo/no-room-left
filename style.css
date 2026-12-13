@@ -13,7 +13,8 @@ button[aria-pressed=true]:not(#audio){border-color:var(--teal);background:#2c463
 img{display:block;max-width:100%;user-select:none;pointer-events:none}
 a{color:inherit;text-decoration:none}
 .mast{display:flex;align-items:center;gap:14px;max-width:1140px;margin:auto;padding:7px max(16px,env(safe-area-inset-left));height:55px; border-bottom:1px solid #d6dab11c}
-.mast a{text-transform:uppercase;font-size:12px;letter-spacing:.13em;font-weight:800;white-space:nowrap}
+#game-home{padding:0;border:0;background:transparent;text-transform:uppercase;font-size:12px;letter-spacing:.13em;font-weight:800;white-space:nowrap}
+#game-home:hover,#game-home:focus-visible{outline-offset:-2px}
 .sigil{color:var(--straw);font-size:23px;margin-right:2px}
 .issue{font:600 10px ui-monospace,monospace;letter-spacing:.15em;color:var(--quiet);margin-left:auto}
 #audio{font-size:12px;min-height:38px;padding:.42rem .58rem;background:#1a2924;white-space:nowrap}

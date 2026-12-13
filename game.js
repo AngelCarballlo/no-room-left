@@ -620,12 +620,24 @@
     window.scrollTo(0,0);
     redrawFocus(keyboard?firstSkill:'[data-actor="0"]',keyboard);
   }
-  const restartDialog=document.getElementById('restart-dialog');
+  const restartDialog=document.getElementById('restart-dialog'), homeButton=document.getElementById('game-home');
   let restartOpener=null;
   function restartRun(){
-    phase='intro'; selectedRoute=''; game=null; seenClue=false; lastEvents=[]; departure=null;
+    stopFeedback();
+    phase='intro'; selectedRoute=''; game=null; plan=[]; actor=0; pending=''; seenClue=false; departure=null;
     redrawFocus('[data-go="yard"]'); window.scrollTo(0,0);
   }
+  function requestRestart(opener){
+    if(restartDialog.open)return;
+    restartOpener=opener;
+    restartDialog.showModal();
+    restartDialog.querySelector('[data-restart-cancel]').focus({preventScroll:true});
+  }
+  homeButton.addEventListener('click',()=>{
+    if(phase==='intro')return;
+    if(phase==='yard'&&!seenClue)restartRun();
+    else requestRestart(homeButton);
+  });
   function finishRestart(confirmed){
     if(!restartDialog.open)return;
     const opener=restartOpener;
@@ -663,10 +675,7 @@
     }
     else if(d.go==='restart'){
       if(!departure){restartRun();return;}
-      if(restartDialog.open)return;
-      restartOpener=button;
-      restartDialog.showModal();
-      restartDialog.querySelector('[data-restart-cancel]').focus({preventScroll:true});
+      requestRestart(button);
     }
     else if(d.go==='ending') {
       const outcome=G.result(game);
