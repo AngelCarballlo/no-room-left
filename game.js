@@ -463,7 +463,7 @@
       (stopped?'<path data-farero-gate d="M245 54v68m13-68v68m13-68v68m13-68v68m13-68v68m13-68v68m13-68v68m13-68v68m-91-59h91m-91 46h91" stroke="#c5a77e" stroke-width="2.5"/>':'')+'</svg>';
     const action=(id,label,risk)=>L.can(s,id)?'<button data-load-action="'+id+'"><b>'+label+'</b><small>'+risk+'</small></button>':'';
     const prepare=action('prepare',order?'Mostrar la orden':'Dar el gancho a Mimbre',order?'La cuadrilla retiene al Farero.':'Sujeta el bastidor.');
-    const lower=action('lower','Bajar las jaulas',s.farero==='leaving'?'El Farero puede irse.':'La salida está cubierta.');
+    const lower=action('lower','Bajar las jaulas',s.farero==='leaving'?'El Farero se va.':retained?'La cuadrilla lo retiene.':'La verja ya está cerrada.');
     const gate=action('gate','Cerrar la salida',s.load==='up'&&!hooked?'Sin apoyo, cae la carga.':'El Farero queda dentro.');
     const release=action('release','Dejarlo ir','Las jaulas ya están a salvo.');
     const hint=end==='failed'?'La carga cae fuera del alcance. Iria te aparta del cable.':
@@ -474,7 +474,7 @@
       stopped&&!grounded?'Iria: «Ya no tiene salida. Baja las jaulas».':
       grounded?'Iria abre la primera jaula. La cuadrilla todavía lo retiene.':
       order?'Iria: «Con la orden lo retienen. Baja antes de cerrar».':
-      'Iria: «Mimbre reconoce la anilla. Sujeta antes de cerrar».';
+      'Iria: «Mimbre reconoce la anilla. Sujeta, cierra y luego baja».';
     host.innerHTML='<section class="story last-load" data-last-load="'+s.proof+'" data-load-position="'+s.load+'" data-farero="'+s.farero+'" data-last-result="'+(end||'')+'">'+
       '<div class="last-load-scene" role="img" aria-label="'+
         (grounded?'Jaulas abiertas en tierra':s.load==='fallen'?'El bastidor cayó':'Jaulas suspendidas')+'. '+

@@ -461,7 +461,7 @@ async function sorting(p,choice){
  assert.match(await p.locator('[data-sorting-proof]').textContent(),choice==='keep'?/Tren.*Farero/:/caja.*Farero/is);
  await aboveFold(p,'[data-go="restart"]');
  if(process.env.QA_OUT)await p.screenshot({path:path.join(process.env.QA_OUT,'sorting-win-'+choice+'.png')});
- await lastLoad(p,choice,false);
+ await lastLoad(p,choice,process.env.QA_LAST_LET_GO==='1');
 }
 async function lastLoad(p,choice,letGo){
  const start='[data-go="last-load"]', action=id=>'[data-load-action="'+id+'"]';
@@ -476,6 +476,10 @@ async function lastLoad(p,choice,letGo){
  assert.equal(await cargo(),'up'); assert.equal(await farero(),'leaving');
  for(const id of ['prepare','lower','gate'])await aboveFold(p,action(id));
  assert.match(await p.locator(action('gate')).textContent(),/cae|caen/i);
+ assert.match(await p.locator(action('lower')).textContent(),/El Farero se va\./,
+   'Before touching the controls, the rescue-only consequence must be certain, not a chance.');
+ assert.match(await p.locator('.last-load-status').textContent(),choice==='keep'?/retienen.*baja.*antes de cerrar/i:/sujeta.*cierra.*luego baja/i);
+
  if(process.env.QA_OUT)await p.screenshot({path:path.join(process.env.QA_OUT,'last-load-start-'+choice+'.png')});
  if(choice==='keep'&&!letGo){
    await touch(p,action('gate'));
@@ -487,13 +491,19 @@ async function lastLoad(p,choice,letGo){
  await touch(p,action('prepare'));
  if(choice==='keep'){
    assert.equal(await farero(),'held');
+   assert.match(await p.locator(action('lower')).textContent(),/La cuadrilla lo retiene/);
    await touch(p,action('lower'));
    assert.equal(await cargo(),'ground');
    assert.equal(await p.locator('[data-go="last-retry"]').count(),0);
    await touch(p,action(letGo?'release':'gate'));
  }else{
    assert.equal(await p.locator('[data-load-supported]').count(),1);
-   await touch(p,action('gate')); assert.equal(await farero(),'caught'); assert.equal(await cargo(),'up');
+   assert.match(await p.locator(action('lower')).textContent(),/El Farero se va\./,'Support alone does not block the exit.');
+   assert.match(await p.locator(action('gate')).textContent(),/queda dentro/);
+   if(!letGo){
+     await touch(p,action('gate')); assert.equal(await farero(),'caught'); assert.equal(await cargo(),'up');
+     assert.match(await p.locator(action('lower')).textContent(),/La verja ya está cerrada/);
+   }
    await touch(p,action('lower'));
  }
  assert.equal(await cargo(),'ground');
