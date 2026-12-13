@@ -441,3 +441,41 @@ test('the lock is crossable with just the note, but the complete plan opens a fa
   assert.ok(L.play(drained,'drain'));
   assert.equal(L.play(drained,'drain'),false);
 });
+
+test('the bank wins by escorting Iria through either lane, not by killing everyone; the escort must stand', () => {
+  const B=game.startBank;
+  assert.ok(B,'The far bank should be a playable double encounter');
+  assert.throws(()=>B('swept'),/ribera/i);
+  const a=B('low'), up=B('high');
+  const escort=target=>({id:'escort',target}), cut=target=>({id:'cut',target}), anchor=target=>({id:'anchor',target});
+  assert.deepEqual(game.intentions(a).map(x=>x.power),[8,12]);
+  assert.deepEqual(game.intentions(up).map(x=>x.power),[14,6]);
+  assert.equal(game.play(a,[escort(0),escort(1)]),false);
+  assert.equal(game.forecast(a,[escort(0),anchor(0)]).escort.state,'blocked');
+  assert.ok(game.play(a,[cut(0),{id:'ward'}]));
+  assert.equal(a.foes[0].hp,11);
+  const plan=[escort(0),anchor(0)], before=JSON.stringify(a);
+  assert.equal(game.forecast(a,plan).escort.state,'safe');
+  assert.equal(JSON.stringify(a),before);
+  assert.ok(game.play(a,plan));
+  assert.equal(game.result(a),'bank');
+  assert.equal(a.escaped,0);
+  assert.ok(game.up(a.foes[1]));
+  assert.equal(game.play(a,plan),false);
+
+  assert.ok(game.play(up,[cut(1),{id:'ward'}]));
+  up.allies[0].hp=8;
+  up.allies[1].hp=10;
+  const unsafe=[cut(1),escort(1)];
+  assert.equal(game.forecast(up,unsafe).escort.state,'down');
+  assert.ok(game.play(up,unsafe));
+  assert.equal(game.result(up),null);
+  assert.equal(game.can(up,0,'escort',1),true);
+  assert.equal(up.escaped,null);
+  assert.ok(game.play(up,[escort(1),null]));
+  assert.equal(game.result(up),'bank');
+
+  const all=B('low');
+  all.foes.forEach(x=>{x.hp=0;x.state='down';});
+  assert.equal(game.result(all),null);
+});

@@ -363,3 +363,10 @@ blockquote{border-left:2px solid #d0a876;color:#d7d4be;margin:.88rem 0 1.15rem;p
 .lock-gauge b{color:#f3d9a1}
 .lock-orders .lock-risk{border-color:#b38263}
 .lock-orders .lock-risk small{color:#f4b790}
+.bank-combat .arena,.bank-end .hero-scene{background:#324650 url(art/bank.svg) 50% 59%/cover}
+[data-skill=escort] > span,[data-escort-preview=safe]{color:#b9e6af}
+[data-escort-preview=blocked],[data-escort-preview=down]{color:#f7bd91}
+@media(max-width:365px){
+ .bank-combat .arena{height:168px}
+ .bank-combat .battle-message.has-result{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+}

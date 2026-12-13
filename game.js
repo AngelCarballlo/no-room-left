@@ -6,7 +6,7 @@
       sound=false, ctx=null, seenClue=false, lastEvents=[], departure=null;
   const names=x=>G.units[x.id].name, alive=x=>G.up(x);
   const reduce=matchMedia('(prefers-reduced-motion: reduce)');
-  const icons={attack:'✷',guard:'◇',ward:'◇',heal:'＋',ground:'⌁',rescue:'↔',winch:'↻',tactic:'⌁'};
+  const icons={attack:'✷',guard:'◇',ward:'◇',heal:'＋',ground:'⌁',rescue:'↔',winch:'↻',escort:'↗',tactic:'⌁'};
   const E={
     rescue:{label:'LUMBRE A SALVO',head:'Dos golpes en el cristal',body:'Lumbre golpea dos veces el cristal. Es la señal de la cinta de tu hermana.'},
     empty:{label:'SALIDA SIN LUMBRE',head:'Un asiento vacío',body:'Recoges el cierre roto de Lumbre. Al dorso, una dirección: Muelle 04.'},
@@ -91,6 +91,8 @@
       registry();
     } else if(phase==='lock'){
       lock();
+    } else if(phase==='bank-end'){
+      bankEnd();
     } else if(phase==='beacon'){
       beacon();
     } else if(phase==='lookout'){
@@ -305,14 +307,24 @@
       header('CITA / ANTES DEL ALBA','Esclusa 06')+stats+
       (s.result?'<div class="registry-item" data-lock-result="'+s.result+'"><b>'+(swept?'Te arrastró la corriente':'Al otro lado')+'</b>'+
         '<p>'+(swept?'Vuelves a la orilla. Conservas '+(s.clue==='plan'?'el plano':'la cita')+'.':'Llegas a la marca de Iria por '+(s.result==='high'?'la pasarela.':'la puerta baja.'))+'</p></div>'+
-        (swept?'<button class="primary" data-lock-retry="1">Volver a intentar <span>↺</span></button>':''):
+        (swept?'<button class="primary" data-lock-retry="1">Volver a intentar <span>↺</span></button>':'<button class="primary" data-go="bank">Seguir los golpes <span>→</span></button>'):
         '<div class="registry-orders lock-orders">'+
           (s.raised?crossing('low','Cruzar puerta baja'):move('raise','Izar puerta baja','Prepara el cruce ≤ '+L.low))+
           (s.clue==='plan'?(s.bridge?crossing('high','Cruzar pasarela'):move('bridge','Bajar pasarela','El plano muestra la palanca')):'')+
           (s.purges?move('drain','Purgar agua','Baja 5 antes de la subida'):'')+'</div>')+
       chapterReturn+'</article></section>';
   }
-  const battleExit=()=>game.stage==='pier'?'pier-end':game.stage==='shore'?'shore-end':'ending';
+  function bankEnd(){
+    const won=G.result(game)==='bank';
+    host.innerHTML='<section class="story bank-end"><div class="hero-scene"><span class="plate">RIBERA / ESCLUSA 06</span></div><article>'+
+      (won?'<div data-bank-escape="'+game.escaped+'">'+header('FIN / CAPÍTULO 02','Iria cruza')+
+        '<blockquote>Iria da dos golpes en el último tablón. «Pensé que ya no te acordabas».</blockquote>'+
+        '<p class="lede">Salisteis por '+(game.escaped===0?'el ':'la ')+G.bankLanes[game.escaped].toLowerCase()+'.</p></div>':
+        header('RIBERA / PASO CERRADO','La retirada se corta')+
+        '<p class="lede">Iria sigue bajo el muelle. Puedes volver desde la orilla.</p><button class="primary" data-go="bank">Reintentar retirada <span>↺</span></button>')+
+      chapterReturn+'</article></section>';
+  }
+  const battleExit=()=>game.stage==='bank'?'bank-end':game.stage==='pier'?'pier-end':game.stage==='shore'?'shore-end':'ending';
   function stopFeedback(){
     clearTimeout(feedbackTimer);
     feedbackTimer=0;
@@ -320,11 +332,14 @@
     lastEvents=[];
   }
   function battle(){
-    const pier=game.stage==='pier', shore=game.stage==='shore';
+    const pier=game.stage==='pier', shore=game.stage==='shore', bank=game.stage==='bank';
     const visibleOrders=pending?plan.map((step,i)=>i===actor?null:step):plan;
     const projected=visibleOrders.some(Boolean)?G.forecast(game,visibleOrders):null;
     const forecast=projected?.threats||G.intentions(game);
-    const winch=projected?.winch;
+    const winch=projected?.winch, escort=projected?.escort;
+    const escapeText=escort?'<strong data-escort-preview="'+escort.state+'">'+G.bankLanes[escort.lane]+' · '+
+      ({safe:'paso franco',blocked:'centinela en pie',down:G.units[escort.actor].name+' caería'}[escort.state])+'</strong>':'';
+
     const chain=G.chainState(game), chainPlan=projected?.chain!==chain?projected?.chain:null;
     const objective=winch?'<strong class="winch-preview" data-winch-preview="'+(winch.advances?'safe':'risk')+'">'+
       (winch.relevo?'Lumbre sostiene':winch.advances?'Giro viable':'Giro en riesgo')+'<span class="winch-detail">. '+G.units[winch.actor].name+': '+winch.hp+' PV previstos.</span></strong>':'PASARELA';
@@ -333,12 +348,12 @@
     const person=game.allies[actor];
     const ended=!!G.result(game);
     const turn=String(game.turn).padStart(2,'0');
-    host.innerHTML='<section class="combat'+(pier?' pier-combat':shore?' shore-combat':' station-combat')+'"><header class="encounter"><div><p class="eyebrow">'+
-      (pier?'TURNO '+turn+' / '+objective:shore?'CAPÍTULO 02 / COSTA':'EST. 07 / '+routeName)+'</p><h1>'+(pier?'Muelle 04':shore?(game.route==='east'?'Rompiente Este':'Costa baja'):'Vía de carga')+'</h1></div>'+
+    host.innerHTML='<section class="combat'+(pier?' pier-combat':shore?' shore-combat':bank?' bank-combat':' station-combat')+'"><header class="encounter"><div><p class="eyebrow">'+
+      (pier?'TURNO '+turn+' / '+objective:shore?'CAPÍTULO 02 / COSTA':bank?'CAPÍTULO 02 / RETIRADA':'EST. 07 / '+routeName)+'</p><h1>'+(pier?'Muelle 04':shore?(game.route==='east'?'Rompiente Este':'Costa baja'):bank?'Ribera':'Vía de carga')+'</h1></div>'+
       (pier?'<span class="turn crane" data-grua aria-label="Progreso de la grúa">Grúa <b>'+game.progress+' / '+G.craneGoal+'</b></span>':
         '<span class="turn">Turno <b>'+turn+'</b></span>')+'</header>'+
-      '<div class="arena" aria-label="'+(pier?'Muelle con dos compañeros y dos rivales':shore?'Costa con dos compañeros y dos rivales':'Andén con dos compañeros y dos rivales')+'">'+
-        '<span class="field-mark">'+(pier?'GRÚA 6 / REMOLCADOR':shore?'BAJAMAR':'P-03 / 07')+'</span>'+chainLink(chain)+position(game.foes[0],'far-left')+position(game.foes[1],'far-right',chain?chainBadge(chain,chainPlan):'')+position(game.allies[0],'near-left')+position(game.allies[1],'near-right')+
+      '<div class="arena" aria-label="'+(pier?'Muelle con dos compañeros y dos rivales':shore?'Costa con dos compañeros y dos rivales':bank?'Ribera con dos salidas':'Andén con dos compañeros y dos rivales')+'">'+
+        '<span class="field-mark">'+(pier?'GRÚA 6 / REMOLCADOR':shore?'BAJAMAR':bank?'EMBARCADERO / ESCALERA':'P-03 / 07')+'</span>'+chainLink(chain)+position(game.foes[0],'far-left')+position(game.foes[1],'far-right',chain?chainBadge(chain,chainPlan):'')+position(game.allies[0],'near-left')+position(game.allies[1],'near-right')+
       '</div>'+
       '<div class="forecast" aria-label="Intenciones enemigas">'+(forecast.length?forecast.map(e=>{
         const target=e.targets.map(i=>names(game.allies[i])).join(' + ');
@@ -351,9 +366,9 @@
           danger=hits.join(' · ')||'Sin blanco';
         }
         return '<div data-forecast="'+game.foes[e.foe].id+'"><span>'+names(game.foes[e.foe])+' · '+e.title+'</span><b>'+danger+'</b></div>';
-      }).join(''):'<div><b>'+(pier&&!ended?'Sin ataques enemigos':'Fin del combate')+'</b></div>')+'</div>'+
+      }).join(''):'<div><b>'+((pier||bank)&&!ended?'Sin ataques enemigos':'Fin del combate')+'</b></div>')+'</div>'+
       '<div class="battle-message '+ (game.turn>1?'has-result':'') +'" role="status">'+
-      (game.turn===1?(pier?'Baja la pasarela: tres giros, uno por turno.':shore?'Recupera el carrete. Tu táctica se usa una vez.':game.route==='drain'?'La compuerta del desagüe aflojó la cadena.':'Bruma puede descargar la cabina en el cierre.'):game.log.join(' · '))+'</div>'+
+      (escapeText||(game.turn===1?(pier?'Baja la pasarela: tres giros, uno por turno.':shore?'Recupera el carrete. Tu táctica se usa una vez.':bank?'Iria espera abajo. Abre un paso y escolta.':game.route==='drain'?'La compuerta del desagüe aflojó la cadena.':'Bruma puede descargar la cabina en el cierre.'):game.log.join(' · ')))+'</div>'+
       (ended?'<div class="panel finale"><button class="primary" data-go="'+battleExit()+'">Continuar <span>→</span></button></div>':
         '<div class="panel orders"><div class="team">'+game.allies.map((u,i)=>
           '<button data-actor="'+i+'" aria-pressed="'+(actor===i)+'" '+(!alive(u)||showing?'disabled':'')+'><span>'+svg(u.id)+'<b>'+names(u)+'</b></span>'+
@@ -377,6 +392,9 @@
     if(pending==='winch')return '<div class="target-line"><b>Girar grúa</b><button class="quiet" data-back="1">Cambiar</button></div><div class="targets">'+
       '<button data-target="0">'+svg(game.allies[actor].id)+'<span><b>Girar solo</b><small>Guarda el relevo</small></span></button>'+
       '<button data-target="1">'+svg('captive')+'<span><b>Con Lumbre</b><small>Sostiene si caes</small></span></button></div>';
+    if(pending==='escort')return '<div class="target-line"><b>Retirada</b><button class="quiet" data-back="1">Cambiar</button></div><div class="targets">'+
+      game.foes.map((u,i)=>'<button data-target="'+i+'">'+svg(u.id)+'<span><b>'+G.bankLanes[i]+'</b><small>'+
+        (alive(u)?names(u)+' en pie':'Paso abierto')+'</small></span></button>').join('')+'</div>';
     const k=G.skills[pending], list=k.ally?game.allies:game.foes;
     return '<div class="target-line"><b>'+k.name+'</b><button class="quiet" data-back="1">Cambiar</button></div><div class="targets">'+list.map((u,i)=>
       '<button data-target="'+i+'" '+(!G.can(game,actor,pending,i)?'disabled':'')+'>'+svg(u.id)+'<span><b>'+names(u)+'</b><small>'+u.hp+' / '+u.max+' PV</small></span></button>'
@@ -542,8 +560,17 @@
     else if(d.lockAction&&phase==='lock'&&G.lock.play(departure.lock,d.lockAction)){
       const {result}=departure.lock;
       note(result==='swept'?91:196,0,'triangle',.17);
-      redrawFocus(result==='swept'?'[data-lock-retry]':result?'[data-go="restart"]':
+      redrawFocus(result==='swept'?'[data-lock-retry]':result?'[data-go="bank"]':
         d.lockAction==='raise'?'[data-lock-action="cross-low"]':d.lockAction==='bridge'?'[data-lock-action="cross-high"]':'[data-lock-action]');
+    }
+    else if(d.go==='bank'&&['low','high'].includes(departure?.lock?.result)&&
+      (phase==='lock'||phase==='bank-end'&&G.result(game)==='defeat')){
+      game=G.startBank(departure.lock.result);
+      phase='battle'; actor=0; pending=''; plan=[null,null]; lastEvents=[];
+      note(139,0,'triangle',.21); redrawFocus('[data-actor="0"]'); window.scrollTo(0,0);
+    }
+    else if(d.go==='bank-end'&&game?.stage==='bank'&&G.result(game)){
+      phase='bank-end'; redrawFocus(G.result(game)==='bank'?'[data-go="restart"]':'[data-go="bank"]'); window.scrollTo(0,0);
     }
     else if(d.tapeReplay&&phase==='shore-end'&&departure.tape?.choice==='keep'){
       departure.tape.replay=!departure.tape.replay;

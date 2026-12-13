@@ -142,6 +142,42 @@ async function spool(p,reply,rescued,choice=reply?'publish':'keep'){
   await aboveFold(p,'[data-go="restart"]');
   if(process.env.QA_OUT) await p.screenshot({path:path.join(process.env.QA_OUT,'lock-'+(plan?'high':'low')+'.png')});
 
+  const bank='[data-go="bank"]';
+  assert.equal(await p.locator(bank).count(),1,'The point of the meeting leads to a real double encounter.');
+  await aboveFold(p,bank); await touch(p,bank);
+  assert.match(await p.locator('h1').textContent(),/Ribera/);
+  const side=plan?1:0, guard=plan?'sonda':'cimbra', other=plan?'cimbra':'sonda';
+  for(const id of [guard,other]) assert.ok(await p.locator('[data-unit="'+id+'"] img').evaluate(async img=>{await img.decode();return img.naturalWidth>0;}));
+  assert.match(await p.locator('[data-forecast="'+guard+'"]').textContent(),plan?/−6/:/−8/);
+
+  if(process.env.QA_BANK_DEFEAT){
+    for(let i=0;i<12&&await p.locator('[data-go="bank-end"]').count()===0;i++){
+      if(await p.locator('[data-actor="0"]').isEnabled()) await order(p,'guard');
+      if(await p.locator('[data-actor="1"]').isEnabled()) await order(p,'escort',side);
+      await commit(p);
+    }
+    await touch(p,'[data-go="bank-end"]');
+    assert.match(await p.locator('h1').textContent(),/La retirada se corta/);
+    await touch(p,bank);
+    assert.equal(await p.locator('[data-unit="coal"] .meter').getAttribute('value'),'36');
+    assert.equal(await p.locator('[data-unit="mist"] .meter').getAttribute('value'),'44');
+    assert.match(await p.locator('[data-forecast="'+guard+'"]').textContent(),plan?/−6/:/−8/);
+  }
+  await order(p,'cut',side); await order(p,'ward'); await commit(p);
+  assert.equal(await p.locator('[data-unit="'+guard+'"] .meter').getAttribute('value'),'11');
+  await order(p,'escort',side);
+  assert.equal(await p.locator('[data-escort-preview]').getAttribute('data-escort-preview'),'blocked');
+  await order(p,'anchor',side);
+  assert.equal(await p.locator('[data-escort-preview]').getAttribute('data-escort-preview'),'safe');
+  await aboveFold(p,'[data-commit]');
+  if(process.env.QA_OUT) await p.screenshot({path:path.join(process.env.QA_OUT,'bank-escort-'+side+'.png')});
+  await commit(p);
+  assert.ok(Number(await p.locator('[data-unit="'+other+'"] .meter').getAttribute('value'))>0,'Retreat does not require the other guard to fall.');
+  await touch(p,'[data-go="bank-end"]');
+  assert.equal(await p.locator('[data-bank-escape]').getAttribute('data-bank-escape'),String(side));
+  assert.match(await p.locator('[data-bank-escape]').textContent(),/Iria.*dos golpes/s);
+  await aboveFold(p,'[data-go="restart"]');
+
 }
 async function breakwater(p,reply,rescued){
   const next=p.locator('[data-go="shore"]');
