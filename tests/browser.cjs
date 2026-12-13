@@ -238,8 +238,24 @@ async function spool(p,reply,rescued,choice=reply&&process.env.QA_PRIVATE_RADIO!
   assert.ok(Number(await p.locator('[data-unit="'+other+'"] .meter').getAttribute('value'))>0,'Retreat does not require the other guard to fall.');
   await touch(p,'[data-go="bank-end"]');
   assert.equal(await p.locator('[data-bank-escape]').getAttribute('data-bank-escape'),String(side));
-  assert.match(await p.locator('[data-bank-escape]').textContent(),/Iria.*dos golpes/s);
+  const ending=p.locator('[data-bank-escape]');
+  assert.match(await ending.textContent(),/Iria.*dos golpes.*Lumbre.*caja/s);
+  const scene=p.locator('[data-final-reunion]');
+  assert.equal(await scene.getAttribute('data-final-reunion'),rescued?'rescued':'empty');
+  assert.match(await scene.getAttribute('aria-label'),side===0?/Embarcadero/:/Escalera/);
+  assert.match(await scene.getAttribute('aria-label'),rescued?/Lumbre descansa/:/queda vacío/);
+  const lumbre=scene.locator('.bench-lumbre');
+  assert.equal(await lumbre.count(),rescued?1:0,'The bench can never gain a Lumbre left at the station.');
+  if(rescued) assert.ok(await lumbre.evaluate(async img=>{await img.decode();return img.naturalWidth>0;}));
+  assert.match(await ending.locator('blockquote').textContent(),rescued?/ya no tiene que avisar/:/le dejo sitio/);
+  const custody=unlock==='brace'?'wedged':choice==='publish'?'sent':'held';
+  const reaction=ending.locator('[data-final-testimony]');
+  assert.equal(await reaction.getAttribute('data-final-testimony'),custody);
+  assert.match(await reaction.textContent(),{sent:/mañana.*abrí la reja/i,held:/pregúntame a mí/,wedged:/dónde quedó la cinta/}[custody]);
+  assert.equal(await scene.locator('.bench-reel').count(),custody==='held'?1:0,'Do not resurrect a reel the player gave up.');
   await aboveFold(p,'[data-go="restart"]');
+  assert.equal(await p.locator('.bank-end button').count(),1,'The reunion remains the ending, not another action sequence.');
+  if(process.env.QA_OUT) await p.screenshot({path:path.join(process.env.QA_OUT,'reunion-'+(rescued?'rescued':'empty')+'-'+custody+'.png')});
 
 }
 async function breakwater(p,reply,rescued){

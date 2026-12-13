@@ -324,13 +324,28 @@
       chapterReturn+'</article></section>';
   }
   function bankEnd(){
-    const won=G.result(game)==='bank';
-    host.innerHTML='<section class="story bank-end"><div class="hero-scene"><span class="plate">RIBERA / ESCLUSA 06</span></div><article>'+
-      (won?'<div data-bank-escape="'+game.escaped+'">'+header('FIN / CAPÍTULO 02','Iria cruza')+
-        '<blockquote>Iria da dos golpes en el último tablón. «Pensé que ya no te acordabas».</blockquote>'+
-        '<p class="lede">Salisteis por '+(game.escaped===0?'el ':'la ')+G.bankLanes[game.escaped].toLowerCase()+'.</p></div>':
+    if(G.result(game)!=='bank'){
+      host.innerHTML='<section class="story bank-end"><div class="hero-scene"><span class="plate">RIBERA / ESCLUSA 06</span></div><article>'+
         header('RIBERA / PASO CERRADO','La retirada se corta')+
-        '<p class="lede">Iria sigue bajo el muelle. Puedes volver desde la orilla.</p><button class="primary" data-go="bank">Reintentar retirada <span>↺</span></button>')+
+        '<p class="lede">Iria sigue bajo el muelle. Puedes volver desde la orilla.</p><button class="primary" data-go="bank">Reintentar retirada <span>↺</span></button>'+
+        chapterReturn+'</article></section>';
+      return;
+    }
+    const rescued=departure.outcome==='rescue', reel=departure.registry.reel, lane=G.bankLanes[game.escaped];
+    const reaction={
+      sent:'«Mañana diré por qué abrí la reja. En persona».',
+      held:'Iria toca el carrete. «La próxima vez, pregúntame a mí».',
+      wedged:'Iria escucha dónde quedó la cinta. «Lo que falta te lo cuento yo».'
+    };
+    host.innerHTML='<section class="story bank-end reunited">'+
+      '<div class="hero-scene" data-final-reunion="'+(rescued?'rescued':'empty')+'" role="img" aria-label="'+
+        lane+'. '+(rescued?'Lumbre descansa en el banco':'El sitio de Lumbre queda vacío')+'">'+
+        (rescued?svg('captive','bench-lumbre'):'')+(reel==='held'?svg('spool','bench-reel'):'')+
+        '<span class="plate">RIBERA / '+lane.toUpperCase()+'</span></div><article>'+
+      '<div data-bank-escape="'+game.escaped+'">'+header('FIN / CAPÍTULO 02','Iria cruza')+
+        '<blockquote>Iria deja la taza. «Los dos golpes los dio Lumbre desde la caja. '+
+        (rescued?'Aquí ya no tiene que avisar':'Todavía le dejo sitio')+'».</blockquote>'+
+        '<p class="reunion-testimony" data-final-testimony="'+reel+'">'+reaction[reel]+'</p></div>'+
       chapterReturn+'</article></section>';
   }
   const battleExit=()=>game.stage==='bank'?'bank-end':game.stage==='pier'?'pier-end':game.stage==='shore'?'shore-end':'ending';

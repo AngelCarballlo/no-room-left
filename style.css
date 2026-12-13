@@ -384,3 +384,7 @@ blockquote{border-left:2px solid #d0a876;color:#d7d4be;margin:.88rem 0 1.15rem;p
 .cabinet-tablet{width:100%;height:100%;position:absolute;inset:0}
 .tablet-caption{position:absolute;right:4%;bottom:4%;color:#e2e8b8;font:700 .62rem ui-monospace,monospace}
 [data-registry=tablet]{grid-column:1/-1}
+.bank-end.reunited .hero-scene{background-image:url(art/reunion.svg);background-position:50% 63%}
+.bank-end .bench-lumbre{width:26%;height:62%;left:58%;bottom:16%;object-fit:contain}
+.bank-end .bench-reel{width:12%;height:27%;left:38%;bottom:19%;object-fit:contain}
+.reunion-testimony{margin:8px 0 12px;color:#d4dec3;font-size:.88rem;line-height:1.4}

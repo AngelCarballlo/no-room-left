@@ -2,9 +2,9 @@
   "title": "Marea Ciega",
   "files": {
     "index.html": "c28afa835731e919232d079d238563d111693393a81dfe7c77b21795396e251c",
-    "style.css": "64288432b9698c1fdc5d67e648ae80a2fc7670b51ff8e0677b0524970d08b0f1",
+    "style.css": "f39ea7279227ccba0defc3dbdff43271ec09e15ac9e8d814318e5be06f4cb83c",
     "combat.js": "3d86cd939b86d03c8dc912317b88fae53679a8ddc37361dd3bea52b69fbf7c5a",
-    "game.js": "9531e4ca7f9e96a3b8d0bdb080bee2bf176e31bc9d043b11a40d1e0fd8703800",
+    "game.js": "0c81f53cf16d4d0d31b9fa52e699479effb4e3032cdec25457fb0c60dccc17ce",
     "art/arena.svg": "da31c1ed2dec45c19f011ca28f90ba868f34b4fcd58fedab257759cb0b12164c",
     "art/coal.svg": "fa5d8a1d333a955d9d145858804b2c5cf4ed67e79ced13d5907b95c296bfff1a",
     "art/mist.svg": "67718d1b3c829be0dc619147f6005e8dcdc647b0cac3037d4aa233246f01958d",
@@ -25,6 +25,7 @@
     "art/lock.svg": "2f707c5235b646fa21e58c87f74cc60f7692f3bcb6971bb06a1acd8b1cc7ad4f",
     "art/bank.svg": "e1176f573fb28967c22e804397ec35f7d572822a18d778a0e78af42748609e4f",
     "art/cimbra.svg": "eeb477535634755c5cbd31d8ed470b3922eb68e9f1a600a8d8e7a498cd208169",
-    "art/sonda.svg": "2e146d0e3d146cfe4b4aba135a7714c887920fda9cf68a04fe38ef51c91c35b0"
+    "art/sonda.svg": "2e146d0e3d146cfe4b4aba135a7714c887920fda9cf68a04fe38ef51c91c35b0",
+    "art/reunion.svg": "d66f549b8b59f3cbc349a6c7e5554da35805cc719739bf335b3b6614c5e11f6b"
   }
 }
