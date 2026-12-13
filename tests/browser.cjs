@@ -1094,6 +1094,51 @@ async function empty(p){
     await commit(p);
   }
 }
+async function stationDefeat(p,route){
+  await intro(p,route);
+  for(let turn=0;turn<20 && await p.locator('[data-go="ending"]').count()===0;turn++){
+    if(await p.locator('[data-actor="0"]').isEnabled()) await order(p,'guard');
+    if(await p.locator('[data-actor="1"]').isEnabled()){
+      if(await p.locator('[data-skill="ward"]').isEnabled()) await order(p,'ward');
+      else await order(p,'anchor',0);
+    }
+    await commit(p);
+  }
+  assert.equal(await p.locator('.team [data-actor]:not([disabled])').count(),0);
+}
+async function stationRematch(p,route,key){
+  await stationDefeat(p,route);
+  await touch(p,'[data-go="ending"]');
+  assert.match(await p.locator('h1').textContent(),/La puerta no se abre/);
+  const retry='[data-go="station-retry"]';
+  assert.equal(await p.locator(retry).count(),1,'A first loss allows a local rematch rather than going through the title and repeating the approach.');
+  await aboveFold(p,retry);
+  assert.equal(await p.locator(retry).evaluate(el=>el===document.activeElement),true);
+  assert.equal(await p.locator('[data-go="restart"]').count(),1,'The player may instead return to the title.');
+  await aboveFold(p,'[data-go="restart"]');
+  if(process.env.QA_OUT) await p.screenshot({path:path.join(process.env.QA_OUT,'station-defeat-'+route+'.png')});
+  if(key) await p.keyboard.press('Enter'); else await touch(p,retry);
+  const chain=p.locator('[data-chain-state]'), hp=p.locator('[data-unit="captive"] .meter');
+  assert.equal(await chain.getAttribute('data-chain-state'),'taut');
+  assert.equal(await hp.getAttribute('value'),route==='drain'?'27':'34');
+  assert.equal(await p.locator('[data-unit="coal"] .meter').getAttribute('value'),'36');
+  assert.equal(await p.locator('[data-unit="mist"] .meter').getAttribute('value'),'44');
+  assert.ok(await p.locator('[data-commit]').isDisabled(),'The previous plans are gone.');
+  assert.equal(await p.locator('[data-turn-review]').count(),0);
+  assert.equal(await p.locator('[data-go="yard-return"]').count(),1);
+  if(key) assert.equal(await p.locator('[data-skill="cut"]').evaluate(el=>el===document.activeElement),true);
+  if(!key){
+    await touch(p,'[data-go="yard-return"]');
+    assert.equal(await p.locator('[data-clue]').getAttribute('aria-pressed'),'true');
+    await touch(p,'[data-route="'+route+'"]');
+  }
+  await order(p,'cut',route==='drain'?1:0); if(route==='drain')await order(p,'anchor',0); else await order(p,'ground');
+  await commit(p);
+  assert.equal(await chain.getAttribute('data-chain-state'),'loose');
+  await order(p,'unhook',1); await order(p,'anchor',0); await commit(p);
+  assert.equal(await chain.getAttribute('data-chain-state'),'freed');
+  console.log('PASS real first battle defeat and rematch with rescue',route,key?'keyboard':'touch');
+}
 async function firstKnockdown(p,cover){
   await intro(p,'signal');
   for(let turn=0;turn<2;turn++){
@@ -1526,6 +1571,8 @@ async function chainFromFirstOrders(p,route){
     await cabinPage.reload(); await openingPreflight(cabinPage);
     await cabinPage.reload(); await firstKnockdown(cabinPage,false);
     await cabinPage.reload(); await firstKnockdown(cabinPage,true);
+    await cabinPage.reload(); await stationRematch(cabinPage,'signal',false);
+    await cabinPage.reload(); await stationRematch(cabinPage,'drain',true);
     await cabinPage.reload(); await rescueGrounded(cabinPage);
     process.env.QA_BOX='keep';
     await ending(cabinPage,/Dos golpes/,'train',true,'handoff');
@@ -1630,15 +1677,7 @@ async function chainFromFirstOrders(p,route){
     assert.equal(await p.locator('[data-unit="mist"].up').count(),1);
     await ending(p,/Un asiento vacío/,'station',false,'protect','customs','Bruma');
 
-    await intro(p,'signal');
-    for(let i=0;i<20 && await p.locator('[data-go="ending"]').count()===0;i++){
-      if(await p.locator('[data-actor="0"]').isEnabled()) await order(p,'guard');
-      if(await p.locator('[data-actor="1"]').isEnabled()){
-        if(await p.locator('[data-skill="ward"]').isEnabled()) await order(p,'ward');
-        else await order(p,'anchor',0);
-      }
-      await commit(p);
-    }
+    await stationDefeat(p,'signal');
     await ending(p,/La puerta no se abre/);
     await rescue(p);
     await ending(p,/Dos golpes/,'train',true,'clear');

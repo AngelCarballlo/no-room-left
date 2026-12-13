@@ -10,7 +10,7 @@
   const E={
     rescue:{label:'LUMBRE A SALVO',head:'Dos golpes en el cristal',body:'Lumbre golpea dos veces el cristal. Es la señal de la cinta de tu hermana.'},
     empty:{label:'SALIDA SIN LUMBRE',head:'Un asiento vacío',body:'Recoges el cierre roto de Lumbre. Al dorso, una dirección: Muelle 04.'},
-    defeat:{label:'MISIÓN INTERRUMPIDA',head:'La puerta no se abre',body:'Bruma te arrastra hacia la primera salida antes de que baje la reja. Al otro lado de las vías, una voz golpea el cristal dos veces.',quote:'Ascua: «La próxima vez no le dejamos escoger el terreno».',art:'mist'}
+    defeat:{label:'MISIÓN INTERRUMPIDA',head:'La puerta no se abre',body:'Bruma te arrastra hacia la primera salida antes de que baje la reja. Al otro lado de las vías, una voz golpea el cristal dos veces.',art:'mist'}
   };
   const destinations={
     train:{label:'Seguir el tren',work:'Cambiar la aguja',circuit:'Vía de servicio',done:'Subiste al tren',
@@ -45,7 +45,6 @@
     captive:{label:'Usar desagüe',hint:'Atajo desde el refugio'}
   };
   const court=['Pasillo','Patio alto','Archivo','Soportal','Patio','Reja','Refugio','Rampa','Cobertizo'];
-  const restart='<button class="primary" data-go="restart">Volver a la estación <span>↺</span></button>';
   const hints={
     drain:'Lumbre ya está herida. Un Tajo y cede la cadena.',
     signal:'Descarga sin herir: 3 pulsos de Bruma · turno 1.'
@@ -117,7 +116,8 @@
     } else {
       const ending=E.defeat;
       host.innerHTML='<section class="story epilogue"><div class="hero-scene">'+svg(ending.art,'hero-ending')+'<span class="plate">ESTACIÓN 07 / EPÍLOGO</span></div><article>'+
-        header(ending.label,ending.head)+'<p class="lede">'+ending.body+'</p><blockquote>'+ending.quote+'</blockquote>'+restart+'</article></section>';
+        header(ending.label,ending.head)+'<p class="lede">'+ending.body+'</p>'+
+        '<button class="primary" data-go="station-retry">Reintentar combate <span>↺</span></button>'+chapterReturn+'</article></section>';
     }
   }
   function epilogue(){
@@ -622,6 +622,10 @@
     window.scrollTo(0,0);
     redrawFocus(keyboard?firstSkill:'[data-actor="0"]',keyboard);
   }
+  function startStation(route,keyboard){
+    selectedRoute=route; game=G.start(route); phase='battle'; actor=0; pending=''; plan=[null,null]; lastEvents=[];
+    note(156,0,'triangle',.38); note(220,.11,'sine',.44); window.scrollTo(0,0); drawKeyboardFocus(firstSkill,keyboard);
+  }
   const restartDialog=document.getElementById('restart-dialog'), homeButton=document.getElementById('game-home');
   let restartOpener=null;
   function restartRun(){
@@ -675,6 +679,9 @@
       phase='yard'; selectedRoute=''; game=null; plan=[]; pending='';
       redrawFocus('[data-route="'+from+'"]',keyboard,true);
     }
+    else if(d.go==='station-retry'&&phase==='epilogue'&&!game.stage&&G.result(game)==='defeat'){
+      startStation(game.route,keyboard);
+    }
     else if(d.go==='restart'){
       if(!departure){restartRun();return;}
       requestRestart(button);
@@ -683,7 +690,7 @@
       const outcome=G.result(game);
       if(!outcome)return;
       if(outcome!=='defeat') departure={outcome,lumbreWell:outcome==='rescue'&&game.foes[1].hp===game.foes[1].max,route:'',interlock:outcome==='rescue'?'held':'free',done:false};
-      phase='epilogue'; redrawFocus(outcome==='defeat'?'[data-go="restart"]':'[data-destination]'); window.scrollTo(0,0);
+      phase='epilogue'; redrawFocus(outcome==='defeat'?'[data-go="station-retry"]':'[data-destination]',keyboard,true);
     }
     else if(d.destination&&departure&&!departure.done&&Object.hasOwn(destinations,d.destination)){
       departure.route=d.destination; note(196); redrawFocus('[data-destination="'+d.destination+'"]');
@@ -887,10 +894,7 @@
       redrawFocus(open?'[data-go="pier"]':'[data-knock="'+d.knock+'"]');
     }
     else if(d.clue) { seenClue=!seenClue; note(208); drawKeyboardFocus('[data-clue]',keyboard); }
-    else if(d.route) {
-      selectedRoute=d.route; game=G.start(d.route); phase='battle'; actor=0; pending=''; plan=[null,null]; lastEvents=[];
-      note(156,0,'triangle',.38); note(220,.11,'sine',.44); window.scrollTo(0,0); drawKeyboardFocus(firstSkill,keyboard);
-    }
+    else if(d.route) startStation(d.route,keyboard);
     else if(d.actor!=null) { actor=Number(d.actor); pending=''; drawKeyboardFocus('[data-actor="'+actor+'"]',keyboard); }
     else if(d.skill) {
       if(d.skill==='guard'&&G.can(game,actor,'dress')){
