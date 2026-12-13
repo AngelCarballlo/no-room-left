@@ -644,6 +644,22 @@ async function ending(p,expected,route,rescued=false,pierPlan='protect',exit=res
         assert.equal(await p.locator('[data-grua] b').textContent(),'2 / 3');
         await touch(p,'[data-go="pier-end"]');
         assert.match(await p.locator('.pier-finale h1').textContent(),/La grúa se atasca/);
+        const retry='[data-go="pier-retry"]';
+        await aboveFold(p,retry);
+        assert.equal(await p.locator(retry).evaluate(el=>el===document.activeElement),true);
+        assert.equal(await p.locator('[data-go="crossing"]').count(),0,'A wipe cannot skip the winch.');
+        await touch(p,retry);
+        assert.equal(await p.locator('[data-grua] b').textContent(),'0 / 3');
+        assert.equal(await p.locator('[data-unit="coal"] .meter').getAttribute('value'),'36');
+        assert.equal(await p.locator('[data-unit="mist"] .meter').getAttribute('value'),'44');
+        assert.match(await p.locator('.encounter .eyebrow').textContent(),/Turno 01/i);
+        await order(p,'winch'); await order(p,'ward'); await commit(p);
+        await order(p,'guard'); await order(p,'winch'); await commit(p);
+        await order(p,'winch'); await order(p,'ward'); await commit(p);
+        assert.equal(await p.locator('[data-grua] b').textContent(),'3 / 3');
+        await touch(p,'[data-go="pier-end"]');
+        assert.match(await p.locator('.pier-finale h1').textContent(),/Pasarela abajo/);
+        await cross(p,'train',false,rescued);
       }else{
         if(pierPlan==='clear'){
           for(const [a,b] of [[0,0],[0,1],[1,1]]){

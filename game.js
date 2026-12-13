@@ -163,9 +163,10 @@
     const escaped=G.result(game)==='escaped';
     const title=escaped?'Pasarela abajo':'La grúa se atasca';
     const body=escaped?'Recuperas el fragmento de cinta del remolcador. Al final se oyen los dos golpes.':
-      'La manivela se te escurre entre los dedos. Al otro lado de la pasarela, el remolcador suelta amarras.';
+      'La manivela se te escurre entre los dedos. La pasarela vuelve a subir.';
     host.innerHTML='<section class="story epilogue pier-finale"><div class="hero-scene"><span class="plate">MUELLE 04 / GRÚA 6</span></div><article>'+
-      header(escaped?'PASO ABIERTO':'A OSCURAS',title)+'<p class="lede">'+body+'</p>'+(escaped?crossingEntrance:restart)+'</article></section>';
+      header(escaped?'PASO ABIERTO':'A OSCURAS',title)+'<p class="lede">'+body+'</p>'+
+      (escaped?crossingEntrance:'<button class="primary" data-go="pier-retry">Volver a la grúa <span>↺</span></button>'+chapterReturn)+'</article></section>';
   }
   function crossing(){
     const {source,total,safe,ready,last,tarp}=departure.crossing;
@@ -543,13 +544,14 @@
     else if(d.escort&&phase==='evac'&&departure.evacPath&&!departure.evacDone){
       departure.evacDone=true; note(233); note(311,.14); redrawFocus('[data-go="crossing"]');
     }
-    else if(d.go==='pier'&&phase==='freight'&&departure.knockCount===knocks.length){
+    else if(d.go==='pier'&&phase==='freight'&&departure.knockCount===knocks.length||
+      d.go==='pier-retry'&&phase==='pier-end'&&game.stage==='pier'&&G.result(game)==='defeat'){
       game=G.startPier(departure.outcome==='rescue',departure.lumbreWell);
       phase='battle'; actor=0; pending=''; plan=[null,null]; lastEvents=[];
       note(120,0,'triangle',.29); enterBattleFocus(keyboard);
     }
     else if(d.go==='pier-end'&&game?.stage==='pier'&&G.result(game)){
-      phase='pier-end'; redrawFocus(G.result(game)==='escaped'?'[data-go="crossing"]':'[data-go="restart"]',keyboard,true);
+      phase='pier-end'; redrawFocus(G.result(game)==='escaped'?'[data-go="crossing"]':'[data-go="pier-retry"]',keyboard,true);
     }
     else if(d.go==='crossing'){
       const source=phase==='pier-end'&&G.result(game)==='escaped'?'train':phase==='evac'&&departure?.evacDone?departure.evacPath:'';
