@@ -436,16 +436,26 @@
     gain.gain.exponentialRampToValueAtTime(.0001,now+len); osc.connect(gain); gain.connect(ctx.destination);
     osc.start(now); osc.stop(now+len+.01);
   }
-  function choose(id,target){
+  const firstSkill='[data-skill]:not([disabled])';
+  function choose(id,target,keyboard){
     if(!G.can(game,actor,id,target)) return;
     plan[actor]={id,target};
     const next=game.allies.findIndex((u,i)=>i!==actor&&alive(u)&&!plan[i]);
     if(next>=0) actor=next;
-    pending=''; note(293.66); draw();
+    pending=''; note(293.66);
+    drawKeyboardFocus(next>=0?firstSkill:'[data-commit]',keyboard);
   }
-  function redrawFocus(selector){
+  function redrawFocus(selector,scroll=false){
     draw();
-    host.querySelector(selector)?.focus({preventScroll:true});
+    host.querySelector(selector)?.focus({preventScroll:!scroll});
+  }
+  function drawKeyboardFocus(selector,keyboard){
+    if(keyboard)redrawFocus(selector,true);
+    else draw();
+  }
+  function enterBattleFocus(keyboard){
+    window.scrollTo(0,0);
+    redrawFocus(keyboard?firstSkill:'[data-actor="0"]',keyboard);
   }
   const restartDialog=document.getElementById('restart-dialog');
   let restartOpener=null;
@@ -472,12 +482,12 @@
   host.addEventListener('click',e=>{
     const button=e.target.closest('button');
     if(!button||button.disabled)return;
-    const d=button.dataset;
+    const d=button.dataset, keyboard=e.detail===0;
     if(showing){
       if(phase!=='battle'||d.go!==battleExit()||!G.result(game))return;
       stopFeedback();
     }
-    if(d.go==='yard') { phase='yard'; note(196); draw(); }
+    if(d.go==='yard') { phase='yard'; note(196); drawKeyboardFocus('[data-clue]',keyboard); }
     else if(d.go==='restart'){
       if(!departure){restartRun();return;}
       if(restartDialog.open)return;
@@ -513,7 +523,7 @@
     else if(d.go==='pier'&&phase==='freight'&&departure.knockCount===knocks.length){
       game=G.startPier(departure.outcome==='rescue',departure.lumbreWell);
       phase='battle'; actor=0; pending=''; plan=[null,null]; lastEvents=[];
-      note(120,0,'triangle',.29); redrawFocus('[data-actor="0"]'); window.scrollTo(0,0);
+      note(120,0,'triangle',.29); enterBattleFocus(keyboard);
     }
     else if(d.go==='pier-end'&&game?.stage==='pier'&&G.result(game)){
       phase='pier-end'; redrawFocus(G.result(game)==='escaped'?'[data-go="crossing"]':'[data-go="restart"]'); window.scrollTo(0,0);
@@ -581,7 +591,7 @@
       if(d.shore!=='boat'&&!(d.shore==='east'&&heard))return;
       game=G.startBreakwater(d.shore,heard);
       phase='battle'; actor=0; pending=''; plan=[null,null]; lastEvents=[];
-      note(125,0,'triangle',.29); redrawFocus('[data-actor="0"]'); window.scrollTo(0,0);
+      note(125,0,'triangle',.29); enterBattleFocus(keyboard);
     }
     else if(d.go==='shore-end'&&game?.stage==='shore'&&G.result(game)){
       const won=G.result(game)==='shore';
@@ -626,7 +636,7 @@
       }else if(d.go!=='bank'||!(phase==='lock'||phase==='bank-end'&&G.result(game)==='defeat'))return;
       game=G.startBank(departure.lock.result,departure.bankPartner);
       phase='battle'; actor=0; pending=''; plan=[null,null]; lastEvents=[];
-      note(139,0,'triangle',.21); redrawFocus('[data-actor="0"]'); window.scrollTo(0,0);
+      note(139,0,'triangle',.21); enterBattleFocus(keyboard);
     }
     else if(d.go==='bank-end'&&game?.stage==='bank'&&G.result(game)){
       phase='bank-end'; redrawFocus(G.result(game)==='bank'?'[data-go="restart"]':'[data-go="bank"]'); window.scrollTo(0,0);
@@ -652,21 +662,34 @@
       if(open) note(260,.16,'triangle',.28);
       redrawFocus(open?'[data-go="pier"]':'[data-knock="'+d.knock+'"]');
     }
-    else if(d.clue) { seenClue=!seenClue; note(208); draw(); }
+    else if(d.clue) { seenClue=!seenClue; note(208); drawKeyboardFocus('[data-clue]',keyboard); }
     else if(d.route) {
       selectedRoute=d.route; game=G.start(d.route); phase='battle'; actor=0; pending=''; plan=[null,null]; lastEvents=[];
-      note(156,0,'triangle',.38); note(220,.11,'sine',.44); draw(); window.scrollTo(0,0);
+      note(156,0,'triangle',.38); note(220,.11,'sine',.44); window.scrollTo(0,0); drawKeyboardFocus(firstSkill,keyboard);
     }
-    else if(d.actor!=null) { actor=Number(d.actor); pending=''; draw(); }
-    else if(d.skill) { if(G.skills[d.skill].target||d.skill==='winch'&&game.relevo){ pending=d.skill; draw(); }else choose(d.skill); }
-    else if(d.target!=null&&pending) choose(pending,Number(d.target));
-    else if(d.back) { pending=''; draw(); }
+    else if(d.actor!=null) { actor=Number(d.actor); pending=''; drawKeyboardFocus('[data-actor="'+actor+'"]',keyboard); }
+    else if(d.skill) {
+      if(G.skills[d.skill].target||d.skill==='winch'&&game.relevo){
+        pending=d.skill; drawKeyboardFocus('[data-target]:not([disabled])',keyboard);
+      }else choose(d.skill,undefined,keyboard);
+    }
+    else if(d.target!=null&&pending) choose(pending,Number(d.target),keyboard);
+    else if(d.back) {
+      const previous=pending; pending='';
+      drawKeyboardFocus('[data-skill="'+previous+'"]',keyboard);
+    }
     else if(d.commit&&!pending&&G.play(game,plan)) {
       showing=true; pending=''; lastEvents=game.events.slice();
       lastEvents.slice(0,6).forEach((item,i)=>note(item.kind==='rescue'?440:item.kind==='guard'?160:94+i*18,i*.065,item.kind==='attack'?'triangle':'sine',.16));
       actor=game.allies.findIndex(alive); if(actor<0)actor=0;
-      plan=[null,null]; draw();
-      feedbackTimer=setTimeout(()=>{stopFeedback(); draw();},reduce.matches?0:470);
+      plan=[null,null];
+      const next=G.result(game)?'[data-go="'+battleExit()+'"]':firstSkill;
+      drawKeyboardFocus(next,keyboard&&!!G.result(game));
+      feedbackTimer=setTimeout(()=>{
+        stopFeedback();
+        const active=document.activeElement;
+        drawKeyboardFocus(next,keyboard&&(active===document.body||host.contains(active)));
+      },reduce.matches?0:470);
     }
   });
   audio.addEventListener('click',()=>{

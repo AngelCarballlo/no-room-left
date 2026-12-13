@@ -756,6 +756,66 @@ async function firstKnockdown(p,cover){
   assert.equal(await coal.locator('.meter').getAttribute('value'),cover?'4':'0');
   assert.equal(await coal.evaluate(el=>el.classList.contains('down')),!cover);
 }
+async function keyRescuePier(p) {
+  const tabCounts=[];
+  const fromFocus=selector=>p.evaluate(sel=>document.activeElement?.matches(sel),selector);
+  async function key(sel){
+    let n=0;
+    for(;n<20&&!await fromFocus(sel);n++) await p.keyboard.press('Tab');
+    assert.ok(n<20,'Tab cannot reach '+sel);
+    tabCounts.push([sel,n]);
+    await p.keyboard.press('Enter');
+  }
+  async function focus(sel, message){
+    await p.waitForFunction(sel=>document.activeElement?.matches(sel),sel,{timeout:4000});
+    assert.ok(await fromFocus(sel),message||sel);
+  }
+  async function orderK(id,t){
+    await key('[data-skill="'+id+'"]');
+    if(t!=null){
+      await focus('[data-target]:not([disabled])','A targeted skill must hand off to target selection');
+      await key('[data-target="'+t+'"]');
+    }
+  }
+  async function commitK(next){
+    await key('[data-commit]');
+    if(next)await focus(next);
+    await p.waitForTimeout(110);
+  }
+  await p.evaluate(()=>{window.keyEvents=[];document.addEventListener('keydown',e=>{if(e.key==='Tab'||e.key==='Enter')window.keyEvents.push(e.isTrusted);},true);});
+  await key('[data-go="yard"]'); await focus('[data-clue]');
+  await key('[data-clue]'); await focus('[data-clue]');
+  await key('[data-route="drain"]'); await focus('[data-skill="cut"]');
+  await key('[data-skill="cut"]'); await focus('[data-target="0"]');
+  await p.keyboard.press('Shift+Tab'); await focus('[data-back]');
+  await key('[data-back]'); await focus('[data-skill="cut"]','Cancelling selection returns focus to the originating skill.');
+  await key('[data-skill="cut"]'); await focus('[data-target="0"]');
+  await p.setViewportSize({width:568,height:320});
+  await focus('[data-target="0"]','Orientation change preserves the current target selector.');
+  await key('[data-target="1"]'); await focus('[data-skill="anchor"]');
+  const box=await p.locator('[data-skill="anchor"]').boundingBox();
+  assert.ok(box&&box.y>=0&&box.y+box.height<=320,'Keyboard handoff must be visible after turning to landscape: '+JSON.stringify(box));
+  if(process.env.QA_OUT) await p.screenshot({path:path.join(process.env.QA_OUT,'keyboard-landscape-anchor.png')});
+  await p.setViewportSize({width:320,height:568});
+  await orderK('anchor',0); await focus('[data-commit]');
+  await commitK('[data-skill="cut"]');
+  await orderK('unhook',1); await orderK('anchor',0); await focus('[data-commit]'); await commitK('[data-skill="cut"]');
+  await orderK('cut',0); await orderK('anchor',0); await focus('[data-commit]'); await commitK('[data-go="ending"]');
+  assert.equal(await p.locator('[data-go="ending"]').count(),1,'One Enter does not skip the finale after executing.');
+  await key('[data-go="ending"]'); await focus('[data-destination="train"]');
+  await key('[data-destination="train"]'); await key('[data-work="train"]'); await focus('[data-go="freight"]');
+  await key('[data-go="freight"]'); await key('[data-read-knocks]'); await key('[data-knock="short"]'); await key('[data-knock="long"]');
+  await focus('[data-go="pier"]'); await key('[data-go="pier"]');
+  assert.match(await p.locator('h1').textContent(),/Muelle 04/);
+  await orderK('winch',null); await focus('[data-skill="anchor"]');
+  await orderK('ward',null); await focus('[data-commit]');
+  await commitK('[data-skill="cut"]');
+  assert.equal(await p.locator('[data-grua] b').textContent(),'1 / 3');
+  assert.ok(await p.evaluate(()=>window.keyEvents.length>25&&window.keyEvents.every(Boolean)));
+  const tabs=tabCounts.reduce((n,[,r])=>n+r,0)+1;
+  assert.ok(tabs<45,'Keyboard navigation is still taking unnecessary Tab presses: '+tabs);
+  console.log('PASS trusted Tab/Enter intro -> rescue -> freight -> first Muelle pull, '+tabs+' Tab presses; both orientations.');
+}
 async function decisiveTouch(p){
   await intro(p,'drain');
   await order(p,'cut',1); await order(p,'anchor',0); await touch(p,'[data-commit]');
@@ -798,6 +858,11 @@ async function decisiveTouch(p){
     const moving=await normal.newPage(); await moving.goto(url());
     await decisiveTouch(moving);
     await normal.close();
+
+    const keyboard=await wk.newContext({...devices['iPhone 13'], viewport:{width:320,height:568},
+      screen:{width:320,height:568}, deviceScaleFactor:1, reducedMotion:'reduce'});
+    const keys=await keyboard.newPage();
+    await keys.goto(url()); await keyRescuePier(keys); await keyboard.close();
 
     const testCabin=await wk.newContext({...devices['iPhone 13'], viewport:{width:320,height:568},
       screen:{width:320,height:568}, deviceScaleFactor:1, reducedMotion:'reduce'});
