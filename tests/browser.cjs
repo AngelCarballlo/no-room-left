@@ -19,7 +19,11 @@ const url=()=> 'http://127.0.0.1:'+server.address().port+'/';
 async function touch(page,selector){await page.locator(selector).tap({timeout:3000});}
 const action=(p,a)=>touch(p,'[data-skill="'+a+'"]');
 const target=(p,i)=>touch(p,'[data-target="'+i+'"]');
-async function order(p,a,i){await action(p,a); if(i!=null)await target(p,i);}
+async function order(p,a,i){
+  await action(p,a);
+  if(a==='guard'&&await p.locator('[data-cover="guard"]').count())await touch(p,'[data-cover="guard"]');
+  if(i!=null)await target(p,i);
+}
 async function commit(p){
   await touch(p,'[data-commit]');
   if(await p.locator('[data-go="ending"]').count()===0) await p.waitForFunction(()=>!document.querySelector('[data-commit]')||!document.querySelector('.orders button[data-actor]:not([disabled])')===false,{}, {timeout:3000});
@@ -1443,6 +1447,60 @@ async function practiceRun(p){
   assert.equal(await p.locator(practice+','+leave).count(),0);
   console.log('PASS optional one-turn drill: touch failure, keyboard retry/success, and clean campaign.');
 }
+async function stationInterpose(p){
+  await intro(p,'drain');
+  await order(p,'cut',1); await order(p,'anchor',0); await commit(p);
+  await action(p,'guard'); await touch(p,'[data-cover="interpose"]');
+  await order(p,'unhook',1);
+  assert.match(await p.locator('[data-forecast="watch"]').textContent(),/Ascua intercepta.*−7/);
+  assert.match(await p.locator('[data-forecast="captive"]').textContent(),/Liberar evita el ataque/);
+  await aboveFold(p,'[data-commit]');
+  if(process.env.QA_OUT)await p.screenshot({path:path.join(process.env.QA_OUT,'interpose-station-plan.png')});
+  await commit(p);
+  assert.equal(await p.locator('[data-chain-state]').getAttribute('data-chain-state'),'freed');
+  assert.equal(await p.locator('[data-unit="coal"] .meter').getAttribute('value'),'11');
+  assert.equal(await p.locator('[data-unit="mist"] .meter').getAttribute('value'),'34');
+  await order(p,'guard'); await order(p,'mend',0); await commit(p);
+  for(let i=0;i<2;i++){await order(p,'cut',0); await order(p,'anchor',0); await commit(p);}
+  assert.equal(await p.locator('[data-unit="coal"] .meter').getAttribute('value'),'8');
+  assert.equal(await p.locator('[data-go="ending"]').count(),1);
+  console.log('PASS Ascua intercepts Vigía while Bruma genuinely frees Lumbre.');
+}
+async function pierInterpose(p){
+  const guard='[data-cover="guard"]', help='[data-cover="interpose"]', crane=p.locator('[data-grua] b');
+  const hp=id=>p.locator('[data-unit="'+id+'"] .meter').getAttribute('value');
+  await rescue(p);
+  for(const s of ['[data-go="ending"]','[data-destination="train"]','[data-work="train"]','[data-go="freight"]',
+    '[data-knock="short"]','[data-knock="long"]','[data-go="pier"]']) await touch(p,s);
+  await action(p,'guard');
+  if(process.env.QA_OUT)await p.screenshot({path:path.join(process.env.QA_OUT,'interpose-menu.png')});
+  assert.equal(await p.locator(help).count(),1,'When an aimed hit targets Bruma, covering herself is not Ascua’s only option.');
+  await aboveFold(p,guard); await aboveFold(p,help);
+  await touch(p,help);
+  assert.match(await p.locator('[data-forecast="lantern"]').textContent(),/Ascua intercepta.*−7/);
+  await touch(p,'[data-actor="0"]'); await order(p,'guard'); await order(p,'winch');
+  assert.doesNotMatch(await p.locator('[data-forecast="lantern"]').textContent(),/intercepta/);
+  await commit(p);
+  assert.deepEqual([await hp('coal'),await hp('mist')],['27','30']);
+  assert.equal(await crane.textContent(),'1 / 3');
+  await order(p,'guard'); await order(p,'winch');
+  assert.equal(await p.locator('[data-winch-preview]').getAttribute('data-winch-preview'),'risk');
+  await touch(p,'[data-actor="0"]'); await action(p,'guard'); await touch(p,help);
+  assert.match(await p.locator('[data-forecast="clamp"]').textContent(),/Ascua intercepta.*−10/);
+  assert.match(await p.locator('[data-forecast="lantern"]').textContent(),/Ascua.*−5.*Bruma.*−10/);
+  assert.equal(await p.locator('[data-winch-preview]').getAttribute('data-winch-preview'),'safe');
+  await aboveFold(p,'[data-commit]');
+  if(process.env.QA_OUT)await p.screenshot({path:path.join(process.env.QA_OUT,'interpose-plan.png')});
+  await commit(p);
+  assert.deepEqual([await hp('coal'),await hp('mist')],['12','20']);
+  assert.equal(await crane.textContent(),'2 / 3');
+  await order(p,'guard'); await order(p,'mend',0); await commit(p);
+  await order(p,'guard'); await order(p,'winch'); await commit(p);
+  assert.deepEqual([await hp('coal'),await hp('mist')],['3','6']);
+  assert.equal(await crane.textContent(),'3 / 3');
+  await touch(p,'[data-go="pier-end"]'); await cross(p,'train',false,true);
+  console.log('PASS Muelle: guard preserved Ascua, later interception saved Bruma and the actual crank.');
+}
 async function firstKnockdown(p,cover){
   await intro(p,'signal');
   for(let turn=0;turn<2;turn++){
@@ -1484,6 +1542,7 @@ async function keyRescuePier(p) {
   }
   async function orderK(id,t){
     await key('[data-skill="'+id+'"]');
+    if(id==='guard'&&await p.locator('[data-cover="guard"]').count())await key('[data-cover="guard"]');
     if(t!=null){
       await focus('[data-target]:not([disabled])','A targeted skill must hand off to target selection');
       await key('[data-target="'+t+'"]');
@@ -1551,6 +1610,7 @@ async function lateKeys(p,radio) {
   }
   async function orderK(id,t){
     await key(skill(id));
+    if(id==='guard'&&await p.locator('[data-cover="guard"]').count())await key('[data-cover="guard"]');
     if(t!=null)await key(target(t));
   }
   async function commitK(){
@@ -1920,6 +1980,7 @@ async function chainFromFirstOrders(p,route){
     await cabinPage.reload(); await stationRematch(cabinPage,'signal',false);
     await cabinPage.reload(); await stationRematch(cabinPage,'drain',true);
     await cabinPage.reload(); await freightRotate(cabinPage,true,true);
+    await cabinPage.reload(); await stationInterpose(cabinPage);
     await cabinPage.reload(); await rescueGrounded(cabinPage);
     process.env.QA_BOX='keep';
     await ending(cabinPage,/Dos golpes/,'train',true,'handoff');

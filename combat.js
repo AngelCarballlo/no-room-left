@@ -13,11 +13,12 @@
   const sets=[['cut','storm','guard','unhook'],['anchor','mend','ward','unhook']];
   const sortingWindows={order:2,hook:3};
   const actions=(s,who)=>s.stage==='sorting'?[...sets[who].slice(0,-1),s.route==='order'?'audit':'catch-cart']:
-    s.stage==='pier'?[...sets[who].slice(0,-1),'winch']:
+    s.stage==='pier'?[...sets[who].slice(0,-1),'winch',...(who===0?['interpose']:[])]:
     s.stage==='shore'?[...sets[who].slice(0,-1),s.route==='east'?'echo':s.boatTarp?'tarp-boat':'moor']:
     s.stage==='bank'?(s.allies[who].id==='captive'?['charge','follow','guard','escort']:
       [...sets[who].slice(0,-1),'escort',...(who===0&&s.kit&&s.allies[0].hp<s.allies[0].max?['dress']:[])]):
-    s.route==='signal'&&s.turn===1&&who===1?['anchor','ground','ward','unhook']:sets[who];
+    s.route==='signal'&&s.turn===1&&who===1?['anchor','ground','ward','unhook']:
+    who===0&&!s.practice?[...sets[who],'interpose']:sets[who];
   const releaseAt=16;
   const skills={
     cut:{name:'Tajo brasa', help:'15 daño · un blanco', target:true, cost:0, kind:'attack', power:15},
@@ -33,6 +34,7 @@
     audit:{name:'Cotejar orden',help:'En Sello · Buril en pie',cost:0,kind:'claim'},
     'catch-cart':{name:'Trabar carro',help:'En Bifurcación · resiste',cost:0,kind:'claim'},
     guard:{name:'Cubrirse', help:'Reduce daño recibido', cost:0, kind:'guard'},
+    interpose:{name:'Interponerse',help:'Recibe un golpe por Bruma',cost:1,kind:'guard'},
     dress:{name:'Vendaje', help:'Cúbrete y cura hasta 8 PV', cost:0, kind:'guard', power:8},
     unhook:{name:'Liberar', help:'Lumbre: '+releaseAt+' PV o menos', target:true, cost:1, kind:'rescue'},
     anchor:{name:'Golpe de marea', help:'11 daño · un blanco', target:true, cost:0, kind:'attack', power:11},
@@ -132,6 +134,8 @@
     const actor=s.allies[who], k=skills[id];
     if(result(s)!==null||!up(actor)||!k||!actions(s,who).includes(id)||k.cost>actor.focus) return false;
     if(k.kind==='tactic'&&(s.used||(id==='echo'&&!s.foes.every(up)))) return false;
+    if(id==='interpose')return up(s.allies[1])&&intentions(s).some(e=>e.targets.length===1&&e.targets[0]===1&&
+      !(s.pierDecoy&&s.turn===1&&s.foes[e.foe].id==='lantern'));
     if(k.kind==='claim') return s.turn===sortingWindows[s.route];
     if(id==='escort') return target===0||target===1;
     if(id==='winch') return target==null||target===0||target===1&&s.relevo;
@@ -189,13 +193,14 @@
     }
     const queue=plan.map((p,i)=>p?{...p,i}:null).filter(Boolean);
     const priority={ward:0,guard:0,heal:1,ground:1,rescue:2,tactic:2,attack:3,follow:4,winch:5,escort:5,claim:5};
-    let echo=-1, sheltered=-1, canopy=false;
+    let echo=-1, sheltered=-1, canopy=false, interpose=-1;
     queue.sort((a,b)=>priority[skills[a.id].kind]-priority[skills[b.id].kind]);
     for(const {id,target,i} of queue){
       const actor=s.allies[i], k=skills[id];
       actor.focus-=k.cost;
       if(k.kind==='guard'||k.kind==='ward') {
         if(k.kind==='ward') guard.fill(true); else guard[i]=true;
+        if(id==='interpose')interpose=i;
         if(id==='dress'){
           s.kit=false;
           const healed=amount(actor,k.power);
@@ -260,7 +265,13 @@
         }
       }
       if(canopy){projected.canopy=true;continue;}
-      for(const i of command.targets) {
+      let targets=command.targets;
+      if(interpose>=0&&targets.length===1&&targets[0]===1&&up(s.allies[interpose])){
+        projected.interposed={target:interpose,from:1};
+        targets=[interpose]; interpose=-1;
+        notes.push(name(s.allies[targets[0]])+' intercepta '+command.title.toLowerCase());
+      }
+      for(const i of targets) {
         if(i===sheltered){
           projected.sheltered=i;
           if(command.grabsCabo){

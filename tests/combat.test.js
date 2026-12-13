@@ -962,3 +962,48 @@ test('the retained tarp replaces the boat rope: both allies sheltered once, but 
     assert.deepEqual(s.allies.map(x=>x.hp),canvas?[20,14]:[20,4]);
   }
 });
+
+test('Ascua may intercept one aimed hit for Bruma at a cost without redirecting area attacks',()=>{
+  const move=(id,target)=>({id,target}), normal=move('guard'), intercept=move('interpose'), crank=move('winch');
+  const B=()=>game.startPier(true,false);
+  const a=B(), b=B();
+  assert.equal(game.can(game.startPractice(),0,'interpose'),false);
+  assert.equal(game.can(game.startPier(true,true,true),0,'interpose'),false,'The decoy already diverts the only aimed blow.');
+  assert.equal(game.can(game.startBreakwater('boat',false),0,'interpose'),false);
+  assert.equal(game.can(a,1,'interpose'),false);
+  assert.equal(game.can(a,0,'interpose'),true);
+  assert.ok(game.play(a,[normal,crank])&&game.play(b,[intercept,crank]));
+  assert.deepEqual(a.allies.map(x=>[x.hp,x.focus]),[[27,3],[30,3]]);
+  assert.deepEqual(b.allies.map(x=>[x.hp,x.focus]),[[20,2],[44,3]]);
+  const lost=B(); lost.allies[0].hp=1;
+  const beforeIntercept=game.forecast(lost,[intercept,crank]).threats;
+  assert.equal(beforeIntercept[0].hits[0].falls,true);
+  assert.equal(beforeIntercept[1].interposed,undefined,'An ally who already fell cannot intercept.');
+  assert.deepEqual(beforeIntercept[1].hits,[{target:1,loss:14}]);
+  const stamp=JSON.stringify(a);
+  const guarded=game.forecast(a,[normal,crank]), covered=game.forecast(a,[intercept,crank]);
+  assert.equal(JSON.stringify(a),stamp);
+  assert.equal(guarded.winch.advances,false);
+  assert.equal(covered.winch.advances,true);
+  assert.deepEqual(covered.threats[0].interposed,{target:0,from:1});
+  assert.deepEqual(covered.threats[0].hits,[{target:0,loss:10}]);
+  assert.deepEqual(covered.threats[1].hits,[{target:0,loss:5},{target:1,loss:10}]);
+  const pier=structuredClone(a);
+  assert.ok(game.play(pier,[normal,crank]));
+  assert.equal(pier.allies[1].hp,0);
+  assert.equal(pier.progress,1);
+  assert.ok(game.play(a,[intercept,crank]));
+  assert.deepEqual(a.allies.map(x=>x.hp),[12,20]);
+  assert.equal(a.progress,2);
+  assert.ok(game.play(a,[normal,move('mend',0)]));
+  assert.ok(game.play(a,[normal,crank]));
+  assert.deepEqual(a.allies.map(x=>x.hp),[3,6]);
+  assert.equal(game.result(a),'escaped');
+  const station=game.start('drain');
+  assert.equal(game.can(station,0,'interpose'),false);
+  assert.ok(game.play(station,[move('cut',1),move('anchor',0)]));
+  assert.equal(game.can(station,0,'interpose'),true);
+  assert.ok(game.play(station,[intercept,move('unhook',1)]));
+  assert.equal(game.chainState(station),'freed');
+  assert.deepEqual(station.allies.map(x=>x.hp),[11,34]);
+});

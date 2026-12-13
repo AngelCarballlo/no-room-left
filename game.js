@@ -567,10 +567,10 @@
         else if(e.canopy) danger='<strong class="averted">Ambos bajo la lona</strong>';
         else if(e.tethered) danger='<strong class="averted">Rastra queda amarrada</strong>';
         else if(e.interrupted) danger='<strong class="averted">'+(e.interrupted==='moored'?'Suelta el cabo':e.interrupted==='diverted'?'Lumbre desvía el haz':e.interrupted==='freed'?'Liberar evita el ataque':'Ataque interrumpido')+'</strong>';
-        else if(e.sheltered!=null || e.hits && (e.hits.length!==e.targets.length || e.hits.some(h=>h.falls||h.loss!==e.power))){
+        else if(e.interposed || e.sheltered!=null || e.hits && (e.hits.length!==e.targets.length || e.hits.some(h=>h.falls||h.loss!==e.power))){
           const hits=e.hits.map(h=>{
-            const ally=game.allies[h.target], label=names(ally);
-            return (h.falls?'<strong data-forecast-fall="'+ally.id+'">'+label+' cae</strong>':label)+' <i>−'+h.loss+'</i>';
+            const ally=game.allies[h.target], label=names(ally)+(e.interposed?' intercepta':'');
+            return (h.falls?'<strong data-forecast-fall="'+ally.id+'">'+label+(e.interposed?' y cae':' cae')+'</strong>':label)+' <i>−'+h.loss+'</i>';
           });
           if(e.sheltered!=null) hits.unshift('<strong class="averted">'+names(game.allies[e.sheltered])+' a cubierto</strong>');
           danger=hits.join(' · ')||'Sin blanco';
@@ -591,18 +591,23 @@
     '</section>';
   }
   function actionOptions(u,chainPlan){
-    return '<div class="skills" aria-label="Acciones de '+names(u)+'">'+G.actions(game,actor).filter(id=>id!=='dress').map(id=>{
+    return '<div class="skills" aria-label="Acciones de '+names(u)+'">'+G.actions(game,actor).filter(id=>id!=='dress'&&id!=='interpose').map(id=>{
       const k=G.skills[id], possible=k.target?Array.from({length:2},(_,i)=>G.can(game,actor,id,i)).some(Boolean):G.can(game,actor,id);
-      const chosen=plan[actor]?.id===id||id==='guard'&&plan[actor]?.id==='dress', reserved=G.shared(id)&&G.shared(plan[1-actor]?.id);
-      const help=id==='unhook'&&chainPlan==='loose'?'No en este turno':id==='unhook'&&game.grounded?'Cierre a tierra':id==='winch'&&game.relevo?'Lumbre puede relevarte':id==='guard'&&G.can(game,actor,'dress')?'Normal o con vendaje':k.help;
+      const chosen=plan[actor]?.id===id||id==='guard'&&['dress','interpose'].includes(plan[actor]?.id), reserved=G.shared(id)&&G.shared(plan[1-actor]?.id);
+      const help=id==='unhook'&&chainPlan==='loose'?'No en este turno':id==='unhook'&&game.grounded?'Cierre a tierra':id==='winch'&&game.relevo?'Lumbre puede relevarte':id==='guard'&&G.can(game,actor,'dress')?'Normal o con vendaje':
+        id==='guard'&&G.can(game,actor,'interpose')?'A ti o por Bruma':k.help;
       return '<button data-skill="'+id+'" '+(!possible||showing||reserved?'disabled':'')+' aria-pressed="'+chosen+'"><span aria-hidden="true">'+icons[k.kind]+'</span><b>'+k.name+'</b>'+
         (k.cost?'<em class="cost" aria-label="'+k.cost+' pulsos">'+k.cost+'◇</em>':'')+'<small>'+help+'</small></button>';
     }).join('')+'</div>';
   }
   function targetOptions(){
-    if(pending==='guard')return '<div class="target-line"><b>Cubrirse</b><button class="quiet" data-back="1">Cambiar</button></div><div class="targets">'+
-      '<button data-cover="guard"><span><b>Solo cubrirse</b><small>Conserva el botiquín</small></span></button>'+
-      '<button data-cover="dress"><span><b>Usar vendaje</b><small>Cúbrete y cura hasta 8 PV</small></span></button></div>';
+    if(pending==='guard'){
+      const intercept=G.can(game,actor,'interpose');
+      return '<div class="target-line"><b>Cubrirse</b><button class="quiet" data-back="1">Cambiar</button></div><div class="targets">'+
+        '<button data-cover="guard"><span><b>Solo cubrirse</b><small>'+(intercept?'Reduce tu daño':'Conserva el botiquín')+'</small></span></button>'+
+        (intercept?'<button data-cover="interpose"><span><b>Interponerse · 1◇</b><small>Recibe un golpe por Bruma</small></span></button>':
+          '<button data-cover="dress"><span><b>Usar vendaje</b><small>Cúbrete y cura hasta 8 PV</small></span></button>')+'</div>';
+    }
     if(pending==='winch')return '<div class="target-line"><b>Girar grúa</b><button class="quiet" data-back="1">Cambiar</button></div><div class="targets">'+
       '<button data-target="0">'+svg(game.allies[actor].id)+'<span><b>Girar solo</b><small>Guarda el relevo</small></span></button>'+
       '<button data-target="1">'+svg('captive')+'<span><b>Con Lumbre</b><small>Gasta relevo<br>Sostiene si caes</small></span></button></div>';
@@ -929,13 +934,13 @@
     else if(d.route) startStation(d.route,keyboard);
     else if(d.actor!=null) { actor=Number(d.actor); pending=''; drawKeyboardFocus('[data-actor="'+actor+'"]',keyboard); }
     else if(d.skill) {
-      if(d.skill==='guard'&&G.can(game,actor,'dress')){
+      if(d.skill==='guard'&&(G.can(game,actor,'dress')||G.can(game,actor,'interpose'))){
         pending='guard'; drawKeyboardFocus('[data-cover="guard"]',keyboard);
       }else if(G.skills[d.skill].target||d.skill==='winch'&&game.relevo){
         pending=d.skill; drawKeyboardFocus('[data-target]:not([disabled])',keyboard);
       }else choose(d.skill,undefined,keyboard);
     }
-    else if(pending==='guard'&&['guard','dress'].includes(d.cover)) choose(d.cover,undefined,keyboard);
+    else if(pending==='guard'&&['guard','dress','interpose'].includes(d.cover)) choose(d.cover,undefined,keyboard);
     else if(d.target!=null&&pending) choose(pending,Number(d.target),keyboard);
     else if(d.back) {
       const previous=pending; pending='';
