@@ -130,6 +130,8 @@ async function spool(p,reply,rescued,choice=reply&&process.env.QA_PRIVATE_RADIO!
   assert.equal(await p.locator('[data-tape-choice]').count(),2);
   assert.equal(await p.locator('[data-spool-report]').count(),0);
   await aboveFold(p,'[data-tape-choice="keep"]');
+  await aboveFold(p,'[data-tape-choice="publish"]');
+  assert.match(await p.locator('[data-tape-choice="publish"]').textContent(),/original.*nombre.*llave.*Sonda/i);
   if(process.env.QA_OUT) await p.screenshot({path:path.join(process.env.QA_OUT,'tape-listen.png')});
   await touch(p,'[data-tape-choice="'+choice+'"]');
   const report=p.locator('[data-spool-report]');
@@ -304,6 +306,9 @@ async function spool(p,reply,rescued,choice=reply&&process.env.QA_PRIVATE_RADIO!
     assert.equal(await p.locator('[data-unit="'+guard+'"] .meter').getAttribute('value'),'11');
     await order(p,'escort',side);
     assert.equal(await p.locator('[data-escort-preview]').getAttribute('data-escort-preview'),'blocked');
+    const threat=await p.locator('[data-forecast="sonda"]').textContent();
+    if(choice==='publish')assert.match(threat,/Busca a Iria.*Ascua/);
+    else assert.doesNotMatch(threat,/Busca a Iria/);
     await order(p,'anchor',side);
   }
   assert.equal(await p.locator('[data-escort-preview]').getAttribute('data-escort-preview'),'safe');

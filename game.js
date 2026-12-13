@@ -268,7 +268,7 @@
       (played&&!choice?'<p class="tape-witness" data-tape-witness="'+(rescued?'rescued':'crew')+'">'+
         svg(witness,'tape-guide')+(rescued?'Lumbre da dos golpes en la madera.':G.units[witness].name+': «Ese abrigo sigue en el refugio».')+'</p>'+
         '<div class="tape-choices" role="group" aria-label="Qué recibe el refugio">'+
-          '<button data-tape-choice="publish"><b>Entregar la voz</b><small>Con el nombre de Iria. Dejas el original.</small></button>'+
+          '<button data-tape-choice="publish"><b>Entregar el original</b><small>Con su nombre: llave, pero Sonda sigue al escolta.</small></button>'+
           '<button data-tape-choice="keep"><b>Guardar la voz</b><small>Solo el aviso sin firma. Conservas la cinta.</small></button></div>':
         choice?'<div class="spool-report" data-spool-report="'+choice+'"><b>'+channel+' · Aviso recibido</b>'+
           '<p>'+(sent?'Iria: «Abrí la reja del refugio sin permiso». ':'Sin firma. ')+'Registro en el bolsillo del abrigo azul.</p></div>'+
@@ -422,7 +422,7 @@
         return '<div data-forecast="'+game.foes[e.foe].id+'"><span>'+names(game.foes[e.foe])+' · '+e.title+'</span><b>'+danger+'</b></div>';
       }).join(''):'<div><b>'+((pier||bank)&&!ended?'Sin ataques enemigos':'Fin del combate')+'</b></div>')+'</div>'+
       '<div class="battle-message '+ (game.turn>1?'has-result':'') +'" role="status">'+
-      (escapeText||(game.turn===1?(pier?'Baja la pasarela: tres giros, uno por turno.':shore?'Recupera el carrete. Tu táctica se usa una vez.':bank?(game.allies[1].id==='captive'?'Bruma cubre a Iria. Abre un paso.':departure.outcome==='rescue'?'Lumbre cubre a Iria. Abre un paso.':'Iria espera abajo. Abre un paso y escolta.'):game.route==='drain'?'La compuerta del desagüe aflojó la cadena.':'Bruma puede descargar la cabina en el cierre.'):game.log.join(' · ')))+'</div>'+
+      (escapeText||(game.turn===1?(pier?'Baja la pasarela: tres giros, uno por turno.':shore?'Recupera el carrete. Tu táctica se usa una vez.':bank?(game.signed?'Aviso con firma: Sonda busca al escolta.':game.allies[1].id==='captive'?'Bruma cubre a Iria. Abre un paso.':departure.outcome==='rescue'?'Lumbre cubre a Iria. Abre un paso.':'Iria espera abajo. Abre un paso y escolta.'):game.route==='drain'?'La compuerta del desagüe aflojó la cadena.':'Bruma puede descargar la cabina en el cierre.'):game.log.join(' · ')))+'</div>'+
       (ended?'<div class="panel finale"><button class="primary" data-go="'+battleExit()+'">Continuar <span>→</span></button></div>':
         '<div class="panel orders"><div class="team">'+game.allies.map((u,i)=>
           '<button data-actor="'+i+'" aria-pressed="'+(actor===i)+'" '+(!alive(u)||showing?'disabled':'')+'><span>'+svg(u.id)+'<b>'+names(u)+'</b></span>'+
@@ -680,7 +680,8 @@
         if(!['mist','captive'].includes(d.bankPartner))return;
         departure.bankPartner=d.bankPartner;
       }else if(d.go!=='bank'||!(phase==='lock'||phase==='bank-end'&&G.result(game)==='defeat'))return;
-      game=G.startBank(departure.lock.result==='float'?'high':departure.lock.result,departure.bankPartner,keepsCanalKit(departure.crossing));
+      game=G.startBank(departure.lock.result==='float'?'high':departure.lock.result,departure.bankPartner,keepsCanalKit(departure.crossing),
+        departure.tape.choice==='publish');
       phase='battle'; actor=0; pending=''; plan=[null,null]; lastEvents=[];
       note(139,0,'triangle',.21); enterBattleFocus(keyboard);
     }

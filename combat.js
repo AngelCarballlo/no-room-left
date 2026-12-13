@@ -54,10 +54,10 @@
       foes:[unit('crusher'),unit('trawl')],turn:1,log:[],events:[]};
   }
   const bankLanes=['Embarcadero','Escalera'];
-  function startBank(route,partner='mist',kit=false){
+  function startBank(route,partner='mist',kit=false,signed=false){
     if(route!=='low'&&route!=='high')throw Error('No has cruzado a la ribera');
     if(partner!=='mist'&&partner!=='captive')throw Error('Compañero desconocido');
-    return {stage:'bank',route,kit,escaped:null,escort:null,allies:[unit('coal',2),unit(partner,2)],
+    return {stage:'bank',route,kit,signed,escaped:null,escort:null,allies:[unit('coal',2),unit(partner,2)],
       foes:[unit('cimbra'),unit('sonda')],turn:1,log:[],events:[]};
   }
   const up=x=>!!x&&x.state==='up'&&x.hp>0;
@@ -136,7 +136,10 @@
   }
   const preview=(s,plan)=>forecast(s,plan).threats;
   function resolve(s,plan){
-    const forecast=intentions(s); const guard=[false,false], notes=[], events=[], threatened=[];
+    const escorting=s.stage==='bank'?plan.findIndex(p=>p?.id==='escort'):-1;
+    const forecast=intentions(s).map(threat=>s.signed&&escorting>=0&&threat.foe===1?
+      {...threat,targets:[escorting],title:'Busca a Iria'}:threat);
+    const guard=[false,false], notes=[], events=[], threatened=[];
     const name=x=>units[x.id].name;
     function impact(by,victim,k,hits,ally){
       if(!up(victim)) return;
@@ -239,7 +242,7 @@
       }
     }
     if(s.stage==='bank'){
-      const i=plan.findIndex(p=>p?.id==='escort');
+      const i=escorting;
       s.escort=null;
       if(i>=0){
         const lane=plan[i].target;

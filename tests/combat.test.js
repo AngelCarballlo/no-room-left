@@ -697,3 +697,30 @@ test('the iron run from Cobertizo lights Archivo once after Ascua cuts, while th
   assert.ok(B.play(ramp,'wait')); assert.equal(B.light(ramp),4);
   assert.ok(B.play(ramp,'tile',2)); assert.equal(ramp.done,true);
 });
+
+test('a named testimony draws Sonda to the assigned escort only while alive and ordered', () => {
+  const B=game.startBank, o=(id,target)=>({id,target});
+  const setup=s=>{
+    assert.ok(game.play(s,[o('cut',0),o('charge',1)]));
+    assert.ok(game.play(s,[o('guard'),o('charge',1)]));
+    assert.deepEqual(s.allies.map(x=>x.hp),[14,8]);
+  };
+  const pub=B('high','captive',false,true), priv=B('high','captive',false,false);
+  setup(pub); setup(priv);
+  const plan=[o('cut',0),o('escort',0)], snapshot=JSON.stringify(pub);
+  assert.equal(game.forecast(pub,[o('cut',0),null]).threats[1].title,'Látigo de junco');
+  const heard=game.forecast(pub,plan), silent=game.forecast(priv,plan);
+  assert.equal(heard.threats[1].title,'Busca a Iria');
+  assert.deepEqual(heard.threats[1].targets,[1]);
+  assert.equal(heard.escort.state,'down');
+  assert.deepEqual(silent.threats[1].targets,[0]);
+  assert.equal(silent.escort.state,'safe');
+  assert.equal(JSON.stringify(pub),snapshot);
+  const rescued=structuredClone(pub), newPass=[o('escort',1),o('charge',1)];
+  assert.equal(game.forecast(rescued,newPass).escort.state,'safe');
+  assert.ok(game.play(rescued,newPass));
+  assert.equal(rescued.escaped,1);
+  assert.ok(game.play(pub,plan)); assert.ok(game.play(priv,plan));
+  assert.deepEqual(pub.allies.map(x=>x.hp),[14,0]); assert.equal(game.result(pub),null);
+  assert.deepEqual(priv.allies.map(x=>x.hp),[0,8]); assert.equal(priv.escaped,0);
+});
