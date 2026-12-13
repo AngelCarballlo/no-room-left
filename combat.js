@@ -149,7 +149,21 @@
       actor:copy.allies[operator].id, hp:copy.allies[operator].hp, advances:copy.progress>s.progress,
       ...(orders[operator].target===1&&copy.allies[operator].hp===0&&copy.progress>s.progress?{relevo:true}:{})
     };
-    return {threats,winch,chain:chainState(copy),escort:copy.escort,claim:copy.claim};
+    const chain=chainState(copy);
+    let chainActor=null;
+    if(chain!==chainState(s)){
+      if(chain==='freed')chainActor=copy.events.find(e=>e.kind==='rescue')?.actor||null;
+      if(chain==='loose'){
+        const grounder=orders.findIndex(p=>p?.id==='ground');
+        if(grounder>=0)chainActor=s.allies[grounder].id;
+        else{
+          let hp=s.foes[1].hp;
+          const loosens=copy.events.find(e=>e.ally&&e.kind==='attack'&&e.target==='captive'&&(hp-=e.amount)<=releaseAt);
+          chainActor=loosens?.actor||null;
+        }
+      }
+    }
+    return {threats,winch,chain,chainActor,escort:copy.escort,claim:copy.claim};
   }
   const preview=(s,plan)=>forecast(s,plan).threats;
   function resolve(s,plan){

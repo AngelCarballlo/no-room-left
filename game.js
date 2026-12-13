@@ -508,6 +508,8 @@
       ({safe:'paso franco',blocked:'centinela en pie',down:G.units[escort.actor].name+' caería'}[escort.state])+'</strong>':'';
 
     const chain=G.chainState(game), chainPlan=projected?.chain!==chain?projected?.chain:null;
+    const chainRole=projected?.chainActor?'<strong data-chain-role="'+projected.chainActor+'">'+G.units[projected.chainActor].name+
+      (chainPlan==='loose'?' aflojaría el cierre tras ejecutar.':' libera antes del ataque.')+'</strong>':'';
     const objective=winch?'<strong class="winch-preview" data-winch-preview="'+(winch.advances?'safe':'risk')+'">'+
       (winch.relevo?'Lumbre sostiene':winch.advances?'Giro viable':'Giro en riesgo')+'<span class="winch-detail">. '+G.units[winch.actor].name+': '+winch.hp+' PV previstos.</span></strong>':'PASARELA';
     const routeName=selectedRoute==='drain'?'DESAGÜE':'CABINA';
@@ -552,22 +554,22 @@
         return '<div data-forecast="'+game.foes[e.foe].id+'"><span>'+names(game.foes[e.foe])+' · '+e.title+'</span><b>'+danger+'</b></div>';
       }).join(''):'<div><b>'+((pier||bank||sorting)&&!ended?'Sin ataques enemigos':'Fin del combate')+'</b></div>')+'</div>'+
       '<div class="turn-recap-row'+(review?' reviewable':'')+'"><div class="battle-message '+ (game.turn>1?'has-result':'') +'" role="status">'+
-      (claimText||escapeText||(sorting?(dockOrder?'Buril debe seguir en pie para cotejar.':'El gancho solo alcanza en la bifurcación.'):game.turn===1?(pier?'Baja la pasarela: tres giros, uno por turno.':shore?'Recupera el carrete. Tu táctica se usa una vez.':bank?(game.signed?'Aviso con firma: Sonda busca al escolta.':game.allies[1].id==='captive'?'Bruma cubre a Iria. Abre un paso.':departure.outcome==='rescue'?'Lumbre cubre a Iria. Abre un paso.':'Iria espera abajo. Abre un paso y escolta.'):game.route==='drain'?'La compuerta del desagüe aflojó la cadena.':'Bruma puede descargar la cabina en el cierre.'):game.log.join(' · ')))+'</div>'+review+'</div>'+
+      (chainRole||claimText||escapeText||(sorting?(dockOrder?'Buril debe seguir en pie para cotejar.':'El gancho solo alcanza en la bifurcación.'):game.turn===1?(pier?'Baja la pasarela: tres giros, uno por turno.':shore?'Recupera el carrete. Tu táctica se usa una vez.':bank?(game.signed?'Aviso con firma: Sonda busca al escolta.':game.allies[1].id==='captive'?'Bruma cubre a Iria. Abre un paso.':departure.outcome==='rescue'?'Lumbre cubre a Iria. Abre un paso.':'Iria espera abajo. Abre un paso y escolta.'):game.route==='drain'?'La compuerta del desagüe aflojó la cadena.':'Bruma puede descargar la cabina en el cierre.'):game.log.join(' · ')))+'</div>'+review+'</div>'+
       (ended?'<div class="panel finale"><button class="primary" data-go="'+battleExit()+'">Continuar <span>→</span></button></div>':
         '<div class="panel orders"><div class="team">'+game.allies.map((u,i)=>
           '<button data-actor="'+i+'" aria-pressed="'+(actor===i)+'" '+(!alive(u)||showing?'disabled':'')+'><span>'+svg(u.id)+'<b>'+names(u)+'</b></span>'+
           '<small>'+(alive(u)?(plan[i]?(plan[i].id==='winch'&&plan[i].target===1?'Giro con Lumbre':plan[i].id==='moor'?'Amarre: '+names(game.allies[plan[i].target]):G.skills[plan[i].id].name):u.focus+' pulso'+(u.focus===1?'':'s')):'Fuera de combate')+'</small></button>'
         ).join('')+'</div>'+
-        (pending?targetOptions():actionOptions(person))+
+        (pending?targetOptions():actionOptions(person,chainPlan))+
         '<button class="commit primary" data-commit="1" '+(planned!==required||showing||pending?'disabled':'')+'>'+(showing?'En curso…':'Ejecutar turno')+
         '<span>'+planned+' / '+required+'</span></button></div>')+
     '</section>';
   }
-  function actionOptions(u){
+  function actionOptions(u,chainPlan){
     return '<div class="skills" aria-label="Acciones de '+names(u)+'">'+G.actions(game,actor).filter(id=>id!=='dress').map(id=>{
       const k=G.skills[id], possible=k.target?Array.from({length:2},(_,i)=>G.can(game,actor,id,i)).some(Boolean):G.can(game,actor,id);
       const chosen=plan[actor]?.id===id||id==='guard'&&plan[actor]?.id==='dress', reserved=G.shared(id)&&G.shared(plan[1-actor]?.id);
-      const help=id==='unhook'&&game.grounded?'Cierre a tierra':id==='winch'&&game.relevo?'Lumbre puede relevarte':id==='guard'&&G.can(game,actor,'dress')?'Normal o con vendaje':k.help;
+      const help=id==='unhook'&&chainPlan==='loose'?'No en este turno':id==='unhook'&&game.grounded?'Cierre a tierra':id==='winch'&&game.relevo?'Lumbre puede relevarte':id==='guard'&&G.can(game,actor,'dress')?'Normal o con vendaje':k.help;
       return '<button data-skill="'+id+'" '+(!possible||showing||reserved?'disabled':'')+' aria-pressed="'+chosen+'"><span aria-hidden="true">'+icons[k.kind]+'</span><b>'+k.name+'</b>'+
         (k.cost?'<em class="cost" aria-label="'+k.cost+' pulsos">'+k.cost+'◇</em>':'')+'<small>'+help+'</small></button>';
     }).join('')+'</div>';

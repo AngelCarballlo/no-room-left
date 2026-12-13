@@ -1412,6 +1412,40 @@ async function restartDuringFeedback(p){
  console.log('PASS native restart during feedback returns to a clean title and fresh fight');
 }
 
+async function chainFromFirstOrders(p,route){
+ const cabin=route==='signal';
+ await intro(p,route);
+ await order(p,'cut',cabin?0:1);
+ if(cabin)await order(p,'ground');
+ const help=p.locator('[data-skill="unhook"] small'), chain=p.locator('[data-chain-plan="loose"]');
+ assert.equal(await chain.count(),1);
+ assert.ok(await p.locator('[data-skill="unhook"]').isDisabled());
+ const cue=p.locator('[data-chain-role]');
+ assert.equal(await cue.count(),1);
+ assert.match(await cue.textContent(),cabin?/Bruma.*tras ejecutar/:/Ascua.*tras ejecutar/);
+ assert.match(await help.textContent(),/no en este turno/i);
+ if(!cabin){
+   await touch(p,'[data-actor="0"]'); await action(p,'cut');
+   assert.equal(await cue.count(),0,'An unfinished replacement order no longer predicts an opening.');
+   await target(p,1); assert.match(await cue.textContent(),/Ascua.*tras ejecutar/);
+ }
+ await aboveFold(p,'[data-commit]');
+ if(process.env.QA_OUT)await p.screenshot({path:path.join(process.env.QA_OUT,'chain-open-'+route+'.png')});
+ if(!cabin)await order(p,'anchor',0);
+ await commit(p);
+ assert.equal(await p.locator('[data-chain-state="loose"]').count(),1);
+ await touch(p,'[data-actor="1"]');
+ await order(p,'unhook',1);
+ assert.match(await p.locator('[data-chain-role]').textContent(),/Bruma.*libera antes/);
+ assert.match(await p.locator('[data-forecast="captive"]').textContent(),/evita el ataque/);
+ if(process.env.QA_OUT)await p.screenshot({path:path.join(process.env.QA_OUT,'chain-release-'+route+'.png')});
+ await order(p,'cut',0);
+ await commit(p);
+ assert.equal(await p.locator('[data-unit="captive"].freed').count(),1);
+ assert.equal(await p.locator('[data-unit="coal"] .meter').getAttribute('value'),'18');
+ console.log('PASS',route,'actor opening after execution; real Bruma release before attack');
+}
+
 (async()=>{
   await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
   const wk=await webkit.launch();
@@ -1438,6 +1472,9 @@ async function restartDuringFeedback(p){
     const testCabin=await wk.newContext({...devices['iPhone 13'], viewport:{width:320,height:568},
       screen:{width:320,height:568}, deviceScaleFactor:1, reducedMotion:'reduce'});
     const cabinPage=await testCabin.newPage(); await cabinPage.goto(url());
+    await chainFromFirstOrders(cabinPage,'drain');
+    await cabinPage.reload(); await chainFromFirstOrders(cabinPage,'signal');
+    await cabinPage.reload();
     await protectHeader(cabinPage); await cabinPage.reload();
     await intro(cabinPage,'drain');await order(cabinPage,'cut',1);await order(cabinPage,'anchor',0);await commit(cabinPage);
     await inspectTurn(cabinPage,'station');

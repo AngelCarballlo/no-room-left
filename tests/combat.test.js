@@ -837,3 +837,18 @@ test('the last load can be rescued outright or secured with opposite orders for 
   assert.ok(L.play(hook,'lower'));
   assert.equal(L.result(hook),'caught');
 });
+
+test('the opening forecast records the ally that actually loosens or releases the chain', () => {
+  const d=game.start('drain'), c=game.start('signal'), o=(id,target)=>({id,target});
+  const drill=[o('cut',1),o('anchor',0)], ground=[o('cut',0),o('ground')];
+  assert.equal(game.forecast(d,drill).chainActor,'coal');
+  assert.equal(game.forecast(c,ground).chainActor,'mist');
+  assert.equal(game.chainState(d),'taut');
+  assert.equal(game.can(d,1,'unhook',1),false);
+  assert.ok(game.play(d,drill)); assert.equal(game.can(d,1,'unhook',1),true);
+  assert.equal(game.forecast(d,[o('cut',0),o('unhook',1)]).chainActor,'mist');
+  assert.equal(game.forecast(d,[o('cut',0),null]).chainActor,null);
+  assert.equal(game.forecast(c,[o('storm'),o('anchor',1)]).chainActor,'mist');
+  const gone=game.start('drain');gone.foes[1].hp=24;
+  assert.equal(game.forecast(gone,[o('cut',1),o('anchor',1)]).chain,'down');
+});
