@@ -349,7 +349,7 @@ test('unharmed Lumbre can save one crane pull but never a wiped party', () => {
     assert.equal(s.progress,2);
   }
   const earlier=JSON.stringify(healthy);
-  assert.deepEqual(game.forecast(healthy,[assist,attack]).winch,{actor:'coal',hp:0,advances:true,relevo:true});
+  assert.deepEqual(game.forecast(healthy,[assist,attack]).winch,{actor:'coal',hp:0,advances:true,spent:true,relevo:true});
   assert.equal(JSON.stringify(healthy),earlier);
   assert.ok(game.play(hurt,[solo,attack]));
   assert.equal(hurt.progress,2);
@@ -358,12 +358,18 @@ test('unharmed Lumbre can save one crane pull but never a wiped party', () => {
   assert.equal(game.result(healthy),'escaped');
   assert.equal(healthy.relevo,false);
   assert.equal(healthy.log[0],'Lumbre sostiene la manivela','The compact report opens with the decisive action.');
-  const waste=B(true,true);
+  const waste=B(true,true), snapshot=JSON.stringify(waste);
+  assert.deepEqual(game.forecast(waste,[assist,ward]).winch,{actor:'coal',hp:27,advances:true,spent:true});
+  assert.deepEqual(game.forecast(waste,[solo,ward]).winch,{actor:'coal',hp:27,advances:true});
+  assert.equal(JSON.stringify(waste),snapshot,'Forecasting reserve spending never spends it.');
   assert.ok(game.play(waste,[assist,ward]));
+  assert.equal(waste.progress,1);
+  assert.match(waste.log[0],/Relevo gastado.*Ascua/);
   assert.equal(game.can(waste,0,assist.id,assist.target),false);
   const wiped=B(true,true);
   wiped.progress=2;
   for(const ally of wiped.allies) ally.hp=1;
+  assert.deepEqual(game.forecast(wiped,[assist,attack]).winch,{actor:'coal',hp:0,advances:false,spent:true});
   assert.ok(game.play(wiped,[assist,attack]));
   assert.equal(wiped.progress,2);
   assert.equal(game.result(wiped),'defeat');

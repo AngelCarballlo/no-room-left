@@ -1038,23 +1038,49 @@ async function ending(p,expected,route,rescued=false,pierPlan='protect',exit=res
         assert.equal(await p.locator('[data-arena-target]').count(),0,'Winch choices are modes, not physical creature targets.');
         assert.equal(await p.locator('[data-target="1"]').count(),1,'Unharmed Lumbre can visibly take one turn at the crank.');
         assert.match(await p.locator('[data-target="1"]').textContent(),/Con Lumbre/);
-        await target(p,0); await order(p,'ward'); await commit(p);
-        await order(p,'guard'); await order(p,'winch',0); await commit(p);
-        assert.equal(await crane.textContent(),'2 / 3');
-        await order(p,'winch',0);
-        const forecast=p.locator('[data-winch-preview]');
-        assert.equal(await forecast.getAttribute('data-winch-preview'),'risk');
-        await touch(p,'[data-actor="0"]'); await order(p,'winch',1);
-        assert.equal(await forecast.getAttribute('data-winch-preview'),'safe');
-        assert.match(await forecast.textContent(),/Lumbre sostiene/);
-        assert.equal(await crane.textContent(),'2 / 3');
-        await order(p,'anchor',0);
+        if(process.env.QA_OUT) await p.screenshot({path:path.join(process.env.QA_OUT,'pier-relevo-menu.png')});
+        assert.match(await p.locator('[data-target="1"]').textContent(),/Gasta relevo.*Sostiene si caes/s);
+        assert.ok(await p.locator('[data-target="1"]').evaluate(el=>el.scrollHeight<=el.clientHeight));
+        await target(p,1); await order(p,'ward');
+        const reserve=p.locator('[data-winch-spent]');
+        assert.match(await reserve.textContent({timeout:800}),/relevo.*Ascua.*resistiría/i);
         await aboveFold(p,'[data-commit]');
-        if(process.env.QA_OUT) await p.screenshot({path:path.join(process.env.QA_OUT,'pier-lumbre-320.png')});
-        await commit(p);
-        assert.equal(await crane.textContent(),'3 / 3');
-        assert.equal(await p.locator('[data-unit="coal"].down').count(),1);
-        assert.match(await p.locator('.battle-message').textContent(),/^Lumbre sostiene la manivela/);
+        if(process.env.QA_OUT) await p.screenshot({path:path.join(process.env.QA_OUT,'pier-relevo-cost.png')});
+        if(process.env.QA_WINCH_COST==='spend'){
+          await commit(p);
+          assert.equal(await crane.textContent(),'1 / 3');
+          assert.equal(await p.locator('[data-unit="coal"] .meter').getAttribute('value'),'27');
+          assert.match(await p.locator('.battle-message').textContent(),/^Relevo gastado.*Ascua/);
+          for(let i=0;i<2;i++){
+            await order(p,'guard'); await action(p,'winch');
+            assert.equal(await p.locator('[data-target="1"]').count(),0,'The reserve is already spent; Bruma completes the swing instead.');
+            await commit(p);
+          }
+          assert.equal(await crane.textContent(),'3 / 3');
+          assert.equal(await p.locator('[data-unit="mist"] .meter').getAttribute('value'),'6');
+        }else{
+          await touch(p,'[data-actor="0"]'); await order(p,'winch',0);
+          assert.equal(await reserve.count(),0);
+          await commit(p);
+          assert.equal(await crane.textContent(),'1 / 3');
+          assert.equal(await p.locator('[data-unit="coal"] .meter').getAttribute('value'),'27');
+          await order(p,'guard'); await order(p,'winch',0); await commit(p);
+          assert.equal(await crane.textContent(),'2 / 3');
+          await order(p,'winch',0);
+          const forecast=p.locator('[data-winch-preview]');
+          assert.equal(await forecast.getAttribute('data-winch-preview'),'risk');
+          await touch(p,'[data-actor="0"]'); await order(p,'winch',1);
+          assert.equal(await forecast.getAttribute('data-winch-preview'),'safe');
+          assert.match(await forecast.textContent(),/Lumbre sostiene/);
+          assert.equal(await crane.textContent(),'2 / 3');
+          await order(p,'anchor',0);
+          await aboveFold(p,'[data-commit]');
+          if(process.env.QA_OUT) await p.screenshot({path:path.join(process.env.QA_OUT,'pier-lumbre-320.png')});
+          await commit(p);
+          assert.equal(await crane.textContent(),'3 / 3');
+          assert.equal(await p.locator('[data-unit="coal"].down').count(),1);
+          assert.match(await p.locator('.battle-message').textContent(),/^Lumbre sostiene la manivela/);
+        }
         await touch(p,'[data-go="pier-end"]');
         assert.match(await p.locator('.pier-finale h1').textContent(),/Pasarela abajo/);
         await cross(p,'train',false,rescued);

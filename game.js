@@ -158,7 +158,7 @@
     const message=open?'Postigo abierto.':knockMiss?'Sin respuesta. Prueba desde el primer golpe.':knockCount?'Se encendió el primer testigo.':'El cierre escucha dos golpes.';
     const clue=rescued?'Lumbre lo repite: un golpe corto y otro largo.':'Bajo el óxido hay dos marcas: un trazo corto, seguido de uno largo.';
     const approach=departure.lumbreWell?'<div class="pier-approaches" role="group" aria-label="Qué hace Lumbre">'+
-      '<button class="primary" data-go="pier"><b>Bajar juntos</b><small>Lumbre guarda el relevo</small></button>'+
+      '<button class="primary" data-go="pier"><b>Bajar juntos</b><small>Lumbre: un relevo en la grúa</small></button>'+
       '<button data-go="pier-decoy"><b>Lumbre al vagón</b><small>Desvía el primer haz · sin relevo</small></button></div>':
       '<button class="primary" data-go="pier">Bajar al Muelle 04 <span>→</span></button>';
     host.innerHTML='<section class="story freight"><div class="freight-art" aria-hidden="true"><div class="hatch '+(open?'open':'')+'"></div><span class="plate">VAGÓN 04 / POSTIGO</span></div><article>'+
@@ -512,6 +512,8 @@
     const echoLost=forecast.find(e=>e.echoLost!=null)?.echoLost;
     const echoWarning=echoLost==null?'':'<strong data-echo-lost>Eco perdido: '+names(game.foes[echoLost])+' caería.</strong>';
     const winch=projected?.winch, escort=projected?.escort, claim=projected?.claim;
+    const winchCost=winch?.spent&&!winch.relevo?'<strong data-winch-spent>Gastas relevo: '+
+      (winch.advances?G.units[winch.actor].name+' resistiría.':'no salva el giro.')+'</strong>':'';
     const claimText=claim?'<strong data-sorting-claim="'+claim+'">'+
       ({safe:'Carga al alcance',down:'Quien interviene caería','no-witness':'Buril no podrá sellar'})[claim]+'</strong>':'';
     const escapeText=escort?'<strong data-escort-preview="'+escort.state+'">'+G.bankLanes[escort.lane]+' · '+
@@ -564,7 +566,7 @@
         return '<div data-forecast="'+game.foes[e.foe].id+'"><span>'+names(game.foes[e.foe])+' · '+e.title+'</span><b>'+danger+'</b></div>';
       }).join(''):'<div><b>'+((pier||bank||sorting)&&!ended?'Sin ataques enemigos':'Fin del combate')+'</b></div>')+'</div>'+
       '<div class="turn-recap-row'+(review?' reviewable':'')+'"><div class="battle-message '+ (game.turn>1?'has-result':'') +'" role="status">'+
-      (chainRole||claimText||escapeText||echoWarning||(sorting?(dockOrder?'Buril debe seguir en pie para cotejar.':'El gancho solo alcanza en la bifurcación.'):game.turn===1?(pier?'Baja la pasarela: tres giros, uno por turno.':shore?'Recupera el carrete. Tu táctica se usa una vez.':bank?(game.signed?'Aviso con firma: Sonda busca al escolta.':game.allies[1].id==='captive'?'Bruma cubre a Iria. Abre un paso.':departure.outcome==='rescue'?'Lumbre cubre a Iria. Abre un paso.':'Iria espera abajo. Abre un paso y escolta.'):game.route==='drain'?'La compuerta del desagüe aflojó la cadena.':'Bruma puede descargar la cabina en el cierre.'):game.log.join(' · ')))+'</div>'+review+'</div>'+
+      (chainRole||claimText||escapeText||echoWarning||winchCost||(sorting?(dockOrder?'Buril debe seguir en pie para cotejar.':'El gancho solo alcanza en la bifurcación.'):game.turn===1?(pier?'Baja la pasarela: tres giros, uno por turno.':shore?'Recupera el carrete. Tu táctica se usa una vez.':bank?(game.signed?'Aviso con firma: Sonda busca al escolta.':game.allies[1].id==='captive'?'Bruma cubre a Iria. Abre un paso.':departure.outcome==='rescue'?'Lumbre cubre a Iria. Abre un paso.':'Iria espera abajo. Abre un paso y escolta.'):game.route==='drain'?'La compuerta del desagüe aflojó la cadena.':'Bruma puede descargar la cabina en el cierre.'):game.log.join(' · ')))+'</div>'+review+'</div>'+
       (ended?'<div class="panel finale"><button class="primary" data-go="'+battleExit()+'">Continuar <span>→</span></button></div>':
         '<div class="panel orders"><div class="team">'+game.allies.map((u,i)=>
           '<button data-actor="'+i+'" aria-pressed="'+(actor===i)+'" '+(!alive(u)||showing?'disabled':'')+'><span>'+svg(u.id)+'<b>'+names(u)+'</b></span>'+
@@ -590,7 +592,7 @@
       '<button data-cover="dress"><span><b>Usar vendaje</b><small>Cúbrete y cura hasta 8 PV</small></span></button></div>';
     if(pending==='winch')return '<div class="target-line"><b>Girar grúa</b><button class="quiet" data-back="1">Cambiar</button></div><div class="targets">'+
       '<button data-target="0">'+svg(game.allies[actor].id)+'<span><b>Girar solo</b><small>Guarda el relevo</small></span></button>'+
-      '<button data-target="1">'+svg('captive')+'<span><b>Con Lumbre</b><small>Sostiene si caes</small></span></button></div>';
+      '<button data-target="1">'+svg('captive')+'<span><b>Con Lumbre</b><small>Gasta relevo<br>Sostiene si caes</small></span></button></div>';
     if(pending==='escort')return '<div class="target-line"><b>Retirada</b><button class="quiet" data-back="1">Cambiar</button></div><div class="targets">'+
       game.foes.map((u,i)=>'<button data-target="'+i+'">'+svg(u.id)+'<span><b>'+G.bankLanes[i]+'</b><small>'+
         (alive(u)?names(u)+' en pie':'Paso abierto')+'</small></span></button>').join('')+'</div>';

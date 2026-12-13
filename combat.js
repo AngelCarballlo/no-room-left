@@ -147,6 +147,7 @@
     const operator=orders.findIndex(p=>p?.id==='winch');
     const winch=operator<0||orders.every(p=>p?.id==='winch')?null:{
       actor:copy.allies[operator].id, hp:copy.allies[operator].hp, advances:copy.progress>s.progress,
+      ...(s.relevo&&!copy.relevo?{spent:true}:{}),
       ...(orders[operator].target===1&&copy.allies[operator].hp===0&&copy.progress>s.progress?{relevo:true}:{})
     };
     const chain=chainState(copy);
@@ -267,10 +268,14 @@
       const operator=plan.findIndex(p=>p?.id==='winch');
       if(operator>=0){
         const relief=plan[operator].target===1&&s.relevo;
-        if(relief)s.relevo=false;
-        if(up(s.allies[operator])||(relief&&s.allies.some(up))){
+        const standing=up(s.allies[operator]);
+        if(relief){
+          s.relevo=false;
+          if(standing)notes.unshift('Relevo gastado: '+name(s.allies[operator])+' aguantó');
+        }
+        if(standing||(relief&&s.allies.some(up))){
           s.progress++;
-          if(relief&&!up(s.allies[operator]))notes.unshift('Lumbre sostiene la manivela');
+          if(relief&&!standing)notes.unshift('Lumbre sostiene la manivela');
           notes.push('Grúa '+s.progress+' / '+craneGoal);
         } else notes.push('Se soltó la manivela');
       }
