@@ -1376,6 +1376,45 @@ async function arenaTouch(p,normalMotion=false){
   assert.ok(await p.evaluate(()=>window.arenaTouches.length>=6&&window.arenaTouches.every(Boolean)));
   console.log('PASS trusted direct arena touches: valid enemy after rotate, invalid ally/watch ignored, real rescue and 14 PV heal; fallback cards unchanged.');
 }
+async function reviewDuringFeedback(p,pier){
+  if(pier){
+    await rescue(p);
+    for(const s of ['[data-go="ending"]','[data-destination="train"]','[data-work="train"]','[data-go="freight"]',
+      '[data-knock="short"]','[data-knock="long"]','[data-go="pier"]']) await touch(p,s);
+    await order(p,'winch'); await order(p,'ward');
+  }else{
+    await intro(p,'drain');
+    await order(p,'cut',1); await order(p,'anchor',0);
+  }
+  await p.evaluate(()=>{
+    window.reviewTimes=[];
+    document.addEventListener('click',e=>{
+      if(e.target.closest('[data-commit],[data-review-turn]'))window.reviewTimes.push([performance.now(),e.isTrusted]);
+    },true);
+  });
+  const button=p.locator('[data-review-turn]'), details=p.locator('[data-turn-review]');
+  await touch(p,'[data-commit]');
+  assert.ok(await p.locator('.figurine.effect').count()>0,'Tap while normal-motion feedback is playing.');
+  const r=await button.boundingBox();
+  assert.ok(r.y>=0&&r.y+r.height<=568);
+  await p.touchscreen.tap(r.x+r.width/2,r.y+r.height/2);
+  assert.equal(await details.getAttribute('open'),'','The recap opened while feedback was playing.');
+  const [turn,review]=await p.evaluate(()=>window.reviewTimes);
+  assert.ok(review[1]&&turn[1]&&review[0]-turn[0]<470,'Only real inputs before the animation timeout count.');
+  const events=await p.locator('[data-review-events] li').allTextContents();
+  assert.ok(events.length>2);
+  const focused=await button.evaluate(el=>el===document.activeElement);
+  await p.waitForFunction(()=>!document.querySelector('.figurine.effect')&&!!document.querySelector('[data-actor]:not([disabled])'),{},{timeout:2000});
+  assert.equal(await details.getAttribute('open'),'','Finishing feedback must not close a recap that the player is reading.');
+  assert.deepEqual(await p.locator('[data-review-events] li').allTextContents(),events);
+  assert.equal(await button.evaluate(el=>el===document.activeElement),focused);
+  if(process.env.QA_OUT) await p.screenshot({path:path.join(process.env.QA_OUT,'review-after-timer-'+(pier?'pier':'station')+'.png')});
+  if(focused) await p.keyboard.press('Enter'); else await touch(p,'[data-review-turn]');
+  assert.equal(await details.getAttribute('open'),null);
+  await order(p,pier?'winch':'unhook',pier?undefined:1);
+  assert.match(await p.locator('[data-commit]').textContent(),/1 \/ 2/);
+  console.log('PASS actual recap survives feedback and next order at '+(pier?'Muelle':'Vía de carga')+'; tap '+Math.round(review[0]-turn[0])+' ms after commit.');
+}
 async function decisiveTouch(p){
   await intro(p,'drain');
   await order(p,'cut',1); await order(p,'anchor',0); await touch(p,'[data-commit]');
@@ -1548,6 +1587,8 @@ async function chainFromFirstOrders(p,route){
     await arenaTouch(moving,true); await moving.reload();
     await decisiveTouch(moving);
     await moving.reload(); await restartDuringFeedback(moving);
+    await moving.reload(); await reviewDuringFeedback(moving,false);
+    await moving.reload(); await reviewDuringFeedback(moving,true);
     await normal.close();
 
     const keyboard=await wk.newContext({...devices['iPhone 13'], viewport:{width:320,height:568},

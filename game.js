@@ -918,8 +918,16 @@
       drawKeyboardFocus(next,keyboard&&!!G.result(game));
       feedbackTimer=setTimeout(()=>{
         stopFeedback();
-        const active=document.activeElement;
-        drawKeyboardFocus(next,keyboard&&(active===document.body||host.contains(active)));
+        const active=document.activeElement, review=host.querySelector('[data-turn-review]');
+        const reviewing=active===review?.querySelector('summary');
+        if(review?.open||reviewing){
+          const scroll=review.querySelector('ol').scrollTop;
+          draw();
+          const restored=host.querySelector('[data-turn-review]');
+          restored.open=review.open;
+          restored.querySelector('ol').scrollTop=scroll;
+          if(reviewing)restored.querySelector('summary').focus({preventScroll:true});
+        }else drawKeyboardFocus(next,keyboard&&(active===document.body||host.contains(active)));
       },reduce.matches?0:470);
     }
   });
