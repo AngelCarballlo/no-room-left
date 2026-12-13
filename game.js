@@ -72,7 +72,8 @@
     if(phase==='intro'){
       host.innerHTML='<section class="story opening"><div class="hero-scene">'+svg('coal','hero-coal')+svg('mist','hero-mist')+'<span class="plate">47 M / BAJAMAR</span></div><article>'+
         header('INI / ÚLTIMO TREN','Marea<br>ciega')+'<p class="lede">El último cargamento de la Estación 07 lleva una criatura viva. En la cinta que te dejó tu hermana se oye algo más: dos golpes desde dentro de la caja.</p>'+
-        '<button class="primary" data-go="yard">Bajar al andén <span>↘</span></button></article></section>';
+        '<button class="primary" data-go="yard">Bajar al andén <span>↘</span></button>'+
+        '<button class="quiet chapter-return" data-go="practice">Ensayo de rescate</button></article></section>';
     } else if(phase==='yard'){
       host.innerHTML='<section class="story yard"><div class="hero-scene"><span class="plate">ESTACIÓN 07 / VÍA DE CARGA</span>'+svg('captive','hero-captive')+'</div><article>'+
         header('ANDÉN DE CARGA','La reja')+'<p class="lede">Un Vigía cierra el paso. La cadena que arrastra Lumbre va soldada a su armadura.</p>'+
@@ -494,14 +495,14 @@
         end?'<p class="last-load-close">Iria: «Esta vez no hay que abrir a escondidas».</p>':
         '<div class="last-load-actions">'+prepare+lower+gate+release+'</div>')+chapterReturn+'</article></section>';
   }
-  const battleExit=()=>game.stage==='sorting'?'sorting-end':game.stage==='bank'?'bank-end':game.stage==='pier'?'pier-end':game.stage==='shore'?'shore-end':'ending';
+  const battleExit=()=>game.practice?'practice-retry':game.stage==='sorting'?'sorting-end':game.stage==='bank'?'bank-end':game.stage==='pier'?'pier-end':game.stage==='shore'?'shore-end':'ending';
   function stopFeedback(){
     clearTimeout(feedbackTimer);
     feedbackTimer=0;
     showing=false;
     lastEvents=[];
   }
-  const beforeFirstTurn=()=>phase==='battle'&&game&&!game.stage&&game.turn===1;
+  const beforeFirstTurn=()=>phase==='battle'&&game&&!game.stage&&!game.practice&&game.turn===1;
   function battle(){
     const scouting=beforeFirstTurn();
     const pier=game.stage==='pier', shore=game.stage==='shore', bank=game.stage==='bank', sorting=game.stage==='sorting';
@@ -528,7 +529,9 @@
     const routeName=selectedRoute==='drain'?'DESAGÜE':'CABINA';
     const planned=game.allies.reduce((n,a,i)=>n+(alive(a)&&plan[i]?1:0),0), required=game.allies.filter(alive).length;
     const person=game.allies[actor];
-    const ended=!!G.result(game);
+    const outcome=G.result(game), ended=!!outcome, practice=game.practice;
+    const practiceCue=practice?(outcome==='practice-clear'?'Lumbre libre. Ambos en pie.':
+      outcome==='practice-fail'?(game.allies.every(alive)?'Lumbre quedó encadenada.':'Alguien cayó. Vuelve a probar.'):'Libera a Lumbre sin perder a nadie.'):'';
     const selectedSkill=G.skills[pending];
     const arenaTarget=(i,ally)=>!showing&&selectedSkill?.target&&pending!=='escort'&&pending!=='winch'&&
       !!selectedSkill.ally===ally&&G.can(game,actor,pending,i)?i:null;
@@ -536,12 +539,14 @@
     const review=game.log.length?'<details class="turn-review" data-turn-review><summary data-review-turn aria-label="Ver resultado del turno '+(game.turn-1)+'"><span>Ver turno</span></summary>'+
       '<div class="turn-review-panel"><b>Turno '+String(game.turn-1).padStart(2,'0')+'</b>'+
       '<ol data-review-events>'+game.log.map(line=>'<li>'+line+'</li>').join('')+'</ol></div></details>':'';
-    host.innerHTML='<section class="combat'+(sorting?' sorting-combat':pier?' pier-combat':shore?' shore-combat':bank?' bank-combat':' station-combat')+'"><header class="encounter"><div><p class="eyebrow">'+
-      (sorting?'CAPÍTULO 03 / VÍA 06':pier?'TURNO '+turn+' / '+objective:shore?'CAPÍTULO 02 / COSTA':bank?'CAPÍTULO 02 / RETIRADA':
-        scouting?routeName+' / TURNO '+turn:'EST. 07 / '+routeName)+'</p><h1>'+(sorting?'Apartadero 06':pier?'Muelle 04':shore?(game.route==='east'?'Rompiente Este':'Costa baja'):bank?'Ribera':'Vía de carga')+'</h1></div>'+
+    host.innerHTML='<section class="combat'+(sorting?' sorting-combat':pier?' pier-combat':shore?' shore-combat':bank?' bank-combat':' station-combat')+'"'+
+      (practice?' data-practice-result="'+(outcome||'')+'"':'')+'><header class="encounter"><div><p class="eyebrow">'+
+      (practice?'ENSAYO / 1 TURNO':sorting?'CAPÍTULO 03 / VÍA 06':pier?'TURNO '+turn+' / '+objective:shore?'CAPÍTULO 02 / COSTA':bank?'CAPÍTULO 02 / RETIRADA':
+        scouting?routeName+' / TURNO '+turn:'EST. 07 / '+routeName)+'</p><h1>'+(practice?'Rescate':sorting?'Apartadero 06':pier?'Muelle 04':shore?(game.route==='east'?'Rompiente Este':'Costa baja'):bank?'Ribera':'Vía de carga')+'</h1></div>'+
       (pier?'<span class="turn crane" data-grua aria-label="Progreso de la grúa">Grúa <b>'+game.progress+' / '+G.craneGoal+'</b></span>':
         sorting?'<span class="sorting-step" data-sorting-step="'+cartStep+'"><b>'+['Entrada','Sello','Bifurcación','Salida'][cartStep-1]+'</b>'+
           '<small data-sorting-deadline>'+(dockOrder?'Cotejar en Sello':'Trabar en Bifurcación')+'</small></span>':
+        practice?'<button class="quiet to-gate" data-go="practice-exit" aria-label="Salir del ensayo">Salir</button>':
         scouting?'<button class="quiet to-gate" data-go="yard-return" aria-label="Volver a la reja">← La reja</button>':
         '<span class="turn">Turno <b>'+turn+'</b></span>')+'</header>'+
       '<div class="arena" aria-label="'+(pier?'Muelle con dos compañeros y dos rivales':shore?'Costa con dos compañeros y dos rivales':bank?'Ribera con dos salidas':'Andén con dos compañeros y dos rivales')+'">'+
@@ -567,8 +572,9 @@
         return '<div data-forecast="'+game.foes[e.foe].id+'"><span>'+names(game.foes[e.foe])+' · '+e.title+'</span><b>'+danger+'</b></div>';
       }).join(''):'<div><b>'+((pier||bank||sorting)&&!ended?'Sin ataques enemigos':'Fin del combate')+'</b></div>')+'</div>'+
       '<div class="turn-recap-row'+(review?' reviewable':'')+'"><div class="battle-message '+ (game.turn>1?'has-result':'') +'" role="status">'+
-      (chainRole||claimText||escapeText||echoWarning||winchCost||(sorting?(dockOrder?'Buril debe seguir en pie para cotejar.':'El gancho solo alcanza en la bifurcación.'):game.turn===1?(pier?'Baja la pasarela: tres giros, uno por turno.':shore?'Recupera el carrete. Tu táctica se usa una vez.':bank?(game.signed?'Aviso con firma: Sonda busca al escolta.':game.allies[1].id==='captive'?'Bruma cubre a Iria. Abre un paso.':departure.outcome==='rescue'?'Lumbre cubre a Iria. Abre un paso.':'Iria espera abajo. Abre un paso y escolta.'):game.route==='drain'?'La compuerta del desagüe aflojó la cadena.':'Bruma puede descargar la cabina en el cierre.'):game.log.join(' · ')))+'</div>'+review+'</div>'+
-      (ended?'<div class="panel finale"><button class="primary" data-go="'+battleExit()+'">Continuar <span>→</span></button></div>':
+      (practiceCue||chainRole||claimText||escapeText||echoWarning||winchCost||(sorting?(dockOrder?'Buril debe seguir en pie para cotejar.':'El gancho solo alcanza en la bifurcación.'):game.turn===1?(pier?'Baja la pasarela: tres giros, uno por turno.':shore?'Recupera el carrete. Tu táctica se usa una vez.':bank?(game.signed?'Aviso con firma: Sonda busca al escolta.':game.allies[1].id==='captive'?'Bruma cubre a Iria. Abre un paso.':departure.outcome==='rescue'?'Lumbre cubre a Iria. Abre un paso.':'Iria espera abajo. Abre un paso y escolta.'):game.route==='drain'?'La compuerta del desagüe aflojó la cadena.':'Bruma puede descargar la cabina en el cierre.'):game.log.join(' · ')))+'</div>'+review+'</div>'+
+      (ended?'<div class="panel finale"><button class="primary" data-go="'+battleExit()+'">'+
+        (practice?'Repetir ensayo <span>↺</span>':'Continuar <span>→</span>')+'</button></div>':
         '<div class="panel orders"><div class="team">'+game.allies.map((u,i)=>
           '<button data-actor="'+i+'" aria-pressed="'+(actor===i)+'" '+(!alive(u)||showing?'disabled':'')+'><span>'+svg(u.id)+'<b>'+names(u)+'</b></span>'+
           '<small>'+(alive(u)?(plan[i]?(plan[i].id==='winch'&&plan[i].target===1?'Giro con Lumbre':plan[i].id==='moor'?'Amarre: '+names(game.allies[plan[i].target]):G.skills[plan[i].id].name):u.focus+' pulso'+(u.focus===1?'':'s')):'Fuera de combate')+'</small></button>'
@@ -635,8 +641,8 @@
     window.scrollTo(0,0);
     redrawFocus(keyboard?firstSkill:'[data-actor="0"]',keyboard);
   }
-  function startStation(route,keyboard){
-    selectedRoute=route; game=G.start(route); phase='battle'; actor=0; pending=''; plan=[null,null]; lastEvents=[];
+  function startStation(route,keyboard,practice=false){
+    selectedRoute=route; game=practice?G.startPractice():G.start(route); phase='battle'; actor=0; pending=''; plan=[null,null]; lastEvents=[];
     note(156,0,'triangle',.38); note(220,.11,'sine',.44); window.scrollTo(0,0); drawKeyboardFocus(firstSkill,keyboard);
   }
   const restartDialog=document.getElementById('restart-dialog'), homeButton=document.getElementById('game-home');
@@ -654,7 +660,7 @@
   }
   homeButton.addEventListener('click',()=>{
     if(phase==='intro')return;
-    if(phase==='yard'&&!seenClue)restartRun();
+    if(game?.practice||phase==='yard'&&!seenClue)restartRun();
     else requestRestart(homeButton);
   });
   function finishRestart(confirmed){
@@ -682,11 +688,13 @@
     const button=e.target.closest('button');
     if(!button||button.disabled)return;
     const d=button.dataset, keyboard=e.detail===0;
+    if(d.go==='practice-exit'&&game?.practice){restartRun();return;}
     if(showing){
       if(phase!=='battle'||d.go!==battleExit()||!G.result(game))return;
       stopFeedback();
     }
-    if(d.go==='yard') { phase='yard'; note(196); drawKeyboardFocus('[data-clue]',keyboard); }
+    if(d.go==='practice'&&phase==='intro'||d.go==='practice-retry'&&game?.practice&&G.result(game)) startStation('drain',keyboard,true);
+    else if(d.go==='yard') { phase='yard'; note(196); drawKeyboardFocus('[data-clue]',keyboard); }
     else if(d.go==='yard-return'&&beforeFirstTurn()){
       const from=selectedRoute;
       phase='yard'; selectedRoute=''; game=null; plan=[]; pending='';

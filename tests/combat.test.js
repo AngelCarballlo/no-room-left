@@ -882,3 +882,33 @@ test('the opening forecast records the ally that actually loosens or releases th
   const gone=game.start('drain');gone.foes[1].hp=24;
   assert.equal(game.forecast(gone,[o('cut',1),o('anchor',1)]).chain,'down');
 });
+
+test('the stand-alone rescue drill needs both allies standing and Lumbre freed after one real turn',()=>{
+  assert.equal(typeof game.startPractice,'function');
+  const drill=game.startPractice;
+  const rescue={id:'unhook',target:1};
+  const guard={id:'guard'}, ward={id:'ward'}, attack={id:'anchor',target:0};
+  for(const plan of [[guard,rescue],[rescue,ward]]){
+    const s=drill(), before=JSON.stringify(s);
+    assert.equal(game.result(s),null);
+    assert.equal(game.chainState(s),'loose');
+    assert.equal(s.allies[0].hp,7);
+    assert.equal(game.forecast(s,plan).chain,'freed');
+    assert.equal(JSON.stringify(s),before);
+    assert.ok(game.play(s,plan));
+    assert.equal(game.result(s),'practice-clear');
+    assert.equal(s.allies[0].hp,2);
+    assert.equal(game.play(s,plan),false,'The drill only plays one turn.');
+  }
+  const fallen=drill();
+  assert.ok(game.play(fallen,[rescue,attack]));
+  assert.equal(game.chainState(fallen),'freed');
+  assert.equal(game.result(fallen),'practice-fail');
+  const chained=drill();
+  assert.ok(game.play(chained,[guard,ward]));
+  assert.equal(game.result(chained),'practice-fail');
+  const story=game.start('drain');
+  assert.equal(story.allies[0].hp,36);
+  assert.equal(game.chainState(story),'taut');
+  assert.equal(story.practice,undefined);
+});

@@ -114,7 +114,7 @@ blockquote{border-left:2px solid #d0a876;color:#d7d4be;margin:.88rem 0 1.15rem;p
 @media(max-width:365px){
   #game{padding:8px}
   .mast{height:45px;padding:4px 9px;gap:8px}
-  .yard .hero-scene{height:125px}
+  .opening .hero-scene,.yard .hero-scene{height:125px}
   .yard .lede{margin:.65rem 0}
   .yard blockquote{margin:.55rem 0 .65rem}
   .yard [data-clue]{min-height:44px}

@@ -1304,6 +1304,52 @@ async function stationRematch(p,route,key){
   assert.equal(await chain.getAttribute('data-chain-state'),'freed');
   console.log('PASS real first battle defeat and rematch with rescue',route,key?'keyboard':'touch');
 }
+async function practiceRun(p){
+  const practice='[data-go="practice"]', retry='[data-go="practice-retry"]', leave='[data-go="practice-exit"]';
+  const drill=p.locator('[data-practice-result]');
+  const hp=p.locator('[data-unit="coal"] .meter');
+  const key=async selector=>{
+    const focused=()=>p.locator(selector).evaluate(el=>el===document.activeElement);
+    for(let i=0;i<15&&!await focused();i++) await p.keyboard.press('Tab');
+    assert.equal(await focused(),true);
+    await p.keyboard.press('Enter');
+  };
+  assert.equal(await p.locator(practice).count(),1,'The title offers an optional one-turn drill.');
+  await aboveFold(p,practice);
+  await aboveFold(p,'[data-go="yard"]');
+  await touch(p,practice);
+  assert.equal(await hp.getAttribute('value'),'7');
+  assert.equal(await p.locator('[data-chain-state]').getAttribute('data-chain-state'),'loose');
+  assert.equal(await p.locator('[data-go="yard-return"]').count(),0);
+  await aboveFold(p,leave);
+  await order(p,'unhook',1); await order(p,'anchor',0);
+  assert.match(await p.locator('[data-forecast="watch"]').textContent(),/Ascua cae/);
+  await aboveFold(p,'[data-commit]');
+  await touch(p,'[data-commit]');
+  assert.equal(await drill.getAttribute('data-practice-result'),'practice-fail');
+  assert.equal(await p.locator('[data-unit="captive"].freed').count(),1,'Releasing Lumbre alone does not win the drill.');
+  await aboveFold(p,retry);
+  await key(retry);
+  assert.equal(await hp.getAttribute('value'),'7');
+  assert.equal(await p.locator('[data-skill="cut"]').evaluate(el=>el===document.activeElement),true);
+  await key('[data-skill="unhook"]'); await key('[data-target="1"]'); await key('[data-skill="ward"]');
+  await aboveFold(p,'[data-commit]');
+  if(process.env.QA_OUT) await p.screenshot({path:path.join(process.env.QA_OUT,'practice-plan.png')});
+  await key('[data-commit]');
+  assert.equal(await drill.getAttribute('data-practice-result'),'practice-clear');
+  assert.equal(await hp.getAttribute('value'),'2');
+  assert.equal(await p.locator('[data-go="ending"],[data-destination]').count(),0);
+  if(process.env.QA_OUT) await p.screenshot({path:path.join(process.env.QA_OUT,'practice-clear.png')});
+  await touch(p,leave);
+  assert.equal(await drill.count(),0);
+  await touch(p,'[data-go="yard"]');
+  assert.equal(await p.locator('[data-clue]').getAttribute('aria-pressed'),'false');
+  await touch(p,'[data-route="drain"]');
+  assert.equal(await hp.getAttribute('value'),'36');
+  assert.equal(await p.locator('[data-chain-state]').getAttribute('data-chain-state'),'taut');
+  assert.equal(await p.locator(practice+','+leave).count(),0);
+  console.log('PASS optional one-turn drill: touch failure, keyboard retry/success, and clean campaign.');
+}
 async function firstKnockdown(p,cover){
   await intro(p,'signal');
   for(let turn=0;turn<2;turn++){
@@ -1754,6 +1800,7 @@ async function chainFromFirstOrders(p,route){
     await moving.reload(); await restartDuringFeedback(moving);
     await moving.reload(); await reviewDuringFeedback(moving,false);
     await moving.reload(); await reviewDuringFeedback(moving,true);
+    await moving.reload(); await practiceRun(moving);
     await normal.close();
 
     const keyboard=await wk.newContext({...devices['iPhone 13'], viewport:{width:320,height:568},

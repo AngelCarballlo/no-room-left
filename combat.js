@@ -47,6 +47,11 @@
     if(route==='drain') foes[1].hp=27;
     return {route, allies, foes, turn:1, log:[], events:[]};
   }
+  function startPractice(){
+    const s=start('drain');
+    s.practice=true; s.allies[0].hp=7; s.allies[1].focus=2; s.foes[1].hp=12;
+    return s;
+  }
   const craneGoal=3;
   function startPier(rescued, lumbreWell=false, lure=false){
     const healthy=rescued&&lumbreWell;
@@ -78,6 +83,7 @@
   };
   const amount=(x,n)=>{const prev=x.hp; x.hp=Math.max(0, Math.min(x.max,x.hp+n)); if(x.hp===0) x.state='down'; return Math.abs(x.hp-prev);};
   function result(s){
+    if(s.practice&&s.turn>1)return s.allies.every(up)&&chainState(s)==='freed'?'practice-clear':'practice-fail';
     if(!s.allies.some(up)) return 'defeat';
     if(s.stage==='bank') return s.escaped===null?null:'bank';
     if(s.stage==='sorting') return s.claim==='safe'?'sorting':s.turn>sortingWindows[s.route]?'missed':null;
@@ -500,5 +506,5 @@
     }
     return {start,result,can,play};
   })();
-  return {units,sets,actions,skills,up,start,startPier,startBreakwater,startBank,startSorting,sortingWindows,bankLanes,craneGoal,shared,play,intentions,forecast,preview,can,result,chainState,lookout,beacon,registry,lock,secondCrate,harbor,lastLoad};
+  return {units,sets,actions,skills,up,start,startPractice,startPier,startBreakwater,startBank,startSorting,sortingWindows,bankLanes,craneGoal,shared,play,intentions,forecast,preview,can,result,chainState,lookout,beacon,registry,lock,secondCrate,harbor,lastLoad};
 });
