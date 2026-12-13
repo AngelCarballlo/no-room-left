@@ -260,7 +260,7 @@ async function spool(p,reply,rescued,choice=reply&&process.env.QA_PRIVATE_RADIO!
   await aboveFold(p,'[data-go="restart"]');
   if(process.env.QA_OUT) await p.screenshot({path:path.join(process.env.QA_OUT,'lock-'+(useFloat?'float':plan?'high':'low')+'.png')});
 
-  const useLumbre=rescued&&process.env.QA_LUMBRE==='1';
+  let useLumbre=rescued&&process.env.QA_LUMBRE==='1';
   const bank='[data-go="bank"]', partner='[data-bank-partner="'+(useLumbre?'captive':'mist')+'"]';
   assert.equal(await p.locator('[data-bank-partner]').count(),rescued?2:0,'Only a rescued Lumbre can join the Ribera team.');
   const entry=rescued?partner:bank;
@@ -286,10 +286,36 @@ async function spool(p,reply,rescued,choice=reply&&process.env.QA_PRIVATE_RADIO!
     }
     await touch(p,'[data-go="bank-end"]');
     assert.match(await p.locator('h1').textContent(),/La retirada se corta/);
-    await touch(p,bank);
+    const swap='[data-go="bank-party"]';
+    if(process.env.QA_BANK_SWAP==='1'&&rescued){
+      if(process.env.QA_OUT) await p.screenshot({path:path.join(process.env.QA_OUT,'bank-defeat-'+(useLumbre?'lumbre':'bruma')+'.png')});
+      assert.equal(await p.locator(swap).count(),1,'A rescued companion must be available to swap after a genuine loss.');
+      await aboveFold(p,bank); await aboveFold(p,swap); await aboveFold(p,'[data-go="restart"]');
+      await touch(p,swap);
+      assert.equal(await p.locator('[data-lock-result]').getAttribute('data-lock-result'),useFloat?'float':highEntry?'high':'low');
+      assert.equal(await p.locator('[data-lock-action]').count(),0,'Changing partner never repeats the crossing.');
+      useLumbre=!useLumbre;
+      const replacement='[data-bank-partner="'+(useLumbre?'captive':'mist')+'"]';
+      assert.equal(await p.locator(replacement).evaluate(el=>el===document.activeElement),true);
+      await aboveFold(p,replacement);
+      await touch(p,replacement);
+      assert.equal(await p.locator('[data-unit="'+(useLumbre?'mist':'captive')+'"].near-right').count(),0);
+      assert.ok(await p.locator('[data-commit]').isDisabled());
+      if(process.env.QA_OUT) await p.screenshot({path:path.join(process.env.QA_OUT,'bank-swapped-'+(useLumbre?'lumbre':'bruma')+'.png')});
+    }else{
+      if(!rescued)assert.equal(await p.locator(swap).count(),0,'The loss never makes an unrescued Lumbre appear.');
+      await touch(p,bank);
+    }
     assert.equal(await p.locator('[data-unit="coal"] .meter').getAttribute('value'),'36');
     assert.equal(await p.locator('[data-unit="'+(useLumbre?'captive':'mist')+'"] .meter').getAttribute('value'),useLumbre?'34':'44');
     assert.match(await p.locator('[data-forecast="'+guard+'"]').textContent(),highEntry?/−6/:/−8/);
+    if(process.env.QA_BANK_SWAP==='1'&&rescued){
+      await order(p,'escort',side);
+      const threat=await p.locator('[data-forecast="sonda"]').textContent();
+      if(choice==='publish')assert.match(threat,/Busca a Iria.*Ascua/);
+      else assert.doesNotMatch(threat,/Busca a Iria/);
+      await touch(p,'[data-actor="0"]');
+    }
   }
   if(useLumbre){
     await order(p,'storm');
@@ -306,6 +332,11 @@ async function spool(p,reply,rescued,choice=reply&&process.env.QA_PRIVATE_RADIO!
   }else{
     await order(p,'cut',side); await order(p,'ward'); await commit(p);
     assert.equal(await p.locator('[data-unit="'+guard+'"] .meter').getAttribute('value'),'11');
+    if(process.env.QA_BANK_SWAP==='1'&&rescued){
+      await touch(p,'[data-skill="guard"]');
+      assert.equal(await p.locator('[data-cover="dress"]').count(),0,'Swapping cannot replenish a Canal kit already used on the boats.');
+      await touch(p,'[data-actor="0"]');
+    }
     await order(p,'escort',side);
     assert.equal(await p.locator('[data-escort-preview]').getAttribute('data-escort-preview'),'blocked');
     const threat=await p.locator('[data-forecast="sonda"]').textContent();
@@ -319,6 +350,7 @@ async function spool(p,reply,rescued,choice=reply&&process.env.QA_PRIVATE_RADIO!
   await commit(p);
   assert.ok(Number(await p.locator('[data-unit="'+other+'"] .meter').getAttribute('value'))>0,'Retreat does not require the other guard to fall.');
   await touch(p,'[data-go="bank-end"]');
+  assert.equal(await p.locator('[data-go="bank-party"]').count(),0);
   assert.equal(await p.locator('[data-bank-escape]').getAttribute('data-bank-escape'),String(side));
   const ending=p.locator('[data-bank-escape]');
   assert.match(await ending.textContent(),/Iria.*dos golpes.*Lumbre.*caja/s);

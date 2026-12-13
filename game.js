@@ -355,6 +355,7 @@
       host.innerHTML='<section class="story bank-end"><div class="hero-scene"><span class="plate">RIBERA / ESCLUSA 06</span></div><article>'+
         header('RIBERA / PASO CERRADO','La retirada se corta')+
         '<p class="lede">Iria sigue bajo el muelle. Puedes volver desde la orilla.</p><button class="primary" data-go="bank">Reintentar retirada <span>↺</span></button>'+
+        (departure.outcome==='rescue'?'<button class="quiet chapter-return" data-go="bank-party">Cambiar compañero</button>':'')+
         chapterReturn+'</article></section>';
       return;
     }
@@ -826,6 +827,10 @@
       redrawFocus(result==='swept'?'[data-lock-retry]':result?(departure.outcome==='rescue'?'[data-bank-partner="mist"]':'[data-go="bank"]'):
         d.lockAction==='raise'?'[data-lock-action="cross-low"]':d.lockAction==='bridge'?'[data-lock-action="cross-high"]':
         d.lockAction==='release-float'?'[data-lock-action="board-float"]':d.lockAction==='board-float'?'[data-lock-action="tie-float"]':'[data-lock-action]',keyboard);
+    }
+    else if(d.go==='bank-party'&&phase==='bank-end'&&game.stage==='bank'&&G.result(game)==='defeat'&&departure.outcome==='rescue'){
+      phase='lock';
+      redrawFocus('[data-bank-partner="'+(departure.bankPartner==='mist'?'captive':'mist')+'"]',true,true);
     }
     else if((d.bankPartner||d.go==='bank')&&['low','high','float'].includes(departure?.lock?.result)){
       if(phase==='lock'&&departure.outcome==='rescue'){
