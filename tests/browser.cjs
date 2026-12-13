@@ -582,6 +582,7 @@ async function ending(p,expected,route,rescued=false,pierPlan='protect',exit=res
       if(pierPlan==='handoff'){
         const crane=p.locator('[data-grua] b');
         await action(p,'winch');
+        assert.equal(await p.locator('[data-arena-target]').count(),0,'Winch choices are modes, not physical creature targets.');
         assert.equal(await p.locator('[data-target="1"]').count(),1,'Unharmed Lumbre can visibly take one turn at the crank.');
         assert.match(await p.locator('[data-target="1"]').textContent(),/Con Lumbre/);
         await target(p,0); await order(p,'ward'); await commit(p);
@@ -915,6 +916,58 @@ async function lateKeys(p,radio) {
   assert.ok(await p.evaluate(()=>window.lateKeyEvents.length>40&&window.lateKeyEvents.every(Boolean)));
   console.log('PASS '+(radio?'radio/low':'silent/high')+' decisive crank and later keyboard traversal; '+(tabs.reduce((a,b)=>a+b,0)+1)+' Tab; every tracked focus visible.');
 }
+async function arenaTouch(p,normalMotion=false){
+  async function hit(id){
+    const sprite=p.locator('[data-unit="'+id+'"] .sprite');
+    assert.ok(await sprite.evaluate(async i=>{await i.decode();return i.naturalWidth>0;}));
+    const box=await sprite.boundingBox(), viewport=p.viewportSize();
+    const x=box.x+box.width/2, y=box.y+box.height/2;
+    assert.ok(x>=0&&x<viewport.width&&y>=0&&y<viewport.height,id+' center must be physically visible');
+    await p.touchscreen.tap(x,y);
+  }
+  await intro(p,'drain');
+  await p.evaluate(()=>{window.arenaTouches=[];document.addEventListener('touchend',e=>window.arenaTouches.push(e.isTrusted));});
+  await hit('captive');
+  assert.match(await p.locator('[data-commit]').textContent(),/0 \/ 2/,'A creature does nothing when no skill is pending.');
+  await action(p,'cut');
+  await hit('mist');
+  assert.equal(await p.locator('[data-target]').count(),2,'Tapping an ally is not a valid attack order.');
+  await p.setViewportSize({width:568,height:320});
+  if(process.env.QA_OUT) await p.screenshot({path:path.join(process.env.QA_OUT,'arena-target-landscape.png')});
+  await hit('captive');
+  assert.equal(await p.locator('[data-target]').count(),0,'The physical Lumbre tap assigns the attack while keeping its card available as an alternative.');
+  await p.setViewportSize({width:320,height:568});
+  assert.match(await p.locator('[data-commit]').textContent(),/1 \/ 2/);
+  assert.equal(await p.locator('[data-unit="captive"] .meter').getAttribute('value'),'27','An order preview never changes actual HP.');
+  await order(p,'anchor',0);
+  if(normalMotion){
+    await touch(p,'[data-commit]');
+    assert.ok(await p.locator('.figurine.effect').count()>0,'Tap the field while the turn is still animating.');
+    await hit('captive');
+    assert.equal(await p.locator('[data-arena-target]').count(),0);
+    assert.match(await p.locator('[data-commit]').textContent(),/0 \/ 2/);
+    await p.waitForFunction(()=>!!document.querySelector('.orders button[data-actor]:not([disabled])'),{},{timeout:3000});
+  }else await commit(p);
+  assert.equal(await p.locator('[data-unit="captive"] .meter').getAttribute('value'),'12');
+
+  await action(p,'unhook');
+  assert.equal(await p.locator('[data-arena-target]').count(),1,'Only the creature with an available rescue can be tapped.');
+  await hit('watch');
+  assert.equal(await p.locator('[data-target]').count(),2);
+  await hit('captive');
+  assert.equal(await p.locator('[data-target]').count(),0);
+  await action(p,'mend');
+  assert.equal(await p.locator('[data-unit="watch"][data-arena-target]').count(),0,'Healing can never target a rival.');
+  await hit('coal');
+  assert.equal(await p.locator('[data-target]').count(),0);
+  assert.match(await p.locator('[data-commit]').textContent(),/2 \/ 2/);
+  await commit(p);
+  assert.equal(await p.locator('[data-unit="captive"].freed').count(),1);
+  assert.equal(await p.locator('[data-unit="coal"] .meter').getAttribute('value'),'32');
+  assert.equal(await p.locator('[data-arena-target]').count(),0);
+  assert.ok(await p.evaluate(()=>window.arenaTouches.length>=6&&window.arenaTouches.every(Boolean)));
+  console.log('PASS trusted direct arena touches: valid enemy after rotate, invalid ally/watch ignored, real rescue and 14 PV heal; fallback cards unchanged.');
+}
 async function decisiveTouch(p){
   await intro(p,'drain');
   await order(p,'cut',1); await order(p,'anchor',0); await touch(p,'[data-commit]');
@@ -955,6 +1008,7 @@ async function decisiveTouch(p){
     const normal=await wk.newContext({...devices['iPhone 13'], viewport:{width:320,height:568},
       screen:{width:320,height:568}, deviceScaleFactor:1, reducedMotion:'no-preference'});
     const moving=await normal.newPage(); await moving.goto(url());
+    await arenaTouch(moving,true); await moving.reload();
     await decisiveTouch(moving);
     await normal.close();
 

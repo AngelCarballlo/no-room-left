@@ -389,3 +389,5 @@ blockquote{border-left:2px solid #d0a876;color:#d7d4be;margin:.88rem 0 1.15rem;p
 .bank-end .bench-reel{width:12%;height:27%;left:38%;bottom:19%;object-fit:contain}
 .reunion-testimony{margin:8px 0 12px;color:#d4dec3;font-size:.88rem;line-height:1.4}
 .refuge-drawing,.beacon-drawing{aspect-ratio:360/152}
+.figurine[data-arena-target]{pointer-events:auto;cursor:crosshair;touch-action:manipulation}
+.figurine[data-arena-target] .unit-tag{outline:2px solid var(--focus);outline-offset:1px}

@@ -60,10 +60,11 @@
   };
   const chainLink=state=>state&&state!=='freed'?'<svg class="chain-link" data-chain-link="'+state+'" viewBox="0 0 100 48" preserveAspectRatio="none" aria-hidden="true"><path d="'+
     (state==='taut'?'M2 12 L98 15':'M2 12 C24 31 64 44 98 15')+'"/><circle cx="2" cy="12" r="2"/><circle cx="98" cy="15" r="2"/></svg>':'';
-  const position=(u,slot,chain)=> {
+  const position=(u,slot,chain,arenaTarget)=> {
     const event=lastEvents.filter(e=>e.target===u.id).at(-1);
     const cue=event ? (event.kind==='rescue'?'LIBRE':(event.kind==='heal'?'+':'−')+event.amount) : '';
-    return '<div class="figurine '+slot+' '+u.state+(event?' effect '+event.kind:'')+'" data-unit="'+u.id+'">'+
+    return '<div class="figurine '+slot+' '+u.state+(event?' effect '+event.kind:'')+'" data-unit="'+u.id+'"'+
+      (arenaTarget!=null?' data-arena-target="'+arenaTarget+'"':'')+'>'+
       '<div class="unit-tag"><b>'+names(u)+'</b><span>'+ (u.state==='freed'?'Libre':u.hp+' / '+u.max)+'</span>'+bar(u)+(chain||'')+'</div>'+
       svg(u.id,'sprite')+(cue?'<i class="impact" aria-hidden="true">'+cue+'</i>':'')+'</div>';
   };
@@ -371,13 +372,18 @@
     const planned=game.allies.reduce((n,a,i)=>n+(alive(a)&&plan[i]?1:0),0), required=game.allies.filter(alive).length;
     const person=game.allies[actor];
     const ended=!!G.result(game);
+    const selectedSkill=G.skills[pending];
+    const arenaTarget=(i,ally)=>!showing&&selectedSkill?.target&&pending!=='escort'&&pending!=='winch'&&
+      !!selectedSkill.ally===ally&&G.can(game,actor,pending,i)?i:null;
     const turn=String(game.turn).padStart(2,'0');
     host.innerHTML='<section class="combat'+(pier?' pier-combat':shore?' shore-combat':bank?' bank-combat':' station-combat')+'"><header class="encounter"><div><p class="eyebrow">'+
       (pier?'TURNO '+turn+' / '+objective:shore?'CAPÍTULO 02 / COSTA':bank?'CAPÍTULO 02 / RETIRADA':'EST. 07 / '+routeName)+'</p><h1>'+(pier?'Muelle 04':shore?(game.route==='east'?'Rompiente Este':'Costa baja'):bank?'Ribera':'Vía de carga')+'</h1></div>'+
       (pier?'<span class="turn crane" data-grua aria-label="Progreso de la grúa">Grúa <b>'+game.progress+' / '+G.craneGoal+'</b></span>':
         '<span class="turn">Turno <b>'+turn+'</b></span>')+'</header>'+
       '<div class="arena" aria-label="'+(pier?'Muelle con dos compañeros y dos rivales':shore?'Costa con dos compañeros y dos rivales':bank?'Ribera con dos salidas':'Andén con dos compañeros y dos rivales')+'">'+
-        '<span class="field-mark">'+(pier?'GRÚA 6 / REMOLCADOR':shore?'BAJAMAR':bank?'EMBARCADERO / ESCALERA':'P-03 / 07')+'</span>'+chainLink(chain)+position(game.foes[0],'far-left')+position(game.foes[1],'far-right',chain?chainBadge(chain,chainPlan):'')+position(game.allies[0],'near-left')+position(game.allies[1],'near-right')+
+        '<span class="field-mark">'+(pier?'GRÚA 6 / REMOLCADOR':shore?'BAJAMAR':bank?'EMBARCADERO / ESCALERA':'P-03 / 07')+'</span>'+chainLink(chain)+position(game.foes[0],'far-left','',arenaTarget(0,false))+
+        position(game.foes[1],'far-right',chain?chainBadge(chain,chainPlan):'',arenaTarget(1,false))+
+        position(game.allies[0],'near-left','',arenaTarget(0,true))+position(game.allies[1],'near-right','',arenaTarget(1,true))+
       '</div>'+
       '<div class="forecast" aria-label="Intenciones enemigas">'+(forecast.length?forecast.map(e=>{
         const target=e.targets.map(i=>names(game.allies[i])).join(' + ');
@@ -483,6 +489,11 @@
     if(button)finishRestart(button.hasAttribute('data-restart-confirm'));
   });
   host.addEventListener('click',e=>{
+    const figure=e.target.closest('[data-arena-target]');
+    if(figure){
+      if(phase==='battle'&&pending&&!showing)choose(pending,Number(figure.dataset.arenaTarget),false);
+      return;
+    }
     const button=e.target.closest('button');
     if(!button||button.disabled)return;
     const d=button.dataset, keyboard=e.detail===0;
