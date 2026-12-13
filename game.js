@@ -518,6 +518,9 @@
     const arenaTarget=(i,ally)=>!showing&&selectedSkill?.target&&pending!=='escort'&&pending!=='winch'&&
       !!selectedSkill.ally===ally&&G.can(game,actor,pending,i)?i:null;
     const turn=String(game.turn).padStart(2,'0');
+    const review=game.log.length?'<details class="turn-review" data-turn-review><summary data-review-turn aria-label="Ver resultado del turno '+(game.turn-1)+'"><span>Ver turno</span></summary>'+
+      '<div class="turn-review-panel"><b>Turno '+String(game.turn-1).padStart(2,'0')+'</b>'+
+      '<ol data-review-events>'+game.log.map(line=>'<li>'+line+'</li>').join('')+'</ol></div></details>':'';
     host.innerHTML='<section class="combat'+(sorting?' sorting-combat':pier?' pier-combat':shore?' shore-combat':bank?' bank-combat':' station-combat')+'"><header class="encounter"><div><p class="eyebrow">'+
       (sorting?'CAPÍTULO 03 / VÍA 06':pier?'TURNO '+turn+' / '+objective:shore?'CAPÍTULO 02 / COSTA':bank?'CAPÍTULO 02 / RETIRADA':
         scouting?routeName+' / TURNO '+turn:'EST. 07 / '+routeName)+'</p><h1>'+(sorting?'Apartadero 06':pier?'Muelle 04':shore?(game.route==='east'?'Rompiente Este':'Costa baja'):bank?'Ribera':'Vía de carga')+'</h1></div>'+
@@ -548,8 +551,8 @@
         }
         return '<div data-forecast="'+game.foes[e.foe].id+'"><span>'+names(game.foes[e.foe])+' · '+e.title+'</span><b>'+danger+'</b></div>';
       }).join(''):'<div><b>'+((pier||bank||sorting)&&!ended?'Sin ataques enemigos':'Fin del combate')+'</b></div>')+'</div>'+
-      '<div class="battle-message '+ (game.turn>1?'has-result':'') +'" role="status">'+
-      (claimText||escapeText||(sorting?(dockOrder?'Buril debe seguir en pie para cotejar.':'El gancho solo alcanza en la bifurcación.'):game.turn===1?(pier?'Baja la pasarela: tres giros, uno por turno.':shore?'Recupera el carrete. Tu táctica se usa una vez.':bank?(game.signed?'Aviso con firma: Sonda busca al escolta.':game.allies[1].id==='captive'?'Bruma cubre a Iria. Abre un paso.':departure.outcome==='rescue'?'Lumbre cubre a Iria. Abre un paso.':'Iria espera abajo. Abre un paso y escolta.'):game.route==='drain'?'La compuerta del desagüe aflojó la cadena.':'Bruma puede descargar la cabina en el cierre.'):game.log.join(' · ')))+'</div>'+
+      '<div class="turn-recap-row'+(review?' reviewable':'')+'"><div class="battle-message '+ (game.turn>1?'has-result':'') +'" role="status">'+
+      (claimText||escapeText||(sorting?(dockOrder?'Buril debe seguir en pie para cotejar.':'El gancho solo alcanza en la bifurcación.'):game.turn===1?(pier?'Baja la pasarela: tres giros, uno por turno.':shore?'Recupera el carrete. Tu táctica se usa una vez.':bank?(game.signed?'Aviso con firma: Sonda busca al escolta.':game.allies[1].id==='captive'?'Bruma cubre a Iria. Abre un paso.':departure.outcome==='rescue'?'Lumbre cubre a Iria. Abre un paso.':'Iria espera abajo. Abre un paso y escolta.'):game.route==='drain'?'La compuerta del desagüe aflojó la cadena.':'Bruma puede descargar la cabina en el cierre.'):game.log.join(' · ')))+'</div>'+review+'</div>'+
       (ended?'<div class="panel finale"><button class="primary" data-go="'+battleExit()+'">Continuar <span>→</span></button></div>':
         '<div class="panel orders"><div class="team">'+game.allies.map((u,i)=>
           '<button data-actor="'+i+'" aria-pressed="'+(actor===i)+'" '+(!alive(u)||showing?'disabled':'')+'><span>'+svg(u.id)+'<b>'+names(u)+'</b></span>'+

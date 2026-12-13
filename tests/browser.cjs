@@ -433,6 +433,7 @@ async function sorting(p,choice){
   assert.equal(await p.locator('[data-unit="coal"] .meter').getAttribute('value'),'36');
  }
  await order(p,'cut',1);await order(p,'anchor',1);await commit(p);
+ await inspectTurn(p,'sorting');
  assert.equal(await step(),'2');
  if(choice!=='keep'){
   assert.ok(await key.isDisabled());
@@ -501,6 +502,38 @@ async function lastLoad(p,choice,letGo){
  await aboveFold(p,'[data-go="restart"]');
  if(process.env.QA_OUT)await p.screenshot({path:path.join(process.env.QA_OUT,'last-load-end-'+choice+(letGo?'-let-go':'')+'.png')});
  console.log('PASS actual final',choice,letGo?'cages safe, Farero released':'cages safe, Farero stopped');
+}
+async function inspectTurn(p,scene){
+ const row=p.locator('.battle-message'), button=p.locator('summary[data-review-turn]'), details=p.locator('[data-turn-review]');
+ assert.equal(await button.count(),1);
+ await aboveFold(p,'summary[data-review-turn]');
+ const bounds=await button.boundingBox();
+ assert.ok(bounds.width>=44&&bounds.height>=44);
+ const actor=p.locator('[data-actor="0"] small');
+ await order(p,'cut',scene==='station'?0:1);
+ assert.match(await actor.textContent(),/Tajo/);
+ const commit=p.locator('[data-commit]');
+ assert.ok(await commit.isDisabled());
+ if(process.env.QA_OUT)await p.screenshot({path:path.join(process.env.QA_OUT,'turn-compact-'+scene+'.png')});
+ await button.tap();
+ assert.equal(await details.getAttribute('open'),'');
+ const lines=await p.locator('[data-review-events] li').allTextContents();
+ assert.ok(lines.length>=4);
+ assert.ok(lines.some(x=>x.startsWith((scene==='station'?'Lumbre':'Roldana')+' →')&&/−/.test(x)));
+ assert.ok(lines.some(x=>x.startsWith('Ascua →')&&/−15/.test(x)));
+ assert.match(await actor.textContent(),/Tajo/);
+ const list=await p.locator('[data-review-events]').boundingBox();
+ assert.ok(list.y>=0&&list.y+list.height<(await commit.boundingBox()).y);
+ assert.ok(await commit.evaluate(el=>{const r=el.getBoundingClientRect();return el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));}));
+ if(process.env.QA_OUT)await p.screenshot({path:path.join(process.env.QA_OUT,'turn-review-'+scene+'.png')});
+ await p.keyboard.press('Enter');
+ assert.equal(await details.getAttribute('open'),null,'Native summary is keyboard operable.');
+ assert.match(await actor.textContent(),/Tajo/);
+ await button.tap();
+ await touch(p,'[data-actor="1"]');
+ await action(p,'anchor');
+ assert.equal(await details.getAttribute('open'),null,'Existing combat controls remain active while the overlay is open.');
+ await touch(p,'[data-back]'); await touch(p,'[data-actor="0"]');
 }
 async function breakwater(p,reply,rescued){
   const next=p.locator('[data-go="shore"]');
@@ -1309,7 +1342,9 @@ async function decisiveTouch(p){
     const testCabin=await wk.newContext({...devices['iPhone 13'], viewport:{width:320,height:568},
       screen:{width:320,height:568}, deviceScaleFactor:1, reducedMotion:'reduce'});
     const cabinPage=await testCabin.newPage(); await cabinPage.goto(url());
-    await openingPreflight(cabinPage);
+    await intro(cabinPage,'drain');await order(cabinPage,'cut',1);await order(cabinPage,'anchor',0);await commit(cabinPage);
+    await inspectTurn(cabinPage,'station');
+    await cabinPage.reload(); await openingPreflight(cabinPage);
     await cabinPage.reload(); await firstKnockdown(cabinPage,false);
     await cabinPage.reload(); await firstKnockdown(cabinPage,true);
     await cabinPage.reload(); await rescueGrounded(cabinPage);

@@ -465,3 +465,14 @@ blockquote{border-left:2px solid #d0a876;color:#d7d4be;margin:.88rem 0 1.15rem;p
 .last-load-actions b{font-size:.87rem}
 .last-load-actions small{color:var(--quiet);font-size:.72rem;line-height:1.25}
 @media(max-width:740px){.last-load-scene{min-height:0;aspect-ratio:360/160}}
+.turn-recap-row{position:relative;grid-column:1;min-width:0}
+.turn-recap-row.reviewable .battle-message{padding-right:60px}
+.turn-review{position:absolute;inset:auto 0 0;margin:0;height:0;pointer-events:none;z-index:5}
+.turn-review summary{position:absolute;display:flex;align-items:flex-end;justify-content:center;right:0;bottom:0;width:58px;min-height:44px;padding:0 2px 3px;cursor:pointer;list-style:none;pointer-events:auto}
+.turn-review summary::-webkit-details-marker{display:none}
+.turn-review summary span{font-size:.68rem;line-height:1;color:#e0e6c6;background:#233731;border:1px solid #546b5d;border-radius:4px;padding:5px 3px;white-space:nowrap}
+.turn-review[open] summary span{color:#f5da9f;border-color:#a99163}
+.turn-review-panel{position:absolute;right:0;bottom:34px;width:min(100%,320px);padding:10px 12px;color:#e2e8cc;background:#1a2c28;border:1px solid #7c9580;border-radius:4px;box-shadow:0 6px 18px #09110ed9;font-size:.81rem;pointer-events:auto}
+.turn-review-panel b{color:var(--straw);font:.8rem ui-monospace,monospace;font-weight:800}
+.turn-review-panel ol{margin:6px 0 0;padding-left:1.35rem;line-height:1.42;max-height:160px;overflow:auto;overscroll-behavior:contain}
+.turn-review-panel li+li{margin-top:3px}
