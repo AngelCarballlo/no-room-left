@@ -309,10 +309,10 @@
   }
   function bankEntry(){
     if(departure.outcome!=='rescue')return '<button class="primary" data-go="bank">Seguir los golpes <span>→</span></button>';
-    return '<p class="bank-party-note">Iria espera con los rezagados. Deja a alguien con ella.</p>'+
+    return '<p class="bank-party-note">¿Quién entra con Ascua? El otro se queda con los rezagados.</p>'+
       '<div class="registry-orders" role="group" aria-label="Compañero para la ribera">'+
       '<button data-bank-partner="mist"><b>Con Bruma</b><small>Cura y da cobertura</small></button>'+
-      '<button data-bank-partner="captive"><b>Con Lumbre</b><small>Tirón al blanco de Ascua</small></button></div>';
+      '<button data-bank-partner="captive"><b>Con Lumbre</b><small>Refuerza el golpe de Ascua</small></button></div>';
   }
   function lock(){
     const s=departure.lock, L=G.lock.limits, swept=s.result==='swept';

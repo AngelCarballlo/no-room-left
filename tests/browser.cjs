@@ -266,6 +266,8 @@ async function spool(p,reply,rescued,choice=reply&&process.env.QA_PRIVATE_RADIO!
   const entry=rescued?partner:bank;
   if(rescued){
     assert.equal(await p.locator('[data-bank-partner="mist"]').evaluate(el=>el===document.activeElement),true);
+    assert.match(await p.locator('.bank-party-note').textContent(),/¿Quién entra con Ascua\? El otro se queda con los rezagados/);
+    for(const id of ['mist','captive']) await aboveFold(p,'[data-bank-partner="'+id+'"]');
     if(process.env.QA_OUT) await p.screenshot({path:path.join(process.env.QA_OUT,'bank-team-choice-320.png')});
   }
   await aboveFold(p,entry); await touch(p,entry);
