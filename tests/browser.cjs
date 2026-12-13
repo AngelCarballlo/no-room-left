@@ -481,6 +481,8 @@ async function lastLoad(p,choice,letGo){
  assert.match(await p.locator('.last-load-status').textContent(),choice==='keep'?/retienen.*baja.*antes de cerrar/i:/sujeta.*cierra.*luego baja/i);
 
  if(process.env.QA_OUT)await p.screenshot({path:path.join(process.env.QA_OUT,'last-load-start-'+choice+'.png')});
+ if(process.env.QA_HANGAR_ROTATE==='1') return lastLoadLandscape(p,choice,action,board);
+
  if(choice==='keep'&&!letGo){
    await touch(p,action('gate'));
    assert.equal(await cargo(),'fallen'); assert.equal(await board.getAttribute('data-last-result'),'failed');
@@ -514,6 +516,37 @@ async function lastLoad(p,choice,letGo){
  await aboveFold(p,'[data-go="restart"]');
  if(process.env.QA_OUT)await p.screenshot({path:path.join(process.env.QA_OUT,'last-load-end-'+choice+(letGo?'-let-go':'')+'.png')});
  console.log('PASS actual final',choice,letGo?'cages safe, Farero released':'cages safe, Farero stopped');
+}
+async function lastLoadLandscape(p,choice,action,board){
+ const landscape={width:568,height:320},portrait={width:320,height:568};
+ const reachable=async id=>p.locator(action(id)).evaluate(el=>{
+   const r=el.getBoundingClientRect(), x=r.x+r.width/2, y=r.y+r.height/2;
+   return y>=0&&y<innerHeight&&x>=0&&x<innerWidth&&el.contains(document.elementFromPoint(x,y));
+ });
+ const tapAt=async id=>{
+   const r=await p.locator(action(id)).boundingBox();
+   await p.touchscreen.tap(r.x+r.width/2,r.y+r.height/2);
+ };
+ await p.setViewportSize(landscape);
+ await touch(p,action('prepare'));
+ const next=choice==='keep'?'lower':'gate';
+ if(process.env.QA_OUT) await p.screenshot({path:path.join(process.env.QA_OUT,'hangar-rotated-'+choice+'.png')});
+ assert.equal(await reachable(next),true,'After the real preparation tap in landscape, the next control is still under a finger without rescrolling.');
+ assert.equal(await reachable(choice==='keep'?'gate':'lower'),true,'The other action remains visible; focus does not force the suggested plan.');
+ assert.equal(await p.locator(action(next)).evaluate(el=>el===document.activeElement),true);
+ await tapAt(next);
+ if(choice==='keep'){
+   await p.setViewportSize(portrait);
+   assert.equal(await reachable('gate'),true);
+   await tapAt('gate');
+ }else{
+   await p.setViewportSize(portrait);
+   assert.equal(await reachable('lower'),true);
+   await tapAt('lower');
+ }
+ assert.equal(await board.getAttribute('data-last-result'),'caught');
+ assert.equal(await board.getAttribute('data-load-position'),'ground');
+ console.log('PASS rotated Hangar, no extra swipe after preparation',choice);
 }
 async function inspectTurn(p,scene){
  const row=p.locator('.battle-message'), button=p.locator('summary[data-review-turn]'), details=p.locator('[data-turn-review]');

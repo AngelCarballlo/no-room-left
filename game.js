@@ -861,7 +861,9 @@
     }
     else if(phase==='last-load'&&d.loadAction&&G.lastLoad.play(departure.lastLoad,d.loadAction)){
       const end=G.lastLoad.result(departure.lastLoad);
-      redrawFocus(end==='failed'?'[data-go="last-retry"]':end?'.last-load h1':'[data-load-action]',keyboard,true);
+      const next=d.loadAction==='lower'||d.loadAction==='prepare'&&departure.lastLoad.proof==='hook'?'gate':'lower';
+      redrawFocus(end==='failed'?'[data-go="last-retry"]':end?'.last-load h1':'[data-load-action="'+next+'"]',
+        true,end==='caught'||end==='rescued');
     }
     else if(d.tapeReplay&&phase==='shore-end'&&departure.tape?.choice==='keep'){
       departure.tape.replay=!departure.tape.replay;
