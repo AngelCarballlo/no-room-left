@@ -443,3 +443,14 @@ blockquote{border-left:2px solid #d0a876;color:#d7d4be;margin:.88rem 0 1.15rem;p
 .harbor-inventory{justify-content:flex-start;padding:8px;border:1px solid #6c907c;background:#243d31}
 .harbor-inventory i{font-size:1.55rem}
 .harbor-inventory p{margin:2px 0;font-size:.8rem}
+.sorting-step{display:grid;gap:3px;text-align:right;font:750 .68rem ui-monospace,monospace;color:#e3ddca}
+.sorting-step b{color:var(--straw);font-size:.86rem}
+.sorting-step small{font-size:.62rem}
+.sorting-combat .arena,.sorting-end .hero-scene{background-image:url(art/arena.svg);background-position:50% 70%}
+.sorting-cart{position:absolute;top:3%;width:13%;max-width:62px;left:8%;color:var(--straw);z-index:0;pointer-events:none}
+.sorting-cart path{stroke:currentColor;stroke-width:1.6;fill:#796247}
+.sorting-cart circle{fill:#c4a274;stroke:#263f3d;stroke-width:1.4}
+.sorting-cart[data-cart-step="2"]{left:43%}
+.sorting-cart[data-cart-step="3"]{left:78%}
+.sorting-end h1{font-size:clamp(35px,5vw,71px)}
+@media(max-width:365px){.sorting-combat .arena{height:170px}.sorting-combat .encounter h1{font-size:30px}}

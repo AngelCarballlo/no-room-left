@@ -408,6 +408,56 @@ async function exploreHarbor(p,choice,ropeSelected){
  await aboveFold(p,'[data-go="restart"]');
  if(process.env.QA_OUT)await p.screenshot({path:path.join(process.env.QA_OUT,'harbor-'+choice+(ropeSelected?'-line':'')+'.png')});
  console.log('PASS spatial route',choice,ropeSelected?'line spent':'no line spent');
+ await sorting(p,choice);
+}
+async function sorting(p,choice){
+ const go='[data-go="sorting"]';
+ assert.equal(await p.locator(go).count(),1,'The recovered evidence leads to a playable double encounter.');
+ await aboveFold(p,go);await touch(p,go);
+ assert.match(await p.locator('h1').textContent(),/Apartadero 06/);
+ const aim=p.locator('[data-sorting-step]'), step=()=>aim.getAttribute('data-sorting-step');
+ for(const id of ['buril','roldana'])assert.ok(await p.locator('[data-unit="'+id+'"] img').evaluate(async img=>{await img.decode();return img.naturalWidth>0}));
+ assert.equal(await step(),'1');
+ const skill=choice==='keep'?'audit':'catch-cart', key=p.locator('[data-skill="'+skill+'"]');
+ assert.ok(await key.isDisabled());
+ assert.match(await p.locator('[data-sorting-deadline]').textContent(),choice==='keep'?/Sello/:/Bifurcación/);
+ if(choice==='keep'){
+  await order(p,'cut',0); await order(p,'anchor',0); await commit(p);
+  assert.equal(await step(),'2'); assert.ok(await key.isEnabled());
+  await order(p,'audit'); await order(p,'anchor',0);
+  assert.equal(await p.locator('[data-sorting-claim]').getAttribute('data-sorting-claim'),'no-witness');
+  await aboveFold(p,'[data-commit]');await commit(p);
+  await touch(p,'[data-go="sorting-end"]');
+  assert.match(await p.locator('h1').textContent(),/La carga se va/);
+  await touch(p,'[data-go="sorting-retry"]');assert.equal(await step(),'1');
+  assert.equal(await p.locator('[data-unit="coal"] .meter').getAttribute('value'),'36');
+ }
+ await order(p,'cut',1);await order(p,'anchor',1);await commit(p);
+ assert.equal(await step(),'2');
+ if(choice!=='keep'){
+  assert.ok(await key.isDisabled());
+  await order(p,'guard');await order(p,'anchor',1);await commit(p);
+  assert.equal(await step(),'3');
+ }
+ assert.ok(await key.isEnabled());
+ await order(p,skill);
+ if(choice==='keep'){
+  await order(p,'anchor',0);
+  assert.equal(await p.locator('[data-sorting-claim]').getAttribute('data-sorting-claim'),'down');
+  await touch(p,'[data-actor="1"]');
+ }
+ await order(p,'ward');
+ assert.equal(await p.locator('[data-sorting-claim]').getAttribute('data-sorting-claim'),'safe');
+ await aboveFold(p,'[data-commit]');
+ if(process.env.QA_OUT)await p.screenshot({path:path.join(process.env.QA_OUT,'sorting-plan-'+choice+'.png')});
+ await commit(p);
+ assert.equal(await step(),choice==='keep'?'2':'3','The stopped wagon must remain at the captured position.');
+ assert.ok(await p.locator('[data-unit="buril"].up,[data-unit="roldana"].up').count()>0,'Interception is not a wipe objective.');
+ await touch(p,'[data-go="sorting-end"]');
+ assert.equal(await p.locator('[data-sorting-proof]').getAttribute('data-sorting-proof'),choice==='keep'?'order':'hook');
+ assert.match(await p.locator('[data-sorting-proof]').textContent(),choice==='keep'?/Tren.*Farero/:/caja.*Farero/is);
+ await aboveFold(p,'[data-go="restart"]');
+ if(process.env.QA_OUT)await p.screenshot({path:path.join(process.env.QA_OUT,'sorting-win-'+choice+'.png')});
 }
 async function breakwater(p,reply,rescued){
   const next=p.locator('[data-go="shore"]');

@@ -6,7 +6,7 @@
       sound=false, ctx=null, seenClue=false, lastEvents=[], departure=null;
   const names=x=>G.units[x.id].name, alive=x=>G.up(x);
   const reduce=matchMedia('(prefers-reduced-motion: reduce)');
-  const icons={attack:'✷',follow:'⌁',guard:'◇',ward:'◇',heal:'＋',ground:'⌁',rescue:'↔',winch:'↻',escort:'↗',tactic:'⌁'};
+  const icons={attack:'✷',follow:'⌁',guard:'◇',ward:'◇',heal:'＋',ground:'⌁',rescue:'↔',winch:'↻',escort:'↗',tactic:'⌁',claim:'⌑'};
   const E={
     rescue:{label:'LUMBRE A SALVO',head:'Dos golpes en el cristal',body:'Lumbre golpea dos veces el cristal. Es la señal de la cinta de tu hermana.'},
     empty:{label:'SALIDA SIN LUMBRE',head:'Un asiento vacío',body:'Recoges el cierre roto de Lumbre. Al dorso, una dirección: Muelle 04.'},
@@ -98,6 +98,8 @@
       crateScene();
     } else if(phase==='harbor'){
       harborScene();
+    } else if(phase==='sorting-end'){
+      sortingEnd();
     } else if(phase==='beacon'){
       beacon();
     } else if(phase==='lookout'){
@@ -429,9 +431,20 @@
       (s.rope==='none'?'':'<div class="harbor-line">'+
         '<span class="harbor-token"><i aria-hidden="true">'+(s.rope==='spent'?'×':'⌁')+'</i> '+lineText[s.rope]+'</span>'+
         (H.can(s,'rope')?'<button class="quiet" data-harbor-line="1" aria-pressed="'+(s.rope==='armed')+'">'+
-          (s.rope==='armed'?'Recoger cabo':'Tender cabo del canal')+'</button>':'')+'</div>')+chapterReturn+'</section>';
+          (s.rope==='armed'?'Recoger cabo':'Tender cabo del canal')+'</button>':'')+'</div>')+
+      (s.found?'<button class="primary" data-go="sorting">Ir al Apartadero 06 <span>→</span></button>':'')+chapterReturn+'</section>';
   }
-  const battleExit=()=>game.stage==='bank'?'bank-end':game.stage==='pier'?'pier-end':game.stage==='shore'?'shore-end':'ending';
+  function sortingEnd(){
+    const won=G.result(game)==='sorting', order=game.route==='order';
+    host.innerHTML='<section class="story sorting-end"><div class="hero-scene"><span class="plate">APARTADERO / VÍA 06</span></div><article>'+
+      header(won?'CAPÍTULO 03 / APARTADERO':'APARTADERO / VÍA VACÍA',won?'Prueba recuperada':'La carga se va',true)+
+      (won?'<div class="harbor-inventory" data-sorting-proof="'+game.route+'"><i aria-hidden="true">'+(order?'▤':'⌂')+'</i><div><b>'+
+        (order?'Tren del Farero':'Una caja del Farero')+'</b><p>'+
+        (order?'Buril imprimió el destino oculto en la orden de carga.':'Bajo el sello de la caja está grabado el nombre del Farero.')+'</p></div></div>':
+        '<p class="lede">'+(game.claim==='no-witness'?'Buril cae y la orden sale sin cotejar.':'La vagoneta cruza la última aguja.')+'</p>'+
+        '<button class="primary" data-go="sorting-retry">Volver a la entrada <span>↺</span></button>')+chapterReturn+'</article></section>';
+  }
+  const battleExit=()=>game.stage==='sorting'?'sorting-end':game.stage==='bank'?'bank-end':game.stage==='pier'?'pier-end':game.stage==='shore'?'shore-end':'ending';
   function stopFeedback(){
     clearTimeout(feedbackTimer);
     feedbackTimer=0;
@@ -441,11 +454,14 @@
   const beforeFirstTurn=()=>phase==='battle'&&game&&!game.stage&&game.turn===1;
   function battle(){
     const scouting=beforeFirstTurn();
-    const pier=game.stage==='pier', shore=game.stage==='shore', bank=game.stage==='bank';
+    const pier=game.stage==='pier', shore=game.stage==='shore', bank=game.stage==='bank', sorting=game.stage==='sorting';
+    const dockOrder=game.route==='order', cartStep=Math.min(game.turn-(game.claim==='safe'?1:0),4);
     const visibleOrders=pending?plan.map((step,i)=>i===actor?null:step):plan;
     const projected=G.result(game)?null:G.forecast(game,visibleOrders);
     const forecast=projected?.threats||G.intentions(game);
-    const winch=projected?.winch, escort=projected?.escort;
+    const winch=projected?.winch, escort=projected?.escort, claim=projected?.claim;
+    const claimText=claim?'<strong data-sorting-claim="'+claim+'">'+
+      ({safe:'Carga al alcance',down:'Quien interviene caería','no-witness':'Buril no podrá sellar'})[claim]+'</strong>':'';
     const escapeText=escort?'<strong data-escort-preview="'+escort.state+'">'+G.bankLanes[escort.lane]+' · '+
       ({safe:'paso franco',blocked:'centinela en pie',down:G.units[escort.actor].name+' caería'}[escort.state])+'</strong>':'';
 
@@ -460,14 +476,17 @@
     const arenaTarget=(i,ally)=>!showing&&selectedSkill?.target&&pending!=='escort'&&pending!=='winch'&&
       !!selectedSkill.ally===ally&&G.can(game,actor,pending,i)?i:null;
     const turn=String(game.turn).padStart(2,'0');
-    host.innerHTML='<section class="combat'+(pier?' pier-combat':shore?' shore-combat':bank?' bank-combat':' station-combat')+'"><header class="encounter"><div><p class="eyebrow">'+
-      (pier?'TURNO '+turn+' / '+objective:shore?'CAPÍTULO 02 / COSTA':bank?'CAPÍTULO 02 / RETIRADA':
-        scouting?routeName+' / TURNO '+turn:'EST. 07 / '+routeName)+'</p><h1>'+(pier?'Muelle 04':shore?(game.route==='east'?'Rompiente Este':'Costa baja'):bank?'Ribera':'Vía de carga')+'</h1></div>'+
+    host.innerHTML='<section class="combat'+(sorting?' sorting-combat':pier?' pier-combat':shore?' shore-combat':bank?' bank-combat':' station-combat')+'"><header class="encounter"><div><p class="eyebrow">'+
+      (sorting?'CAPÍTULO 03 / VÍA 06':pier?'TURNO '+turn+' / '+objective:shore?'CAPÍTULO 02 / COSTA':bank?'CAPÍTULO 02 / RETIRADA':
+        scouting?routeName+' / TURNO '+turn:'EST. 07 / '+routeName)+'</p><h1>'+(sorting?'Apartadero 06':pier?'Muelle 04':shore?(game.route==='east'?'Rompiente Este':'Costa baja'):bank?'Ribera':'Vía de carga')+'</h1></div>'+
       (pier?'<span class="turn crane" data-grua aria-label="Progreso de la grúa">Grúa <b>'+game.progress+' / '+G.craneGoal+'</b></span>':
+        sorting?'<span class="sorting-step" data-sorting-step="'+cartStep+'"><b>'+['Entrada','Sello','Bifurcación','Salida'][cartStep-1]+'</b>'+
+          '<small data-sorting-deadline>'+(dockOrder?'Cotejar en Sello':'Trabar en Bifurcación')+'</small></span>':
         scouting?'<button class="quiet to-gate" data-go="yard-return" aria-label="Volver a la reja">← La reja</button>':
         '<span class="turn">Turno <b>'+turn+'</b></span>')+'</header>'+
       '<div class="arena" aria-label="'+(pier?'Muelle con dos compañeros y dos rivales':shore?'Costa con dos compañeros y dos rivales':bank?'Ribera con dos salidas':'Andén con dos compañeros y dos rivales')+'">'+
-        '<span class="field-mark">'+(pier?'GRÚA 6 / REMOLCADOR':shore?'BAJAMAR':bank?'EMBARCADERO / ESCALERA':'P-03 / 07')+'</span>'+chainLink(chain)+position(game.foes[0],'far-left','',arenaTarget(0,false))+
+        (sorting&&cartStep<4?'<svg class="sorting-cart" data-cart-step="'+cartStep+'" viewBox="0 0 42 21" aria-hidden="true"><path d="M3 3h36l-4 12H7zM0 16h42"/><circle cx="11" cy="17" r="3"/><circle cx="31" cy="17" r="3"/></svg>':'')+
+        '<span class="field-mark">'+(sorting?'APARTADERO / VÍA 06':pier?'GRÚA 6 / REMOLCADOR':shore?'BAJAMAR':bank?'EMBARCADERO / ESCALERA':'P-03 / 07')+'</span>'+chainLink(chain)+position(game.foes[0],'far-left','',arenaTarget(0,false))+
         position(game.foes[1],'far-right',chain?chainBadge(chain,chainPlan):'',arenaTarget(1,false))+
         position(game.allies[0],'near-left','',arenaTarget(0,true))+position(game.allies[1],'near-right','',arenaTarget(1,true))+
       '</div>'+
@@ -486,9 +505,9 @@
           danger=hits.join(' · ')||'Sin blanco';
         }
         return '<div data-forecast="'+game.foes[e.foe].id+'"><span>'+names(game.foes[e.foe])+' · '+e.title+'</span><b>'+danger+'</b></div>';
-      }).join(''):'<div><b>'+((pier||bank)&&!ended?'Sin ataques enemigos':'Fin del combate')+'</b></div>')+'</div>'+
+      }).join(''):'<div><b>'+((pier||bank||sorting)&&!ended?'Sin ataques enemigos':'Fin del combate')+'</b></div>')+'</div>'+
       '<div class="battle-message '+ (game.turn>1?'has-result':'') +'" role="status">'+
-      (escapeText||(game.turn===1?(pier?'Baja la pasarela: tres giros, uno por turno.':shore?'Recupera el carrete. Tu táctica se usa una vez.':bank?(game.signed?'Aviso con firma: Sonda busca al escolta.':game.allies[1].id==='captive'?'Bruma cubre a Iria. Abre un paso.':departure.outcome==='rescue'?'Lumbre cubre a Iria. Abre un paso.':'Iria espera abajo. Abre un paso y escolta.'):game.route==='drain'?'La compuerta del desagüe aflojó la cadena.':'Bruma puede descargar la cabina en el cierre.'):game.log.join(' · ')))+'</div>'+
+      (claimText||escapeText||(sorting?(dockOrder?'Buril debe seguir en pie para cotejar.':'El gancho solo alcanza en la bifurcación.'):game.turn===1?(pier?'Baja la pasarela: tres giros, uno por turno.':shore?'Recupera el carrete. Tu táctica se usa una vez.':bank?(game.signed?'Aviso con firma: Sonda busca al escolta.':game.allies[1].id==='captive'?'Bruma cubre a Iria. Abre un paso.':departure.outcome==='rescue'?'Lumbre cubre a Iria. Abre un paso.':'Iria espera abajo. Abre un paso y escolta.'):game.route==='drain'?'La compuerta del desagüe aflojó la cadena.':'Bruma puede descargar la cabina en el cierre.'):game.log.join(' · ')))+'</div>'+
       (ended?'<div class="panel finale"><button class="primary" data-go="'+battleExit()+'">Continuar <span>→</span></button></div>':
         '<div class="panel orders"><div class="team">'+game.allies.map((u,i)=>
           '<button data-actor="'+i+'" aria-pressed="'+(actor===i)+'" '+(!alive(u)||showing?'disabled':'')+'><span>'+svg(u.id)+'<b>'+names(u)+'</b></span>'+
@@ -770,6 +789,14 @@
     }
     else if(phase==='harbor'&&(d.harborCell||d.harborLine)&&G.harbor.play(departure.harbor,d.harborLine?'rope':'move',d.harborCell)){
       redrawFocus(departure.harbor.found?'.harbor h1':d.harborLine?'[data-harbor-line]':'[data-harbor-cell]:not([disabled])',keyboard);
+    }
+    else if(departure?.harbor?.found&&(d.go==='sorting'&&phase==='harbor'||d.go==='sorting-retry'&&phase==='sorting-end'&&G.result(game)!=='sorting')){
+      game=G.startSorting(departure.harbor.found);
+      phase='battle'; actor=0; pending=''; plan=[null,null]; lastEvents=[];
+      enterBattleFocus(keyboard);
+    }
+    else if(d.go==='sorting-end'&&phase==='battle'&&game.stage==='sorting'&&G.result(game)){
+      phase='sorting-end'; redrawFocus(G.result(game)==='sorting'?'.sorting-end h1':'[data-go="sorting-retry"]',keyboard,true);
     }
     else if(d.tapeReplay&&phase==='shore-end'&&departure.tape?.choice==='keep'){
       departure.tape.replay=!departure.tape.replay;

@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 170">
+<title>Roldana, guardagujas del apartadero</title>
+<g stroke="#273136" stroke-width="5" stroke-linejoin="round">
+<path d="M43 40l48-21 45 15 24 36-9 52-35 30-51-3-41-29-7-40z" fill="#646a61"/>
+<path d="M49 52l43-22 35 14 18 31-8 39-27 24-44-4-29-24-6-30z" fill="#b69670"/>
+<path d="M64 65l28-16 25 13 9 24-11 27-26 8-24-13-9-27z" fill="#3f514e"/>
+<path d="M81 68l24 2 6 12-29 5-9-7z" fill="#f3d9a1"/>
+<path d="M17 86L3 105l14 24 24 4 7-14-17-20zM143 105l34 19-16 24-17 1-13-16z" fill="#455955"/>
+<path fill="none" stroke="#ded0a7" d="M59 48l-9-12m69-1-7 12m22 13 14-8m-9 50 14 5m-38 24 3 16m-56-9-8 7"/>
+</g></svg>

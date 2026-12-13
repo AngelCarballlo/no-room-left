@@ -764,3 +764,40 @@ test('the dock plan uses the crate evidence for different routes and a real one-
   assert.equal(H.play(tether,'rope'),false);
   assert.ok(H.play(tether,'move','gancho')); assert.equal(tether.found,'hook');
 });
+
+test('the sorting siding has distinct evidence windows, and verification needs Buril present', () => {
+  const B=game.startSorting,o=(id,target)=>({id,target});
+  assert.equal(typeof B,'function');
+  assert.throws(()=>B(''),/pista/i);
+  const papers=B('order');
+  assert.equal(game.can(papers,0,'audit'),false);
+  assert.ok(game.play(papers,[o('cut',0),o('anchor',0)]));
+  assert.equal(game.can(papers,0,'audit'),true);
+  assert.equal(game.can(papers,1,'catch-cart'),false);
+  assert.equal(game.forecast(papers,[o('audit'),o('anchor',0)]).claim,'no-witness');
+  assert.ok(game.play(papers,[o('audit'),o('anchor',0)]));
+  assert.equal(game.result(papers),'missed');
+  const valid=B('order');
+  assert.ok(game.play(valid,[o('cut',1),o('anchor',1)]));
+  assert.equal(game.forecast(valid,[o('audit'),o('ward')]).claim,'safe');
+  assert.ok(game.play(valid,[o('audit'),o('ward')]));
+  assert.equal(game.result(valid),'sorting');
+  const hook=B('hook');
+  assert.ok(game.play(hook,[o('cut',1),o('anchor',1)]));
+  assert.equal(game.can(hook,0,'catch-cart'),false);
+  assert.ok(game.play(hook,[o('guard'),o('anchor',1)]));
+  assert.equal(game.can(hook,0,'catch-cart'),true);
+  assert.equal(game.forecast(hook,[o('catch-cart'),o('ward')]).claim,'safe');
+  assert.ok(game.play(hook,[o('catch-cart'),o('ward')]));
+  assert.equal(game.result(hook),'sorting');
+
+  const defended=B('hook');
+  assert.ok(game.play(defended,[o('guard'),o('anchor',1)]));
+  assert.ok(game.play(defended,[o('guard'),o('mend',1)]));
+  const tooLate=structuredClone(defended);
+  assert.ok(game.play(tooLate,[o('guard'),o('ward')]));
+  assert.equal(game.result(tooLate),'missed','Let the cart pass and even a surviving team loses the window.');
+  assert.ok(game.play(defended,[o('catch-cart'),o('ward')]));
+  assert.equal(game.result(defended),'sorting');
+  assert.ok(defended.foes.every(game.up),'No opponent must be defeated to hook the cart.');
+});

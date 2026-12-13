@@ -7,10 +7,13 @@
     watch:{name:'Vigía', role:'Máquina de andén', hp:48}, captive:{name:'Lumbre', role:'Criatura encadenada', hp:34},
     clamp:{name:'Mordaza', role:'Vigila la grúa', hp:32}, lantern:{name:'Farol', role:'Patrulla flotante', hp:35},
     crusher:{name:'Quebranto', role:'Centinela de la piedra', hp:34}, trawl:{name:'Rastra', role:'Arrastra los cabos', hp:28},
-    cimbra:{name:'Cimbra', role:'Vigila el embarcadero', hp:26}, sonda:{name:'Sonda', role:'Vigila la escalera', hp:26}
+    cimbra:{name:'Cimbra', role:'Vigila el embarcadero', hp:26}, sonda:{name:'Sonda', role:'Vigila la escalera', hp:26},
+    buril:{name:'Buril',role:'Sello vivo',hp:34}, roldana:{name:'Roldana',role:'Guardagujas',hp:30}
   };
   const sets=[['cut','storm','guard','unhook'],['anchor','mend','ward','unhook']];
-  const actions=(s,who)=>s.stage==='pier'?[...sets[who].slice(0,-1),'winch']:
+  const sortingWindows={order:2,hook:3};
+  const actions=(s,who)=>s.stage==='sorting'?[...sets[who].slice(0,-1),s.route==='order'?'audit':'catch-cart']:
+    s.stage==='pier'?[...sets[who].slice(0,-1),'winch']:
     s.stage==='shore'?[...sets[who].slice(0,-1),s.route==='east'?'echo':'moor']:
     s.stage==='bank'?(s.allies[who].id==='captive'?['charge','follow','guard','escort']:
       [...sets[who].slice(0,-1),'escort',...(who===0&&s.kit&&s.allies[0].hp<s.allies[0].max?['dress']:[])]):
@@ -26,6 +29,8 @@
     moor:{name:'Amarrar barca', help:'Un aliado · todo el turno', target:true, ally:true, cost:0, kind:'tactic'},
     escort:{name:'Escoltar a Iria', help:'Abre un paso y resiste', target:true, cost:0, kind:'escort'},
     winch:{name:'Girar grúa', help:'Cuenta si sobrevives', cost:0, kind:'winch'},
+    audit:{name:'Cotejar orden',help:'En Sello · Buril en pie',cost:0,kind:'claim'},
+    'catch-cart':{name:'Trabar carro',help:'En Bifurcación · resiste',cost:0,kind:'claim'},
     guard:{name:'Cubrirse', help:'Reduce daño recibido', cost:0, kind:'guard'},
     dress:{name:'Vendaje', help:'Cúbrete y cura hasta 8 PV', cost:0, kind:'guard', power:8},
     unhook:{name:'Liberar', help:'Lumbre: '+releaseAt+' PV o menos', target:true, cost:1, kind:'rescue'},
@@ -33,7 +38,7 @@
     mend:{name:'Restituir', help:'+14 PV a un aliado', target:true, ally:true, cost:2, kind:'heal', power:14},
     ward:{name:'Dar cobertura', help:'Protege a los dos', cost:2, kind:'ward'}
   };
-  const shared=id=>id==='winch'||id==='escort'||skills[id]?.kind==='tactic';
+  const shared=id=>id==='winch'||id==='escort'||['tactic','claim'].includes(skills[id]?.kind);
   function unit(id,focus=0) { const {hp} = units[id]; return {id,hp,max:hp,focus,state:'up'}; }
   function start(route) {
     if(!['drain','signal'].includes(route)) throw Error('Ruta desconocida');
@@ -60,6 +65,11 @@
     return {stage:'bank',route,kit,signed,escaped:null,escort:null,allies:[unit('coal',2),unit(partner,2)],
       foes:[unit('cimbra'),unit('sonda')],turn:1,log:[],events:[]};
   }
+  function startSorting(route){
+    if(!Object.hasOwn(sortingWindows,route))throw Error('Pista no recuperada');
+    return {stage:'sorting',route,claim:null,allies:[unit('coal',2),unit('mist',2)],
+      foes:[unit('buril'),unit('roldana')],turn:1,log:[],events:[]};
+  }
   const up=x=>!!x&&x.state==='up'&&x.hp>0;
   const chainState=s=>{
     const unit=s.foes[1];
@@ -70,6 +80,7 @@
   function result(s){
     if(!s.allies.some(up)) return 'defeat';
     if(s.stage==='bank') return s.escaped===null?null:'bank';
+    if(s.stage==='sorting') return s.claim==='safe'?'sorting':s.turn>sortingWindows[s.route]?'missed':null;
     if(s.stage==='pier') return s.progress===craneGoal?'escaped':null;
     if(s.foes.some(up)) return null;
     if(s.stage==='shore') return 'shore';
@@ -95,8 +106,13 @@
     [{title:'Ola en la rampa',targets:[1],power:20},{title:'Gancho tenso',targets:[0],power:18}],
     [{title:'Remolino',targets:[0,1],power:7},{title:'Látigo de junco',targets:[0],power:16}]
   ];
+  const sortingPatterns=[
+    [{title:'Pico de tinta',targets:[0],power:16},{title:'Topetazo',targets:[1],power:16}],
+    [{title:'Golpe de sello',targets:[0],power:17},{title:'Eje giratorio',targets:[0,1],power:12}],
+    [{title:'Mordida de cuño',targets:[1],power:22},{title:'Rueda suelta',targets:[0,1],power:10}]
+  ];
   function intentions(s){
-    const cycle=s.stage==='pier'?pierPatterns:s.stage==='shore'?shorePatterns:s.stage==='bank'?bankPatterns:patterns, row=cycle[(s.turn-1)%cycle.length];
+    const cycle=s.stage==='sorting'?sortingPatterns:s.stage==='pier'?pierPatterns:s.stage==='shore'?shorePatterns:s.stage==='bank'?bankPatterns:patterns, row=cycle[(s.turn-1)%cycle.length];
     return s.foes.flatMap((f,i)=>{
       if(!up(f)) return [];
       const planned=row[i], targets=planned.targets.filter(j=>up(s.allies[j]));
@@ -109,6 +125,7 @@
     const actor=s.allies[who], k=skills[id];
     if(result(s)!==null||!up(actor)||!k||!actions(s,who).includes(id)||k.cost>actor.focus) return false;
     if(k.kind==='tactic'&&(s.used||(id==='echo'&&!s.foes.every(up)))) return false;
+    if(k.kind==='claim') return s.turn===sortingWindows[s.route];
     if(id==='escort') return target===0||target===1;
     if(id==='winch') return target==null||target===0||target===1&&s.relevo;
     if(k.kind==='rescue') return target===1&&chainState(s)==='loose';
@@ -132,7 +149,7 @@
       actor:copy.allies[operator].id, hp:copy.allies[operator].hp, advances:copy.progress>s.progress,
       ...(orders[operator].target===1&&copy.allies[operator].hp===0&&copy.progress>s.progress?{relevo:true}:{})
     };
-    return {threats,winch,chain:chainState(copy),escort:copy.escort};
+    return {threats,winch,chain:chainState(copy),escort:copy.escort,claim:copy.claim};
   }
   const preview=(s,plan)=>forecast(s,plan).threats;
   function resolve(s,plan){
@@ -148,7 +165,7 @@
       events.push({actor:by.id,target:victim.id,kind:k,amount:damage,ally});
     }
     const queue=plan.map((p,i)=>p?{...p,i}:null).filter(Boolean);
-    const priority={ward:0,guard:0,heal:1,ground:1,rescue:2,tactic:2,attack:3,follow:4,winch:5,escort:5};
+    const priority={ward:0,guard:0,heal:1,ground:1,rescue:2,tactic:2,attack:3,follow:4,winch:5,escort:5,claim:5};
     let echo=-1, sheltered=-1;
     queue.sort((a,b)=>priority[skills[a.id].kind]-priority[skills[b.id].kind]);
     for(const {id,target,i} of queue){
@@ -251,6 +268,13 @@
         if(state==='safe')s.escaped=lane;
         notes.unshift(state==='safe'?'Iria cruza por '+(lane===0?'el ':'la ')+bankLanes[lane].toLowerCase():
           state==='blocked'?'El centinela cierra el paso':name(s.allies[i])+' cae antes de escoltar');
+      }
+    }
+    if(s.stage==='sorting'){
+      const i=plan.findIndex(p=>skills[p?.id]?.kind==='claim');
+      if(i>=0){
+        s.claim=!up(s.allies[i])?'down':s.route==='order'&&!up(s.foes[0])?'no-witness':'safe';
+        notes.unshift({safe:'Carga interceptada',down:'Cae antes de alcanzar el carro','no-witness':'Buril no puede sellar la orden'}[s.claim]);
       }
     }
     for(const ally of s.allies) if(up(ally)) ally.focus=Math.min(3,ally.focus+1);
@@ -418,5 +442,5 @@
     }
     return {start,nodes,can,play};
   })();
-  return {units,sets,actions,skills,up,start,startPier,startBreakwater,startBank,bankLanes,craneGoal,shared,play,intentions,forecast,preview,can,result,chainState,lookout,beacon,registry,lock,secondCrate,harbor};
+  return {units,sets,actions,skills,up,start,startPier,startBreakwater,startBank,startSorting,sortingWindows,bankLanes,craneGoal,shared,play,intentions,forecast,preview,can,result,chainState,lookout,beacon,registry,lock,secondCrate,harbor};
 });
