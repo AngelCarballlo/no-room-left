@@ -12,7 +12,8 @@
   const sets=[['cut','storm','guard','unhook'],['anchor','mend','ward','unhook']];
   const actions=(s,who)=>s.stage==='pier'?[...sets[who].slice(0,-1),'winch']:
     s.stage==='shore'?[...sets[who].slice(0,-1),s.route==='east'?'echo':'moor']:
-    s.stage==='bank'?(s.allies[who].id==='captive'?['charge','follow','guard','escort']:[...sets[who].slice(0,-1),'escort']):
+    s.stage==='bank'?(s.allies[who].id==='captive'?['charge','follow','guard','escort']:
+      [...sets[who].slice(0,-1),'escort',...(who===0&&s.kit&&s.allies[0].hp<s.allies[0].max?['dress']:[])]):
     s.route==='signal'&&s.turn===1&&who===1?['anchor','ground','ward','unhook']:sets[who];
   const releaseAt=16;
   const skills={
@@ -26,6 +27,7 @@
     escort:{name:'Escoltar a Iria', help:'Abre un paso y resiste', target:true, cost:0, kind:'escort'},
     winch:{name:'Girar grúa', help:'Cuenta si sobrevives', cost:0, kind:'winch'},
     guard:{name:'Cubrirse', help:'Reduce daño recibido', cost:0, kind:'guard'},
+    dress:{name:'Vendaje', help:'Cúbrete y cura hasta 8 PV', cost:0, kind:'guard', power:8},
     unhook:{name:'Liberar', help:'Lumbre: '+releaseAt+' PV o menos', target:true, cost:1, kind:'rescue'},
     anchor:{name:'Golpe de marea', help:'11 daño · un blanco', target:true, cost:0, kind:'attack', power:11},
     mend:{name:'Restituir', help:'+14 PV a un aliado', target:true, ally:true, cost:2, kind:'heal', power:14},
@@ -51,10 +53,10 @@
       foes:[unit('crusher'),unit('trawl')],turn:1,log:[],events:[]};
   }
   const bankLanes=['Embarcadero','Escalera'];
-  function startBank(route,partner='mist'){
+  function startBank(route,partner='mist',kit=false){
     if(route!=='low'&&route!=='high')throw Error('No has cruzado a la ribera');
     if(partner!=='mist'&&partner!=='captive')throw Error('Compañero desconocido');
-    return {stage:'bank',route,escaped:null,escort:null,allies:[unit('coal',2),unit(partner,2)],
+    return {stage:'bank',route,kit,escaped:null,escort:null,allies:[unit('coal',2),unit(partner,2)],
       foes:[unit('cimbra'),unit('sonda')],turn:1,log:[],events:[]};
   }
   const up=x=>!!x&&x.state==='up'&&x.hp>0;
@@ -150,7 +152,12 @@
       actor.focus-=k.cost;
       if(k.kind==='guard'||k.kind==='ward') {
         if(k.kind==='ward') guard.fill(true); else guard[i]=true;
-        notes.push(name(actor)+' · '+k.name);
+        if(id==='dress'){
+          s.kit=false;
+          const healed=amount(actor,k.power);
+          notes.push('Vendaje de Canal · '+name(actor)+' +'+healed+' PV');
+          events.push({actor:actor.id,target:actor.id,kind:'heal',amount:healed});
+        } else notes.push(name(actor)+' · '+k.name);
         events.push({actor:actor.id,kind:'guard'});
       } else if(k.kind==='ground'){
         s.grounded=true;

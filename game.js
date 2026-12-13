@@ -168,10 +168,12 @@
       header(escaped?'PASO ABIERTO':'A OSCURAS',title)+'<p class="lede">'+body+'</p>'+
       (escaped?crossingEntrance:'<button class="primary" data-go="pier-retry">Volver a la grúa <span>↺</span></button>'+chapterReturn)+'</article></section>';
   }
+  const keepsCanalKit=trip=>trip?.source==='canal'&&!trip.ready;
   function crossing(){
-    const {source,total,safe,ready,last,tarp}=departure.crossing;
-    const boat=ferry[source], done=safe===total;
-    const voyage=(id,craft)=>'<button data-voyage="'+id+'" data-seats="'+craft.seats+'"><b>'+craft.name+'</b><small>'+craft.seats+(id==='cargo'?' plaza · primer viaje':' plazas ↗')+'</small></button>';
+    const trip=departure.crossing, {source,total,safe,ready,last,tarp}=trip;
+    const boat=ferry[source], done=safe===total, kit=keepsCanalKit(trip);
+    const voyage=(id,craft)=>'<button data-voyage="'+id+'" data-seats="'+craft.seats+'"><b>'+craft.name+'</b><small>'+craft.seats+
+      (id==='cargo'?' plaza · primer viaje':kit&&id==='skiff'?' plazas · guardas botiquín':' plazas ↗')+'</small></button>';
     host.innerHTML='<section class="story crossing"><div class="cross-chart"><div class="cross-map">'+svg('crossing','cross-art')+
       '<span class="cross-count left" data-bank="waiting" aria-label="Personas en el embarcadero">'+(total-safe)+'</span>'+
       '<span class="cross-count right" data-bank="safe" aria-label="Personas a salvo">'+safe+'</span>'+
@@ -424,15 +426,18 @@
     '</section>';
   }
   function actionOptions(u){
-    return '<div class="skills" aria-label="Acciones de '+names(u)+'">'+G.actions(game,actor).map(id=>{
+    return '<div class="skills" aria-label="Acciones de '+names(u)+'">'+G.actions(game,actor).filter(id=>id!=='dress').map(id=>{
       const k=G.skills[id], possible=k.target?Array.from({length:2},(_,i)=>G.can(game,actor,id,i)).some(Boolean):G.can(game,actor,id);
-      const chosen=plan[actor]?.id===id, reserved=G.shared(id)&&G.shared(plan[1-actor]?.id);
-      const help=id==='unhook'&&game.grounded?'Cierre a tierra':id==='winch'&&game.relevo?'Lumbre puede relevarte':k.help;
+      const chosen=plan[actor]?.id===id||id==='guard'&&plan[actor]?.id==='dress', reserved=G.shared(id)&&G.shared(plan[1-actor]?.id);
+      const help=id==='unhook'&&game.grounded?'Cierre a tierra':id==='winch'&&game.relevo?'Lumbre puede relevarte':id==='guard'&&G.can(game,actor,'dress')?'Normal o con vendaje':k.help;
       return '<button data-skill="'+id+'" '+(!possible||showing||reserved?'disabled':'')+' aria-pressed="'+chosen+'"><span aria-hidden="true">'+icons[k.kind]+'</span><b>'+k.name+'</b>'+
         (k.cost?'<em class="cost" aria-label="'+k.cost+' pulsos">'+k.cost+'◇</em>':'')+'<small>'+help+'</small></button>';
     }).join('')+'</div>';
   }
   function targetOptions(){
+    if(pending==='guard')return '<div class="target-line"><b>Cubrirse</b><button class="quiet" data-back="1">Cambiar</button></div><div class="targets">'+
+      '<button data-cover="guard"><span><b>Solo cubrirse</b><small>Conserva el botiquín</small></span></button>'+
+      '<button data-cover="dress"><span><b>Usar vendaje</b><small>Cúbrete y cura hasta 8 PV</small></span></button></div>';
     if(pending==='winch')return '<div class="target-line"><b>Girar grúa</b><button class="quiet" data-back="1">Cambiar</button></div><div class="targets">'+
       '<button data-target="0">'+svg(game.allies[actor].id)+'<span><b>Girar solo</b><small>Guarda el relevo</small></span></button>'+
       '<button data-target="1">'+svg('captive')+'<span><b>Con Lumbre</b><small>Sostiene si caes</small></span></button></div>';
@@ -661,7 +666,7 @@
         if(!['mist','captive'].includes(d.bankPartner))return;
         departure.bankPartner=d.bankPartner;
       }else if(d.go!=='bank'||!(phase==='lock'||phase==='bank-end'&&G.result(game)==='defeat'))return;
-      game=G.startBank(departure.lock.result==='float'?'high':departure.lock.result,departure.bankPartner);
+      game=G.startBank(departure.lock.result==='float'?'high':departure.lock.result,departure.bankPartner,keepsCanalKit(departure.crossing));
       phase='battle'; actor=0; pending=''; plan=[null,null]; lastEvents=[];
       note(139,0,'triangle',.21); enterBattleFocus(keyboard);
     }
@@ -698,10 +703,13 @@
     }
     else if(d.actor!=null) { actor=Number(d.actor); pending=''; drawKeyboardFocus('[data-actor="'+actor+'"]',keyboard); }
     else if(d.skill) {
-      if(G.skills[d.skill].target||d.skill==='winch'&&game.relevo){
+      if(d.skill==='guard'&&G.can(game,actor,'dress')){
+        pending='guard'; drawKeyboardFocus('[data-cover="guard"]',keyboard);
+      }else if(G.skills[d.skill].target||d.skill==='winch'&&game.relevo){
         pending=d.skill; drawKeyboardFocus('[data-target]:not([disabled])',keyboard);
       }else choose(d.skill,undefined,keyboard);
     }
+    else if(pending==='guard'&&['guard','dress'].includes(d.cover)) choose(d.cover,undefined,keyboard);
     else if(d.target!=null&&pending) choose(pending,Number(d.target),keyboard);
     else if(d.back) {
       const previous=pending; pending='';

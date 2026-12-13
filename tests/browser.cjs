@@ -482,8 +482,10 @@ async function cross(p,history,firstSkiff=false,rescued=true){
     assert.equal(await shore.textContent(),'2');
     assert.equal(await p.locator('[data-chapter-end]').count(),0);
   }
+  if(history==='canal')assert.match(await p.locator('[data-voyage="skiff"]').textContent(),/guardas botiquín/);
   await touch(p,'[data-use-crossing]');
   assert.equal(await p.locator('[data-use-crossing]').count(),0);
+  assert.doesNotMatch(await p.locator('[data-voyage="skiff"]').textContent(),/guardas botiquín/);
   assert.match(await p.locator('[data-voyage="special"]').textContent(),new RegExp(boat));
   assert.equal(await p.locator('[data-voyage="special"]').getAttribute('data-seats'),String(seats));
   assert.equal(await shore.textContent(),String(safe),'Unlocking a boat does not magically move passengers.');

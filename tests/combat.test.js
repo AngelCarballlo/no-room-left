@@ -618,3 +618,30 @@ test('only catching Arrastre at the mooring pins Rastra through its next attack'
   assert.ok(game.play(early,[cover(0),a]));
   assert.ok(game.preview(early,[cut,a]).every(x=>x.interrupted!=='moored'));
 });
+
+test('the reserved canal kit allows one protective dressing in Ribera with either partner', () => {
+  const B=game.startBank, o=(id,target)=>({id,target});
+  for (const partner of ['mist','captive']){
+    const s=B('low',partner,true), plain=B('low',partner);
+    const hit=partner==='mist'?'anchor':'charge';
+    assert.equal(game.can(s,0,'dress'),false,'Do not waste a dressing when Ascua is unhurt.');
+    assert.ok(game.play(s,[o('cut',0),o(hit,1)]));
+    assert.ok(game.play(plain,[o('cut',0),o(hit,1)]));
+    assert.equal(s.allies[0].hp,28);
+    assert.equal(game.can(plain,0,'dress'),false,'An already spent box is not equipment.');
+    assert.equal(game.can(s,0,'dress'),true);
+    const saved=structuredClone(s);
+    assert.ok(game.play(saved,[o('guard'),o(hit,1)]));
+    assert.equal(saved.allies[0].hp,20);
+    assert.equal(game.can(saved,0,'dress'),true,'Plain cover retains the dressing for a later turn.');
+    const plan=[o('dress'),o(hit,1)];
+    const pre=JSON.stringify(s);
+    assert.equal(game.forecast(s,plan).threats[1].hits[0].loss,8);
+    assert.equal(JSON.stringify(s),pre,'Preview cannot consume a bandage or apply healing.');
+    assert.ok(game.play(s,plan));
+    assert.equal(s.allies[0].hp,28,'Heal eight, then brace against eight.');
+    assert.equal(game.can(s,0,'dress'),false);
+    assert.equal(game.can(s,0,'guard'),true);
+    assert.equal(game.can(s,1,'dress'),false);
+  }
+});
