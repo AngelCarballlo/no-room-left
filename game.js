@@ -305,23 +305,32 @@
     const move=(id,label,hint,warning=false)=>'<button data-lock-action="'+id+'" '+(warning?'class="lock-risk"':'')+'><b>'+label+'</b><small>'+hint+'</small></button>';
     const crossing=(l,name)=>move('cross-'+l,name,(safe(l)?'':'Arrastra · ')+'≤ '+L[l]+' marcas',!safe(l));
     const level=139-Math.min(s.water,8)*8;
-    const figure=s.result==='high'?'far-high':s.result==='low'?'far-low':swept?'water':'near';
-    const dot={near:[57,106],'far-high':[297,73],'far-low':[297,106],water:[164,level-6]}[figure];
+    const figure=s.result==='high'?'far-high':s.result==='low'?'far-low':s.result==='float'?'far-float':
+      swept?'water':s.float==='aboard'?'afloat':'near';
+    const dot={near:[57,106],'far-high':[297,73],'far-low':[297,106],'far-float':[311,73],
+      water:[164,level-6],afloat:[199,level-9]}[figure];
+    const raftX=s.result==='float'?247:s.float==='aboard'?168:82;
+    const raft=s.raised?'<g data-lock-float="'+s.float+'" transform="translate('+raftX+' '+(level-3)+')">'+
+      '<path class="lock-raft-line" d="M56-2q28-15 '+(289-raftX)+' '+(83-level)+'"/>'+
+      '<path class="lock-raft" d="M0-6h65l-8 12H8zM13-6V1m13-7V1m13-7V1m13-7V1"/></g>':'';
+    const floatRisk=G.lock.canBoard(s)?'':s.water<G.lock.floatWindow[0]?'No alcanza · ':'Arrastra · ';
+    const floatMove=s.float==='moored'?move('release-float','Soltar flotador','Sube con la marea hacia la orilla alta'):
+      move('board-float','Subir al flotador',floatRisk+G.lock.floatWindow.join('–')+' marcas',!!floatRisk);
     const viewport='<div class="lock-scene">'+svg('lock','lock-shell')+'<svg viewBox="0 0 360 172" class="lock-overlay" aria-hidden="true">'+
       '<path class="lock-water" d="M75 '+level+'h210v'+(172-level)+'H75z"/><path class="lock-current" d="M77 '+level+'h206"/>'+
       '<path class="lock-gate" d="M176 '+(s.raised?57:96)+'v40"/>'+
-      (s.bridge?'<path class="lock-bridge" d="M73 80h214"/>':'')+
+      (s.bridge?'<path class="lock-bridge" d="M73 80h214"/>':'')+raft+
       '<g data-lock-figure="'+figure+'" transform="translate('+dot[0]+' '+dot[1]+')"><circle cy="-12" r="4"/><path d="M-5-7h10l4 14h-18z"/></g></svg></div>';
-    const stats='<div class="lock-gauge"><span>Agua <b data-lock-level>'+s.water+'</b></span><span>Purga <b>'+s.purges+'</b>/2</span>'+(s.result?'':'<span>+2 por maniobra</span>')+'</div>';
+    const stats='<div class="lock-gauge"><span>Agua <b data-lock-level>'+s.water+'</b></span><span>Purga <b>'+s.purges+'</b>/2</span>'+(s.result||s.float==='aboard'?'':'<span>+2 por maniobra</span>')+'</div>';
     host.innerHTML='<section class="story registry lock">'+viewport+'<article>'+
       header('CITA / ANTES DEL ALBA','Esclusa 06')+stats+
       (s.result?'<div class="registry-item" data-lock-result="'+s.result+'"><b>'+(swept?'Te arrastró la corriente':'Al otro lado')+'</b>'+
-        '<p>'+(swept?'Vuelves a la orilla. Conservas '+(s.clue==='plan'?'el plano':'la cita')+'.':'Llegas a la marca de Iria por '+(s.result==='high'?'la pasarela.':'la puerta baja.'))+'</p></div>'+
+        '<p>'+(swept?'Vuelves a la orilla. Conservas '+(s.clue==='plan'?'el plano':'la cita')+'.':'Llegas a la marca de Iria por '+(s.result==='float'?'el flotador.':s.result==='high'?'la pasarela.':'la puerta baja.'))+'</p></div>'+
         (swept?'<button class="primary" data-lock-retry="1">Volver a intentar <span>↺</span></button>':bankEntry()):
-        '<div class="registry-orders lock-orders">'+
+        '<div class="registry-orders lock-orders">'+(s.float==='aboard'?move('tie-float','Tensar amarra','Cabo de la orilla alta'):
           (s.raised?crossing('low','Cruzar puerta baja'):move('raise','Izar puerta baja','Prepara el cruce ≤ '+L.low))+
           (s.clue==='plan'?(s.bridge?crossing('high','Cruzar pasarela'):move('bridge','Bajar pasarela','El plano muestra la palanca')):'')+
-          (s.purges?move('drain','Purgar agua','Baja 5 antes de la subida'):'')+'</div>')+
+          (s.purges?move('drain','Purgar agua','Baja 5 antes de la subida'):'')+(s.raised?floatMove:''))+'</div>')+
       chapterReturn+'</article></section>';
   }
   function bankEnd(){
@@ -641,14 +650,15 @@
       const {result}=departure.lock;
       note(result==='swept'?91:196,0,'triangle',.17);
       redrawFocus(result==='swept'?'[data-lock-retry]':result?(departure.outcome==='rescue'?'[data-bank-partner="mist"]':'[data-go="bank"]'):
-        d.lockAction==='raise'?'[data-lock-action="cross-low"]':d.lockAction==='bridge'?'[data-lock-action="cross-high"]':'[data-lock-action]',keyboard);
+        d.lockAction==='raise'?'[data-lock-action="cross-low"]':d.lockAction==='bridge'?'[data-lock-action="cross-high"]':
+        d.lockAction==='release-float'?'[data-lock-action="board-float"]':d.lockAction==='board-float'?'[data-lock-action="tie-float"]':'[data-lock-action]',keyboard);
     }
-    else if((d.bankPartner||d.go==='bank')&&['low','high'].includes(departure?.lock?.result)){
+    else if((d.bankPartner||d.go==='bank')&&['low','high','float'].includes(departure?.lock?.result)){
       if(phase==='lock'&&departure.outcome==='rescue'){
         if(!['mist','captive'].includes(d.bankPartner))return;
         departure.bankPartner=d.bankPartner;
       }else if(d.go!=='bank'||!(phase==='lock'||phase==='bank-end'&&G.result(game)==='defeat'))return;
-      game=G.startBank(departure.lock.result,departure.bankPartner);
+      game=G.startBank(departure.lock.result==='float'?'high':departure.lock.result,departure.bankPartner);
       phase='battle'; actor=0; pending=''; plan=[null,null]; lastEvents=[];
       note(139,0,'triangle',.21); enterBattleFocus(keyboard);
     }

@@ -391,3 +391,5 @@ blockquote{border-left:2px solid #d0a876;color:#d7d4be;margin:.88rem 0 1.15rem;p
 .refuge-drawing,.beacon-drawing{aspect-ratio:360/152}
 .figurine[data-arena-target]{pointer-events:auto;cursor:crosshair;touch-action:manipulation}
 .figurine[data-arena-target] .unit-tag{outline:2px solid var(--focus);outline-offset:1px}
+.lock-raft{fill:#9d6e48;stroke:#e3c18d;stroke-width:2}
+.lock-raft-line{fill:none;stroke:#e3c18d;stroke-width:1.6;stroke-dasharray:3 2}

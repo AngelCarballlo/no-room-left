@@ -552,3 +552,43 @@ test('a silent relay keeps a physical tablet that can open the registry while re
   assert.deepEqual([retain.tablet,retain.reel],['held','held']);
   assert.equal(R.play(R.start('publish',true),'tablet'),false);
 });
+
+test('the inspection float uses a narrow high-water window and longer preparation even with only the note',()=>{
+  const L=game.lock;
+  const at=L.start('note');
+  assert.equal(L.play(at,'release-float'),false);
+  assert.ok(L.play(at,'raise'));
+  assert.ok(L.play(at,'release-float'));
+  assert.equal(at.water,5);
+  assert.ok(L.play(at,'board-float'));
+  assert.deepEqual([at.float,at.water,at.result],['aboard',7,'']);
+  assert.equal(L.play(at,'drain'),false);
+  assert.ok(L.play(at,'tie-float'));
+  assert.deepEqual([at.result,at.turn,at.purges],['float',4,2]);
+
+  const late=L.start('note');
+  for(const a of ['drain','raise','release-float'])assert.ok(L.play(late,a));
+  assert.equal(late.water,6);
+  assert.ok(L.play(late,'board-float'));
+  assert.equal(late.result,'swept');
+  assert.equal(L.play(late,'tie-float'),false);
+
+  const under=L.start('note');
+  for(const a of ['raise','release-float','drain','board-float'])assert.ok(L.play(under,a));
+  assert.equal(under.result,'swept');
+
+  const even=L.start('plan');
+  for(const a of ['raise','release-float','drain','bridge'])assert.ok(L.play(even,a));
+  assert.equal(even.water,4);
+  assert.ok(L.play(even,'board-float'));
+  assert.ok(L.play(even,'tie-float'));
+  assert.equal(even.result,'float');
+
+  const map=L.start('plan');
+  for(const a of ['bridge','raise','release-float','board-float'])assert.ok(L.play(map,a));
+  assert.equal(map.result,'swept');
+  const quicker=L.start('plan');
+  assert.ok(L.play(quicker,'bridge'));
+  assert.ok(L.play(quicker,'cross-high'));
+  assert.deepEqual([quicker.result,quicker.turn],['high',2]);
+});

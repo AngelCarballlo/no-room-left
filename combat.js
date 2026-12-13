@@ -315,14 +315,22 @@
     return {start,play};
   })();
   const lock=(()=>{
-    const limits={low:2,high:4};
+    const limits={low:2,high:4}, floatWindow=[4,5];
+    const canBoard=s=>s.water>=floatWindow[0]&&s.water<=floatWindow[1];
     function start(clue){
       if(clue!=='plan'&&clue!=='note')throw Error('Falta la cita de la esclusa');
-      return {clue,water:1,turn:0,raised:false,bridge:false,purges:2,result:''};
+      return {clue,water:1,turn:0,raised:false,bridge:false,float:'moored',purges:2,result:''};
     }
     function play(s,action){
       if(s.result)return false;
-      if(action==='raise'&&!s.raised)s.raised=true;
+      if(s.float==='aboard'){
+        if(action!=='tie-float')return false;
+        s.result='float';
+      }else if(action==='release-float'&&s.raised&&s.float==='moored')s.float='adrift';
+      else if(action==='board-float'&&s.float==='adrift'){
+        if(canBoard(s))s.float='aboard';
+        else s.result='swept';
+      }else if(action==='raise'&&!s.raised)s.raised=true;
       else if(action==='bridge'&&s.clue==='plan'&&!s.bridge)s.bridge=true;
       else if(action==='drain'&&s.purges){
         s.purges--;
@@ -334,7 +342,7 @@
       if(!s.result)s.water+=2;
       return true;
     }
-    return {start,play,limits};
+    return {start,play,limits,floatWindow,canBoard};
   })();
   return {units,sets,actions,skills,up,start,startPier,startBreakwater,startBank,bankLanes,craneGoal,shared,play,intentions,forecast,preview,can,result,chainState,lookout,beacon,registry,lock};
 });

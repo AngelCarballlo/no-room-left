@@ -153,9 +153,39 @@ async function spool(p,reply,rescued,choice=reply&&process.env.QA_PRIVATE_RADIO!
   const level=p.locator('[data-lock-level]');
   const op=id=>'[data-lock-action="'+id+'"]';
   assert.equal(await level.textContent(),'1');
-  const plan=unlock!=='copy';
+  const plan=unlock!=='copy', useFloat=!plan&&process.env.QA_FLOAT==='1';
+  const highEntry=plan||useFloat;
   assert.equal(await p.locator(op('bridge')).count(),plan?1:0);
-  if(plan){
+  if(useFloat){
+    await touch(p,op('drain')); await touch(p,op('raise')); await touch(p,op('release-float'));
+    assert.equal(await level.textContent(),'6');
+    assert.match(await p.locator(op('board-float')).textContent(),/Arrastra.*4–5/);
+    await touch(p,op('board-float'));
+    assert.equal(await p.locator('[data-lock-result]').getAttribute('data-lock-result'),'swept');
+    await touch(p,'[data-lock-retry]');
+    assert.equal(await level.textContent(),'1');
+    assert.equal(await p.locator(op('bridge')).count(),0);
+    await touch(p,op('raise')); await touch(p,op('release-float'));
+    assert.equal(await level.textContent(),'5');
+    await aboveFold(p,op('board-float')); await touch(p,op('board-float'));
+    assert.equal(await p.locator('[data-lock-figure]').getAttribute('data-lock-figure'),'afloat');
+    assert.equal(await p.locator('[data-lock-result]').count(),0);
+    assert.equal(await level.textContent(),'7');
+    if(process.env.QA_OUT) await p.screenshot({path:path.join(process.env.QA_OUT,'lock-float-afloat.png')});
+    await aboveFold(p,op('tie-float')); await touch(p,op('tie-float'));
+    assert.equal(await p.locator('[data-lock-result]').getAttribute('data-lock-result'),'float');
+    assert.match(await p.locator('[data-lock-result]').textContent(),/por el flotador/);
+    assert.equal(await p.locator('[data-lock-figure]').getAttribute('data-lock-figure'),'far-float');
+  }else if(plan){
+    if(process.env.QA_FLOAT_PLAN_FALLBACK==='1'){
+      await touch(p,op('bridge')); await touch(p,op('raise')); await touch(p,op('release-float'));
+      assert.equal(await level.textContent(),'7');
+      assert.match(await p.locator(op('board-float')).textContent(),/Arrastra.*4–5/);
+      await touch(p,op('board-float'));
+      assert.equal(await p.locator('[data-lock-result]').getAttribute('data-lock-result'),'swept');
+      await touch(p,'[data-lock-retry]');
+      assert.equal(await level.textContent(),'1');
+    }
     await aboveFold(p,op('bridge')); await touch(p,op('bridge'));
     assert.equal(await level.textContent(),'3');
     assert.match(await p.locator(op('cross-high')).textContent(),/≤ 4/);
@@ -181,7 +211,7 @@ async function spool(p,reply,rescued,choice=reply&&process.env.QA_PRIVATE_RADIO!
     assert.equal(await p.locator('[data-lock-figure]').getAttribute('data-lock-figure'),'far-low');
   }
   await aboveFold(p,'[data-go="restart"]');
-  if(process.env.QA_OUT) await p.screenshot({path:path.join(process.env.QA_OUT,'lock-'+(plan?'high':'low')+'.png')});
+  if(process.env.QA_OUT) await p.screenshot({path:path.join(process.env.QA_OUT,'lock-'+(useFloat?'float':plan?'high':'low')+'.png')});
 
   const useLumbre=rescued&&process.env.QA_LUMBRE==='1';
   const bank='[data-go="bank"]', partner='[data-bank-partner="'+(useLumbre?'captive':'mist')+'"]';
@@ -195,9 +225,9 @@ async function spool(p,reply,rescued,choice=reply&&process.env.QA_PRIVATE_RADIO!
   assert.match(await p.locator('h1').textContent(),/Ribera/);
   assert.equal(await p.locator('[data-unit="captive"].near-right').count(),useLumbre?1:0);
   assert.equal(await p.locator('[data-unit="mist"].near-right').count(),useLumbre?0:1);
-  const side=plan?1:0, guard=plan?'sonda':'cimbra', other=plan?'cimbra':'sonda';
+  const side=highEntry?1:0, guard=highEntry?'sonda':'cimbra', other=highEntry?'cimbra':'sonda';
   for(const id of [guard,other]) assert.ok(await p.locator('[data-unit="'+id+'"] img').evaluate(async img=>{await img.decode();return img.naturalWidth>0;}));
-  assert.match(await p.locator('[data-forecast="'+guard+'"]').textContent(),plan?/−6/:/−8/);
+  assert.match(await p.locator('[data-forecast="'+guard+'"]').textContent(),highEntry?/−6/:/−8/);
 
   if(process.env.QA_BANK_DEFEAT){
     for(let i=0;i<12&&await p.locator('[data-go="bank-end"]').count()===0;i++){
@@ -210,7 +240,7 @@ async function spool(p,reply,rescued,choice=reply&&process.env.QA_PRIVATE_RADIO!
     await touch(p,bank);
     assert.equal(await p.locator('[data-unit="coal"] .meter').getAttribute('value'),'36');
     assert.equal(await p.locator('[data-unit="'+(useLumbre?'captive':'mist')+'"] .meter').getAttribute('value'),useLumbre?'34':'44');
-    assert.match(await p.locator('[data-forecast="'+guard+'"]').textContent(),plan?/−6/:/−8/);
+    assert.match(await p.locator('[data-forecast="'+guard+'"]').textContent(),highEntry?/−6/:/−8/);
   }
   if(useLumbre){
     await order(p,'storm');
