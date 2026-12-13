@@ -2,9 +2,9 @@
   "title": "Marea Ciega",
   "files": {
     "index.html": "c28afa835731e919232d079d238563d111693393a81dfe7c77b21795396e251c",
-    "style.css": "999dce533663524f6bbdbd81db78f64895eb5274d1aeb8ac1f5634affa3ec279",
-    "combat.js": "d23bcdcfc94d3c42963a157f5baee0389a1de821b5dad498c47dffb46c32b07c",
-    "game.js": "8dafbf4fcc4f873cf4b7ca31b2f236866da52945c817d1409f670d8ad9efb717",
+    "style.css": "a7a3295dbfff2d2657510f9367ab4e827d259c47e87d415eab5f8392f89bf7dc",
+    "combat.js": "0b9942562141b1e60d6ccba54487f6f8fa245a8c85cd62078cd2a8ef1cb9bab1",
+    "game.js": "aed549a22e144f8a1400f3bfad7d69b14ae6973f0f133f222618c6214a31e097",
     "art/arena.svg": "da31c1ed2dec45c19f011ca28f90ba868f34b4fcd58fedab257759cb0b12164c",
     "art/coal.svg": "fa5d8a1d333a955d9d145858804b2c5cf4ed67e79ced13d5907b95c296bfff1a",
     "art/mist.svg": "67718d1b3c829be0dc619147f6005e8dcdc647b0cac3037d4aa233246f01958d",

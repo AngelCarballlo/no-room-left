@@ -650,14 +650,33 @@ async function ending(p,expected,route,rescued=false,pierPlan='protect',exit=res
       assert.equal(await p.locator('[data-go="pier"]').count(),1,'The cargo seal leads to the playable Muelle 04.');
       assert.equal(await p.locator('[data-go="pier"]').evaluate(el=>el===document.activeElement),true,'Continue receives focus when the postigo opens.');
       await aboveFold(p,'[data-go="pier"]');
-      await touch(p,'[data-go="pier"]');
+      const decoy='[data-go="pier-decoy"]';
+      if(pierPlan==='decoy'||pierPlan==='handoff'){
+        await aboveFold(p,decoy);
+        assert.match(await p.locator(decoy).textContent(),/primer haz.*sin relevo/);
+      }else if(!rescued)assert.equal(await p.locator(decoy).count(),0);
+      await touch(p,pierPlan==='decoy'?decoy:'[data-go="pier"]');
       assert.match(await p.locator('.encounter h1').textContent(),/Muelle 04/);
       assert.equal(await p.locator('[data-grua] b').textContent(),'0 / 3');
       assert.equal(await p.locator('[data-unit="clamp"],[data-unit="lantern"]').count(),2);
       assert.ok(await p.locator('[data-unit="clamp"] img').evaluate(i=>i.complete&&i.naturalWidth>0));
       assert.ok(await p.locator('[data-unit="lantern"] img').evaluate(i=>i.complete&&i.naturalWidth>0));
       await aboveFold(p,'[data-commit]');
-      if(pierPlan==='handoff'){
+      if(pierPlan==='decoy'){
+        const crane=p.locator('[data-grua] b'), lantern=p.locator('[data-forecast="lantern"]');
+        assert.match(await lantern.textContent(),/Lumbre desvía el haz/);
+        await order(p,'winch');
+        assert.equal(await p.locator('[data-target="1"]').count(),0,'Lumbre is at the wagon, not in reserve at the winch.');
+        await order(p,'anchor',0); await commit(p);
+        assert.equal(await crane.textContent(),'1 / 3');
+        assert.equal(await p.locator('[data-unit="mist"] .meter').getAttribute('value'),'44');
+        assert.doesNotMatch(await lantern.textContent(),/Lumbre desvía el haz/);
+        for(let i=0;i<2;i++){await order(p,'guard');await order(p,'winch');await commit(p);}
+        assert.equal(await crane.textContent(),'3 / 3');
+        assert.equal(await p.locator('[data-unit="mist"] .meter').getAttribute('value'),'13');
+        await touch(p,'[data-go="pier-end"]');
+        await cross(p,'train',false,rescued);
+      }else if(pierPlan==='handoff'){
         const crane=p.locator('[data-grua] b');
         await action(p,'winch');
         assert.equal(await p.locator('[data-arena-target]').count(),0,'Winch choices are modes, not physical creature targets.');
@@ -1123,6 +1142,8 @@ async function decisiveTouch(p){
     await cabinPage.reload(); await firstKnockdown(cabinPage,true);
     await cabinPage.reload(); await rescueGrounded(cabinPage);
     await ending(cabinPage,/Dos golpes/,'train',true,'handoff');
+    await rescueGrounded(cabinPage);
+    await ending(cabinPage,/Dos golpes/,'train',true,'decoy');
     await testCabin.close();
 
     const wide=await wk.newContext({viewport:{width:1280,height:800}});

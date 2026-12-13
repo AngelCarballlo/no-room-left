@@ -43,8 +43,9 @@
     return {route, allies, foes, turn:1, log:[], events:[]};
   }
   const craneGoal=3;
-  function startPier(rescued, lumbreWell=false){
-    return {stage:'pier', progress:0, relevo:rescued&&lumbreWell, allies:[unit('coal',2),unit('mist',rescued?3:2)],
+  function startPier(rescued, lumbreWell=false, lure=false){
+    const healthy=rescued&&lumbreWell;
+    return {stage:'pier', progress:0, relevo:healthy&&!lure, pierDecoy:healthy&&lure, allies:[unit('coal',2),unit('mist',rescued?3:2)],
       foes:[unit('clamp'),unit('lantern')], turn:1, log:[], events:[]};
   }
   function startBreakwater(route,heard){
@@ -194,10 +195,12 @@
       const enemy=s.foes[command.foe];
       const hits=[];
       const untying=enemy.id==='trawl'&&s.rastraTiedOn===s.turn;
-      const projected={...command,hits,interrupted:up(enemy)?(untying?'moored':null):enemy.state};
+      const diverted=enemy.id==='lantern'&&s.pierDecoy&&s.turn===1;
+      const projected={...command,hits,interrupted:up(enemy)?(untying?'moored':diverted?'diverted':null):enemy.state};
       threatened.push(projected);
       if(!up(enemy)) continue;
       if(untying){notes.push('Rastra se suelta del cabo'); continue;}
+      if(diverted){notes.unshift('Lumbre lleva el haz al vagón'); continue;}
       if(echo===command.foe){
         const other=1-echo, decoy=s.foes[other];
         if(up(decoy)){

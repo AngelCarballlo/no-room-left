@@ -168,6 +168,11 @@ blockquote{border-left:2px solid #d0a876;color:#d7d4be;margin:.88rem 0 1.15rem;p
 .cargo-label{padding:10px 12px;margin:12px 0 14px;background:#b9a77a;color:#271f14;border:1px dashed #5e4d31}
 .cargo-label b{font:800 .91rem ui-monospace,monospace}
 .cargo-label p{color:#362b1f;margin-bottom:0}
+.pier-approaches{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.pier-approaches button{display:grid;align-content:center;justify-items:start;gap:4px;padding:8px;min-height:62px;text-align:left}
+.pier-approaches b{font-size:.88rem}
+.pier-approaches small{font-size:.72rem;line-height:1.28}
+
 @media(max-width:740px){
  .freight-art{height:clamp(90px,24vw,180px);min-height:0}
 }

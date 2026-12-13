@@ -645,3 +645,30 @@ test('the reserved canal kit allows one protective dressing in Ribera with eithe
     assert.equal(game.can(s,1,'dress'),false);
   }
 });
+
+test('healthy Lumbre can draw Farol away instead of staying for a reserve pull', () => {
+  const B=game.startPier, o=(id,target)=>({id,target}), normal=B(true,true), front=B(true,true,true);
+  assert.equal(normal.relevo,true);
+  assert.equal(front.relevo,false);
+  assert.equal(game.can(front,0,'winch',1),false);
+  assert.equal(game.can(normal,0,'winch',1),true);
+  const first=[o('winch'),o('anchor',0)], second=[o('guard'),o('winch')];
+  const before=JSON.stringify(front);
+  const preview=game.preview(front,first);
+  assert.equal(preview[0].hits[0].loss,20);
+  assert.equal(preview[1].interrupted,'diverted');
+  assert.equal(JSON.stringify(front),before);
+  for(const s of [normal,front]) assert.ok(game.play(s,first));
+  assert.deepEqual(normal.allies.map(x=>x.hp),[16,30]);
+  assert.deepEqual(front.allies.map(x=>x.hp),[16,44]);
+  assert.equal(game.preview(front,second)[1].interrupted,null);
+  assert.ok(game.play(normal,second));
+  assert.ok(game.play(front,second));
+  assert.equal(normal.allies[1].hp,0);
+  assert.equal(normal.progress,1);
+  assert.equal(front.allies[1].hp,13);
+  assert.equal(front.progress,2);
+  assert.ok(game.play(front,second));
+  assert.equal(game.result(front),'escaped');
+  for(const rescued of [false,true]) assert.equal(game.preview(B(rescued,false,true),first)[1].interrupted,null);
+});

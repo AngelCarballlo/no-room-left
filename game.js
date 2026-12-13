@@ -149,11 +149,15 @@
     const rescued=outcome==='rescue', open=knockCount===knocks.length;
     const message=open?'Postigo abierto.':knockMiss?'Sin respuesta. Prueba desde el primer golpe.':knockCount?'Se encendió el primer testigo.':'El cierre escucha dos golpes.';
     const clue=rescued?'Lumbre lo repite: un golpe corto y otro largo.':'Bajo el óxido hay dos marcas: un trazo corto, seguido de uno largo.';
+    const approach=departure.lumbreWell?'<div class="pier-approaches" role="group" aria-label="Qué hace Lumbre">'+
+      '<button class="primary" data-go="pier"><b>Bajar juntos</b><small>Lumbre guarda el relevo</small></button>'+
+      '<button data-go="pier-decoy"><b>Lumbre al vagón</b><small>Desvía el primer haz · sin relevo</small></button></div>':
+      '<button class="primary" data-go="pier">Bajar al Muelle 04 <span>→</span></button>';
     host.innerHTML='<section class="story freight"><div class="freight-art" aria-hidden="true"><div class="hatch '+(open?'open':'')+'"></div><span class="plate">VAGÓN 04 / POSTIGO</span></div><article>'+
       header('VÍA DE SERVICIO','Postigo')+
       '<ol class="knock-track" aria-label="Testigos del cierre">'+knocks.map((_,i)=>'<li data-lit="'+(i<knockCount)+'"><span>'+(i<knockCount?'✓':'·')+'</span> Golpe '+(i+1)+'</li>').join('')+'</ol>'+
       '<p class="knock-status" role="status" data-knock-status>'+message+'</p>'+
-      (open?'<div class="cargo-label" data-cargo><b>Muelle 04 · Grúa 6</b><p>El sello lleva el número de la cinta de tu hermana.</p></div><button class="primary" data-go="pier">Bajar al Muelle 04 <span>→</span></button>':
+      (open?'<div class="cargo-label" data-cargo><b>Muelle 04 · Grúa 6</b><p>El sello lleva el número de la cinta de tu hermana.</p></div>'+approach:
         '<div class="knock-keys" role="group" aria-label="Golpear el metal"><button data-knock="short"><span aria-hidden="true">·</span> Golpe corto</button><button data-knock="long"><span aria-hidden="true">—</span> Golpe largo</button></div>'+
         '<button class="quiet knock-read" data-read-knocks="1" aria-expanded="'+knockClue+'">'+(rescued?'Escuchar a Lumbre':'Mirar el cierre')+'</button>'+
         (knockClue?'<p class="knock-clue" data-knock-clue>'+clue+'</p>':''))+
@@ -406,7 +410,7 @@
         let danger=target+' <i>−'+e.power+'</i>';
         if(e.redirected) danger='<strong class="averted">Rebota → '+names(game.foes[e.redirected.foe])+' −'+e.redirected.loss+'</strong>';
         else if(e.tethered) danger='<strong class="averted">Rastra queda amarrada</strong>';
-        else if(e.interrupted) danger='<strong class="averted">'+(e.interrupted==='moored'?'Suelta el cabo':e.interrupted==='freed'?'Liberar evita el ataque':'Ataque interrumpido')+'</strong>';
+        else if(e.interrupted) danger='<strong class="averted">'+(e.interrupted==='moored'?'Suelta el cabo':e.interrupted==='diverted'?'Lumbre desvía el haz':e.interrupted==='freed'?'Liberar evita el ataque':'Ataque interrumpido')+'</strong>';
         else if(e.sheltered!=null || e.hits && (e.hits.length!==e.targets.length || e.hits.some(h=>h.falls||h.loss!==e.power))){
           const hits=e.hits.map(h=>{
             const ally=game.allies[h.target], label=names(ally);
@@ -559,9 +563,10 @@
     else if(d.escort&&phase==='evac'&&departure.evacPath&&!departure.evacDone){
       departure.evacDone=true; note(233); note(311,.14); redrawFocus('[data-go="crossing"]');
     }
-    else if(d.go==='pier'&&phase==='freight'&&departure.knockCount===knocks.length||
+    else if(phase==='freight'&&departure.knockCount===knocks.length&&(d.go==='pier'||d.go==='pier-decoy'&&departure.lumbreWell)||
       d.go==='pier-retry'&&phase==='pier-end'&&game.stage==='pier'&&G.result(game)==='defeat'){
-      game=G.startPier(departure.outcome==='rescue',departure.lumbreWell);
+      if(phase==='freight')departure.pierDecoy=d.go==='pier-decoy';
+      game=G.startPier(departure.outcome==='rescue',departure.lumbreWell,departure.pierDecoy);
       phase='battle'; actor=0; pending=''; plan=[null,null]; lastEvents=[];
       note(120,0,'triangle',.29); enterBattleFocus(keyboard);
     }
