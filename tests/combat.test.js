@@ -1187,3 +1187,15 @@ test('Bruma can unprepare coverage before moving, but still only covers one step
   assert.ok(H.play(waiting,'tile',7));assert.ok(H.play(waiting,'talent'));
   assert.ok(H.play(waiting,'wait'));assert.equal(waiting.caught,true);
 });
+
+test('the draft forecast identifies which boat ally can trap a standing Rastra before selection', () => {
+  const B=game.startBreakwater,o=(id,target)=>({id,target}), s=B('boat',false);
+  assert.ok(play(s,[o('cut',1),o('anchor',1)]));
+  const next=p=>game.forecast(s,p).threats.find(t=>t.grabsCabo);
+  assert.deepEqual(next([null,null]).targets,[0]);
+  assert.equal(next([null,o('anchor',0)]).interrupted,null);
+  assert.equal(next([null,o('anchor',1)]).interrupted,'down');
+  assert.equal(next([o('moor',0),o('anchor',0)]).tethered,true);
+  assert.equal(next([o('moor',1),o('anchor',0)]).tethered,undefined);
+  assert.equal(s.used,false);
+});

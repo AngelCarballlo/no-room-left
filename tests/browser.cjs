@@ -741,6 +741,46 @@ async function inspectTurn(p,scene){
  assert.equal(await details.getAttribute('open'),null,'Existing combat controls remain active while the overlay is open.');
  await touch(p,'[data-back]'); await touch(p,'[data-actor="0"]');
 }
+async function moorChoices(p,mode){
+ const pick=i=>p.locator('[data-target="'+i+'"]');
+ const trawl=p.locator('[data-forecast=trawl]');
+ const hp=id=>p.locator('[data-unit="'+id+'"] .meter').getAttribute('value');
+ await order(p,'cut',1);await order(p,'anchor',1);await commit(p);
+ assert.deepEqual([await hp('coal'),await hp('mist'),await hp('trawl')],['20','32','2']);
+ assert.match(await trawl.textContent(),/Arrastre.*Ascua/s);
+ await p.locator('[data-skill=moor]').focus();await p.keyboard.press('Enter');
+ assert.equal(await pick(0).evaluate(el=>el===document.activeElement),true);
+ assert.match(await pick(0).textContent(),/Resguarda y ata a Rastra/);
+ assert.match(await pick(1).textContent(),/Solo resguarda/);
+ assert.match(await pick(0).getAttribute('aria-label'),/Ascua.*20.*36/);
+ assert.match(await pick(1).getAttribute('aria-label'),/Bruma.*32.*44/);
+ for(const i of [0,1]){
+  await aboveFold(p,'[data-target="'+i+'"]');
+  assert.ok(await pick(i).evaluate(e=>e.scrollHeight<=e.clientHeight),'Mooring details fit the target');
+ }
+ if(process.env.QA_OUT)await p.screenshot({path:path.join(process.env.QA_OUT,'moor-choice-live.png')});
+ if(mode==='cover'){
+  await touch(p,'[data-back]');
+  await touch(p,'[data-actor="1"]');await order(p,'anchor',1);
+  await action(p,'moor');
+  assert.match(await trawl.textContent(),/Ataque interrumpido/);
+  assert.match(await pick(0).textContent(),/Solo resguarda/);
+  assert.match(await pick(1).textContent(),/Solo resguarda/);
+  if(process.env.QA_OUT)await p.screenshot({path:path.join(process.env.QA_OUT,'moor-choice-cancelled.png')});
+  await target(p,1);
+ }else{
+  await target(p,0);await order(p,'anchor',0);
+  assert.match(await trawl.textContent(),/Rastra queda amarrada/);
+ }
+ await aboveFold(p,'[data-commit]');await commit(p);
+ assert.deepEqual([await hp('coal'),await hp('mist'),await hp('trawl')],mode==='cover'?['10','32','0']:['20','22','2']);
+ if(mode==='cover')assert.equal(await trawl.count(),0);
+ else assert.match(await trawl.textContent(),/Suelta el cabo/);
+ await order(p,'cut',mode==='cover'?0:1);await order(p,'anchor',0);await commit(p);
+ await order(p,'cut',0);await order(p,'anchor',0);await commit(p);
+ assert.equal(await p.locator('[data-go=shore-end]').count(),1);
+ console.log('PASS actual mooring turn:',mode,'different target and outcome');
+}
 async function breakwater(p,reply,rescued){
   const next=p.locator('[data-go="shore"]');
   assert.equal(await next.count(),1,'The relay unlocks an actual coastal tactical encounter.');
@@ -763,7 +803,8 @@ async function breakwater(p,reply,rescued){
   assert.match(await p.locator('.encounter h1').textContent(),reply?/Rompiente Este/:/Costa baja/);
   for(const id of ['crusher','trawl']) assert.ok(await p.locator('[data-unit="'+id+'"] img').evaluate(async img=>{await img.decode();return img.naturalWidth>0;}));
   await aboveFold(p,'[data-commit]');
-  if(!reply&&['canvas','canvas-rastra','rope'].includes(mode)){
+  if(!reply&&process.env.QA_MOOR_CHOICES)await moorChoices(p,process.env.QA_MOOR_CHOICES);
+  else if(!reply&&['canvas','canvas-rastra','rope'].includes(mode)){
     const tarp=mode.startsWith('canvas'), rastraFirst=mode==='canvas-rastra', tactic=tarp?'tarp-boat':'moor';
     await order(p,'cut',0); await order(p,'anchor',1); await commit(p);
     assert.equal(await p.locator('[data-skill="'+tactic+'"]').count(),1);

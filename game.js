@@ -609,7 +609,7 @@
           '<button data-actor="'+i+'" aria-pressed="'+(actor===i)+'" '+(!alive(u)||showing?'disabled':'')+'><span>'+svg(u.id)+'<b>'+names(u)+'</b></span>'+
           '<small>'+(alive(u)?(pending&&i===actor?'Eligiendo…':visibleOrders[i]?orderLabel(visibleOrders[i]):u.focus+' pulso'+(u.focus===1?'':'s')):'Fuera de combate')+'</small></button>'
         ).join('')+'</div>'+
-        (pending?targetOptions():actionOptions(person,chainPlan))+
+        (pending?targetOptions(forecast):actionOptions(person,chainPlan))+
         turnControls(planned,required)+'</div>')+
     '</section>';
   }
@@ -623,7 +623,7 @@
         (k.cost?'<em class="cost" aria-label="'+k.cost+' pulsos">'+k.cost+'◇</em>':'')+'<small>'+help+'</small></button>';
     }).join('')+'</div>';
   }
-  function targetOptions(){
+  function targetOptions(forecast){
     if(pending==='guard'){
       const intercept=G.can(game,actor,'interpose');
       return '<div class="target-line"><b>Cubrirse</b><button class="quiet" data-back="1">Cambiar</button></div><div class="targets">'+
@@ -638,9 +638,13 @@
       game.foes.map((u,i)=>'<button data-target="'+i+'">'+svg(u.id)+'<span><b>'+G.bankLanes[i]+'</b><small>'+
         (alive(u)?names(u)+' en pie':'Paso abierto')+'</small></span></button>').join('')+'</div>';
     const k=G.skills[pending], list=k.ally?game.allies:game.foes;
-    return '<div class="target-line"><b>'+k.name+'</b><button class="quiet" data-back="1">Cambiar</button></div><div class="targets">'+list.map((u,i)=>
-      '<button data-target="'+i+'" '+(!G.can(game,actor,pending,i)?'disabled':'')+'>'+svg(u.id)+'<span><b>'+names(u)+'</b><small>'+u.hp+' / '+u.max+' PV</small></span></button>'
-    ).join('')+'</div>';
+    const binding=pending==='moor'?forecast.find(e=>e.grabsCabo&&!e.interrupted)?.targets[0]:null;
+    return '<div class="target-line"><b>'+k.name+'</b><button class="quiet" data-back="1">Cambiar</button></div><div class="targets">'+list.map((u,i)=>{
+      const available=G.can(game,actor,pending,i), hp=u.hp+' / '+u.max+' PV';
+      const moor=pending==='moor'&&available, hint=moor?(i===binding?'Resguarda y ata a Rastra':'Solo resguarda'):hp;
+      return '<button data-target="'+i+'" '+(available?'':'disabled')+(moor?' aria-label="'+names(u)+' · '+hp+' · '+hint+'"':'')+
+        '>'+svg(u.id)+'<span><b>'+names(u)+'</b><small>'+hint+'</small></span></button>';
+    }).join('')+'</div>';
   }
   const draw=()=>phase==='battle'?battle():story();
   function note(freq=.0, stamp=.0, type='sine', len=.125, volume=.06){
