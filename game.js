@@ -34,7 +34,7 @@
   const ferry={
     train:{action:'Reproducir la cinta',clue:'Dos golpes. El remolcador se acerca.',name:'Remolcador',seats:3},
     customs:{action:'Mostrar el registro',clue:'La firma coincide. La Barca 17 toma el relevo.',name:'Barca 17',seats:6},
-    canal:{action:'Vendar al barquero',clue:'El barquero ya puede llevar su lancha.',name:'Lancha',seats:3}
+    canal:{action:'Llamar al barquero',clue:'El barquero ya puede llevar su lancha.',name:'Lancha',seats:3}
   };
   const skiff={name:'Bote de servicio',seats:2};
   const tarpBoat={name:'Bote con lona',seats:1};
@@ -184,16 +184,16 @@
       (escaped?crossingEntrance:'<button class="primary" data-go="pier-retry">Volver a la grúa <span>↺</span></button>'+
         (departure.lumbreWell?'<button class="quiet chapter-return" data-go="pier-postigo">Cambiar papel de Lumbre</button>':'')+chapterReturn)+'</article></section>';
   }
-  const keepsCanalKit=trip=>trip?.source==='canal'&&!trip.ready;
+  const keepsCanalKit=trip=>trip?.source==='canal'&&!trip.kitSpent;
   function crossing(){
     const trip=departure.crossing, {source,total,safe,ready,last,tarp}=trip;
     const boat=ferry[source], done=safe===total, kit=keepsCanalKit(trip);
     const ordinaryTrips=Math.ceil((total-safe)/skiff.seats), launchTrips=Math.ceil((total-safe)/boat.seats);
     const kitHint=launchTrips===ordinaryTrips?
-      (ordinaryTrips===1?'El mismo viaje':'Los mismos '+ordinaryTrips+' viajes')+' · gastas botiquín':
+      (ordinaryTrips===1?'El mismo viaje':'Los mismos '+ordinaryTrips+' viajes')+' · en lancha gastas botiquín':
       launchTrips+(launchTrips===1?' viaje':' viajes')+' en lancha · '+ordinaryTrips+' en bote';
     const voyage=(id,craft)=>'<button data-voyage="'+id+'" data-seats="'+craft.seats+'"><b>'+craft.name+'</b><small>'+craft.seats+
-      (id==='cargo'?' plaza · primer viaje':kit&&id==='skiff'?' plazas · guardas botiquín':' plazas ↗')+'</small></button>';
+      (id==='cargo'?' plaza · primer viaje':kit&&id==='skiff'?' plazas · guardas botiquín':kit&&id==='special'?' plazas · gastas botiquín':' plazas ↗')+'</small></button>';
     host.innerHTML='<section class="story crossing"><div class="cross-chart"><div class="cross-map">'+svg('crossing','cross-art')+
       '<span class="cross-count left" data-bank="waiting" aria-label="Personas en el embarcadero">'+(total-safe)+'</span>'+
       '<span class="cross-count right" data-bank="safe" aria-label="Personas a salvo">'+safe+'</span>'+
@@ -202,7 +202,7 @@
       '</div></div><article>'+header(done?'CAPÍTULO 01 / A SALVO':'ÚLTIMO ATRAQUE',done?'La otra orilla':'El estuario')+
       '<p class="cross-status" role="status">'+safe+' de '+total+' a salvo</p>'+
       (done?'<p class="chapter-note" data-chapter-end>En el libro del refugio está su firma: tu hermana volvió por los rezagados.</p>'+refugeEntrance+chapterReturn:
-        (ready?'<p class="ferry-clue">'+boat.clue+'</p>':'<button class="quiet cross-use" data-use-crossing="1">'+boat.action+
+        (ready?'<p class="ferry-clue">'+(kit?'Hay que vendar al barquero para usarla.':boat.clue)+'</p>':'<button class="quiet cross-use" data-use-crossing="1">'+boat.action+
           (kit?'<small data-kit-trips>'+kitHint+'</small>':'')+'</button>')+
         '<div class="cross-boats" role="group" aria-label="Llevar pasajeros a la otra orilla">'+voyage('skiff',skiff)+(ready?voyage('special',boat):'')+(safe===0?voyage('cargo',tarpBoat):'')+'</div>')+
       '</article></section>';
@@ -800,7 +800,7 @@
     else if(d.go==='crossing'){
       const source=phase==='pier-end'&&G.result(game)==='escaped'?'train':phase==='evac'&&departure?.evacDone?departure.evacPath:'';
       if(!Object.hasOwn(ferry,source))return;
-      departure.crossing={source,total:source==='train'?3:6,safe:0,ready:false,last:'',tarp:false};
+      departure.crossing={source,total:source==='train'?3:6,safe:0,ready:false,kitSpent:false,last:'',tarp:false};
       phase='crossing'; redrawFocus('[data-use-crossing]',keyboard,true);
     }
     else if(d.useCrossing&&phase==='crossing'){
@@ -815,6 +815,7 @@
       const craft=cargo?tarpBoat:d.voyage==='skiff'?skiff:d.voyage==='special'&&trip.ready?ferry[trip.source]:null;
       if(!craft||trip.safe===trip.total)return;
       if(cargo)trip.tarp=true;
+      if(d.voyage==='special'&&trip.source==='canal')trip.kitSpent=true;
       trip.safe=Math.min(trip.total,trip.safe+craft.seats); trip.last=d.voyage;
       note(195,0,'triangle',.18);
       const nextBoat=cargo?(trip.ready?'special':'skiff'):d.voyage;

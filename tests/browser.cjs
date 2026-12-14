@@ -395,6 +395,11 @@ async function spool(p,reply,rescued,choice=reply&&process.env.QA_PRIVATE_RADIO!
       assert.equal(await p.locator('[data-cover="dress"]').count(),1,'Skipping the bandage at the estuary keeps a dressing for Ascua.');
       await touch(p,'[data-cover="guard"]'); await touch(p,'[data-actor="0"]');
     }
+    if(process.env.QA_ESTUARY_SPEND==='1'){
+      await touch(p,'[data-skill="guard"]');
+      assert.equal(await p.locator('[data-cover="dress"]').count(),0,'The first real launch trip permanently uses the kit.');
+      await touch(p,'[data-actor="0"]');
+    }
     if(process.env.QA_BANK_SWAP==='1'&&rescued){
       await touch(p,'[data-skill="guard"]');
       assert.equal(await p.locator('[data-cover="dress"]').count(),0,'Swapping cannot replenish a Canal kit already used on the boats.');
@@ -1134,7 +1139,7 @@ async function watchHold(p,mode){
 async function cross(p,history,firstSkiff=false,rescued=true){
   const special={
     train:['Reproducir la cinta','Remolcador',3,3],
-    canal:['Vendar al barquero','Lancha',3,6],
+    canal:['Llamar al barquero','Lancha',3,6],
     customs:['Mostrar el registro','Barca 17',6,6]
   }[history];
   const [action,boat,seats,total]=special;
@@ -1182,14 +1187,24 @@ async function cross(p,history,firstSkiff=false,rescued=true){
   if(history==='canal')assert.match(await p.locator('[data-voyage="skiff"]').textContent(),/guardas botiquín/);
   if(history==='canal'&&process.env.QA_ESTUARY_KEEP==='1'){
     const skiff='[data-voyage="skiff"]';
+    const prepared=process.env.QA_ESTUARY_PREPARE==='1';
+    if(prepared){
+      await touch(p,'[data-use-crossing]');
+      assert.equal(await shore.textContent(),String(safe));
+      await aboveFold(p,'[data-voyage="special"]');
+      await aboveFold(p,skiff);
+      assert.match(await p.locator(skiff).textContent(),/guardas botiquín/);
+      assert.match(await p.locator('[data-voyage="special"]').textContent(),/gastas botiquín/);
+    }
     for(let i=0;i<3;i++){
       await touch(p,skiff);
       safe=Math.min(total,safe+2);
       assert.equal(await shore.textContent(),String(safe));
       if(safe<total){
-        if(cargo&&safe===3)assert.match(await canalTrips.textContent(),/1 viaje en lancha.*2 en bote/);
+        if(prepared)assert.match(await p.locator(skiff).textContent(),/guardas botiquín/);
+        else if(cargo&&safe===3)assert.match(await canalTrips.textContent(),/1 viaje en lancha.*2 en bote/);
         else assert.match(await canalTrips.textContent(),(total-safe)<=2?/El mismo viaje.*gastas botiquín/:/Los mismos 2 viajes.*gastas botiquín/);
-        await aboveFold(p,'[data-use-crossing]'); await aboveFold(p,skiff);
+        if(!prepared)await aboveFold(p,'[data-use-crossing]'); await aboveFold(p,skiff);
         if(process.env.QA_OUT) await p.screenshot({path:path.join(process.env.QA_OUT,'estuary-plan-'+safe+'.png')});
       }
     }
@@ -1198,7 +1213,10 @@ async function cross(p,history,firstSkiff=false,rescued=true){
   }else{
     await touch(p,'[data-use-crossing]');
     assert.equal(await p.locator('[data-use-crossing]').count(),0);
-    assert.doesNotMatch(await p.locator('[data-voyage="skiff"]').textContent(),/guardas botiquín/);
+    if(history==='canal'){
+      assert.match(await p.locator('[data-voyage="skiff"]').textContent(),/guardas botiquín/);
+      assert.match(await p.locator('[data-voyage="special"]').textContent(),/gastas botiquín/);
+    }
     assert.match(await p.locator('[data-voyage="special"]').textContent(),new RegExp(boat));
     assert.equal(await p.locator('[data-voyage="special"]').getAttribute('data-seats'),String(seats));
     assert.equal(await shore.textContent(),String(safe),'Unlocking a boat does not magically move passengers.');
@@ -1208,6 +1226,10 @@ async function cross(p,history,firstSkiff=false,rescued=true){
       await touch(p,'[data-voyage="special"]');
       safe=Math.min(total,safe+seats);
       assert.equal(await shore.textContent(),String(safe));
+      if(history==='canal'&&safe<total){
+        assert.doesNotMatch(await p.locator('[data-voyage="skiff"]').textContent(),/guardas botiquín/);
+        assert.doesNotMatch(await p.locator('[data-voyage="special"]').textContent(),/gastas botiquín/);
+      }
       assert.equal(await p.locator('[data-bank="waiting"]').textContent(),String(total-safe));
       assert.equal(await p.locator('[data-chapter-end]').count(),safe===total?1:0);
     }
