@@ -1859,6 +1859,40 @@ async function stationDefeat(p,route){
   }
   assert.equal(await p.locator('.team [data-actor]:not([disabled])').count(),0);
 }
+async function rescueConflict(p,route,reverse=false){
+  const chain=p.locator('[data-chain-state]'), hp=id=>p.locator('[data-unit="'+id+'"] .meter').getAttribute('value');
+  await intro(p,route);
+  if(route==='signal'){await order(p,'cut',0);await order(p,'ground');}
+  else {await order(p,'cut',1);await order(p,'anchor',0);}
+  await commit(p);
+  assert.equal(await chain.getAttribute('data-chain-state'),'loose');
+  const attacker=route==='signal'?0:1, rescuer=1-attacker, move=attacker===0?'cut':'anchor', pick=i=>touch(p,'[data-actor="'+i+'"]');
+  const before=Number(await hp('watch')), lig=await hp('captive');
+  assert.equal(lig,route==='signal'?'34':'12');
+  const attack=async i=>{await pick(attacker);await order(p,move,i);};
+  const release=async()=>{await pick(rescuer);await order(p,'unhook',1);};
+  if(reverse){await release();await attack(1);}else{await attack(1);await release();}
+  const card=p.locator('[data-actor="'+attacker+'"] small');
+  assert.equal(await card.innerText(),'Sin blanco');
+  assert.match(await p.locator('[data-actor="'+attacker+'"]').getAttribute('aria-label'),attacker===0?/Ascua · Tajo brasa · Sin blanco/:/Bruma · Golpe de marea · Sin blanco/);
+  assert.ok(await card.evaluate(el=>el.clientWidth>=el.scrollWidth),'The warning is not clipped.');
+  await aboveFold(p,'[data-commit]');
+  assert.ok(await p.locator('[data-commit]').isEnabled());
+  if(reverse){
+    await pick(attacker); await order(p,'storm');
+    assert.doesNotMatch(await card.innerText(),/Sin blanco/i,'Abanico still reaches the Vigía.');
+    await attack(1);
+    assert.match(await card.innerText(),/Sin blanco/i);
+    await commit(p);
+    assert.equal(Number(await hp('watch')),before);
+  }else{
+    await attack(0);assert.doesNotMatch(await card.innerText(),/Sin blanco/i);
+    assert.match(await card.innerText(),/Vigía/);
+    await commit(p);assert.equal(Number(await hp('watch')),before-(attacker===0?15:11));
+  }
+  assert.equal(await chain.getAttribute('data-chain-state'),'freed');assert.equal(await hp('captive'),lig);
+  console.log('PASS rescue conflict before commit',route,reverse?'kept original target':'retargeted');
+}
 async function stationRematch(p,route,key){
   await stationDefeat(p,route);
   await touch(p,'[data-go="ending"]');
@@ -2726,6 +2760,8 @@ async function chainFromFirstOrders(p,route){
     const testCabin=await wk.newContext({...devices['iPhone 13'], viewport:{width:320,height:568},
       screen:{width:320,height:568}, deviceScaleFactor:1, reducedMotion:'reduce'});
     const cabinPage=await testCabin.newPage(); await cabinPage.goto(url());
+    await rescueConflict(cabinPage,'drain'); await cabinPage.reload();
+    await rescueConflict(cabinPage,'signal',true); await cabinPage.reload();
     await chainFromFirstOrders(cabinPage,'drain');
     await cabinPage.reload(); await chainFromFirstOrders(cabinPage,'signal');
     await cabinPage.reload();

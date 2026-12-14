@@ -629,10 +629,13 @@
       (ended?'<div class="panel finale"><button class="primary" data-go="'+battleExit()+'">'+
         (outcome==='practice-clear'?'Empezar partida <span>→</span>':practice?'Repetir ensayo <span>↺</span>':'Continuar <span>→</span>')+'</button>'+
         (outcome==='practice-clear'?'<button class="quiet chapter-return" data-go="practice-retry">Repetir ensayo</button>':'')+'</div>':
-        '<div class="panel orders"><div class="team">'+game.allies.map((u,i)=>
-          '<button data-actor="'+i+'" aria-pressed="'+(actor===i)+'" '+(!alive(u)||showing?'disabled':'')+'><span>'+svg(u.id)+'<b>'+names(u)+'</b></span>'+
-          '<small>'+(alive(u)?(pending&&i===actor?'Eligiendo…':visibleOrders[i]?orderLabel(visibleOrders[i]):u.focus+' pulso'+(u.focus===1?'':'s')):'Fuera de combate')+'</small></button>'
-        ).join('')+'</div>'+
+        '<div class="panel orders"><div class="team">'+game.allies.map((u,i)=>{
+          const order=visibleOrders[i], skill=order&&G.skills[order.id];
+          const misses=chainPlan==='freed'&&skill?.kind==='attack'&&skill.target&&order.target===1;
+          return '<button data-actor="'+i+'" aria-pressed="'+(actor===i)+'" '+
+            (misses?'aria-label="'+names(u)+' · '+skill.name+' · Sin blanco" ':'')+(!alive(u)||showing?'disabled':'')+'><span>'+svg(u.id)+'<b>'+names(u)+'</b></span>'+
+            '<small>'+(alive(u)?(pending&&i===actor?'Eligiendo…':misses?'Sin blanco':order?orderLabel(order):u.focus+' pulso'+(u.focus===1?'':'s')):'Fuera de combate')+'</small></button>';
+        }).join('')+'</div>'+
         (pending?targetOptions(forecast):actionOptions(person,chainPlan))+
         turnControls(planned,required)+'</div>')+
     '</section>';
