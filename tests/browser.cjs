@@ -1017,6 +1017,32 @@ async function tidalPost(p,rescued,guide,catchFirst=false,cargo=false){
   const player=()=>p.locator('[data-watch-cell][data-here="true"]').getAttribute('data-watch-cell');
   const light=()=>p.locator('[data-watch-cell][data-lit="true"]').getAttribute('data-watch-cell');
   const talent='[data-watch-talent]';
+  if(process.env.QA_WATCH_RECONSIDER==='1'){
+    const swap='[data-watch-reconsider]';
+    const choose=id=>'[data-guide="'+id+'"]';
+    const other=guide==='mist'?'coal':'mist';
+    for(const [previous,following] of [[guide,other],[other,guide]]){
+      if(previous==='mist'){
+        await touch(p,talent);
+        assert.match(await p.locator(talent).textContent(),/Guardar cobertura/);
+      }
+      assert.equal(await p.locator(swap).count(),1,'The player can return after seeing the map without taking a real turn.');
+      await aboveFold(p,swap);await touch(p,swap);
+      assert.equal(await p.locator(choose(previous)).evaluate(el=>el===document.activeElement),true);
+      assert.equal(await p.locator('[data-guide="captive"]').count(),rescued?1:0);
+      await touch(p,choose(following));
+      assert.equal(await player(),'6'); assert.equal(await light(),'4');
+      assert.equal(await p.locator('[data-watch-tarp]').count(),cargo?1:0);
+      assert.doesNotMatch(await p.locator(talent).textContent(),/Guardar cobertura|Ayuda usada/);
+    }
+    await touch(p,'[data-watch-wait]');
+    assert.equal(await light(),'7');
+    assert.equal(await p.locator(swap).count(),0,'A deliberately spent turn cannot be undone.');
+    await touch(p,tile(7));
+    assert.match(await p.locator('.watch-status').textContent(),/Te vieron/);
+    await touch(p,'[data-watch-retry]');
+    assert.equal(await light(),'4');
+  }
   assert.equal(await player(),'6');
   assert.equal(await light(),'4');
   assert.ok(await p.locator(tile(2)).isDisabled());

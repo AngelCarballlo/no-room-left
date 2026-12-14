@@ -236,7 +236,8 @@
         (caught?'<button class="primary" data-watch-retry="1">Reintentar el cruce <span>↺</span></button><button class="quiet chapter-return" data-go="refuge">Cambiar de guía</button>':
           '<div class="watch-controls"><button class="quiet" data-watch-wait="1"'+(tarp?' data-watch-tarp="1"':'')+'>'+(tarp?(at===light?'Esperar · Gastas lona':'Esperar · Lona lista'):'Esperar')+'</button>'+
           '<button class="quiet" data-watch-talent="1" '+(G.lookout.can(state,'talent')?'':'disabled')+'>'+
-          (shroud?'Guardar cobertura':spent?'Ayuda usada':G.lookout.noisyCut(state)?'Cortar · Foco al archivo':talents[guide].label)+'</button></div>'))+
+          (shroud?'Guardar cobertura':spent?'Ayuda usada':G.lookout.noisyCut(state)?'Cortar · Foco al archivo':talents[guide].label)+'</button></div>'+
+          (state.turn===0?'<button class="quiet chapter-return" data-go="refuge" data-watch-reconsider>Cambiar de guía</button>':'')))+
       '</section>';
   }
   function beacon(){
@@ -821,8 +822,11 @@
       const nextBoat=cargo?(trip.ready?'special':'skiff'):d.voyage;
       redrawFocus(trip.safe===trip.total?'[data-go="refuge"]':'[data-voyage="'+nextBoat+'"]',keyboard);
     }
-    else if(d.go==='refuge'&&departure?.crossing?.safe===departure?.crossing?.total&&departure?.crossing){
-      phase='refuge'; redrawFocus('[data-guide]',keyboard,true);
+    else if(d.go==='refuge'&&departure?.crossing&&departure.crossing.safe===departure.crossing.total){
+      const patio=phase==='lookout'?departure.lookout:null;
+      if(phase!=='crossing'&&!patio?.caught&&patio?.turn!==0)return;
+      phase='refuge';
+      redrawFocus(patio?'[data-guide="'+patio.guide+'"]':'[data-guide]',keyboard,true);
     }
     else if(d.guide&&phase==='refuge'&&G.lookout.roster(departure.outcome==='rescue').includes(d.guide)){
       departure.lookout=G.lookout.start(d.guide,departure.outcome==='rescue',departure.crossing.tarp);
