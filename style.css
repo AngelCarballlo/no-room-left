@@ -82,11 +82,11 @@ blockquote{border-left:2px solid #d0a876;color:#d7d4be;margin:.88rem 0 1.15rem;p
 .battle-message.has-result{max-height:3.3em;overflow:auto;overscroll-behavior:contain}
 .panel{grid-column:2;grid-row:2/5;align-self:start;padding:9px;background:#192720;border:1px solid #496052;margin:0;}
 .team,.skills,.targets{display:grid;grid-template-columns:1fr 1fr;gap:6px}
-.team{margin-bottom:8px}
+.team{margin-bottom:8px;grid-template-columns:repeat(2,minmax(0,1fr))}
 .team button{padding:3px 5px}
 .team button span{display:flex;align-items:center;gap:4px}
 .team img{width:30px;height:26px;object-fit:contain}
-.team small{display:block;margin:0 2px 3px 4px;color:#c4dbc4;font-size:.68rem}
+.team small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin:0 2px 3px 4px;color:#c4dbc4;font-size:.68rem}
 .team b,.skills b,.targets b{font-size:.83rem}
 .skills button{padding:5px 6px;position:relative;min-height:49px;line-height:1.15}
 .cost{position:absolute;top:6px;right:5px;font:700 10px ui-monospace,monospace;color:#e3c18d}

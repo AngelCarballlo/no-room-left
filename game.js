@@ -509,6 +509,14 @@
     lastEvents=[];
   }
   const beforeFirstTurn=()=>phase==='battle'&&game&&!game.stage&&!game.practice&&game.turn===1;
+  function orderLabel(order){
+    const {id,target}=order, k=G.skills[id];
+    if(id==='winch'&&target===1)return 'Giro con Lumbre';
+    if(id==='moor')return 'Amarre: '+names(game.allies[target]);
+    if(!k.target)return k.name;
+    const mark=id==='escort'?G.bankLanes[target]:names((k.ally?game.allies:game.foes)[target]);
+    return mark+' · '+k.name;
+  }
   function battle(){
     const scouting=beforeFirstTurn();
     const pier=game.stage==='pier', shore=game.stage==='shore', bank=game.stage==='bank', sorting=game.stage==='sorting';
@@ -584,7 +592,7 @@
         (practice?'Repetir ensayo <span>↺</span>':'Continuar <span>→</span>')+'</button></div>':
         '<div class="panel orders"><div class="team">'+game.allies.map((u,i)=>
           '<button data-actor="'+i+'" aria-pressed="'+(actor===i)+'" '+(!alive(u)||showing?'disabled':'')+'><span>'+svg(u.id)+'<b>'+names(u)+'</b></span>'+
-          '<small>'+(alive(u)?(plan[i]?(plan[i].id==='winch'&&plan[i].target===1?'Giro con Lumbre':plan[i].id==='moor'?'Amarre: '+names(game.allies[plan[i].target]):G.skills[plan[i].id].name):u.focus+' pulso'+(u.focus===1?'':'s')):'Fuera de combate')+'</small></button>'
+          '<small>'+(alive(u)?(pending&&i===actor?'Eligiendo…':visibleOrders[i]?orderLabel(visibleOrders[i]):u.focus+' pulso'+(u.focus===1?'':'s')):'Fuera de combate')+'</small></button>'
         ).join('')+'</div>'+
         (pending?targetOptions():actionOptions(person,chainPlan))+
         '<button class="commit primary" data-commit="1" '+(planned!==required||showing||pending?'disabled':'')+'>'+(showing?'En curso…':'Ejecutar turno')+

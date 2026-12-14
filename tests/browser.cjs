@@ -1491,6 +1491,48 @@ async function practiceRun(p){
   assert.equal(await p.locator(practice+','+leave).count(),0);
   console.log('PASS optional one-turn drill: touch failure, keyboard retry/success, and clean campaign.');
 }
+async function plannedTargets(p){
+  const card=i=>p.locator('[data-actor="'+i+'"] small');
+  const pick=i=>touch(p,'[data-actor="'+i+'"]');
+  const chain=p.locator('[data-unit="captive"] [data-chain-state]');
+  await intro(p,'drain');
+  await order(p,'cut',1);await order(p,'anchor',0);
+  assert.equal(await card(0).textContent(),'Lumbre · Tajo brasa');
+  assert.equal(await card(1).textContent(),'Vigía · Golpe de marea');
+  for(const i of [0,1]){
+    assert.ok(await card(i).evaluate(el=>el.scrollWidth<=el.clientWidth),'Names and orders fit in the compact opening.');
+    assert.ok((await p.locator('[data-actor="'+i+'"]').boundingBox()).height>=44);
+  }
+  await aboveFold(p,'[data-commit]');await commit(p);
+  assert.equal(await chain.getAttribute('data-chain-state'),'loose');
+  await order(p,'cut',0);await order(p,'anchor',0);
+  assert.equal(await card(0).textContent(),'Vigía · Tajo brasa');
+  await pick(0);await action(p,'cut');await target(p,1);
+  assert.equal(await card(0).textContent(),'Lumbre · Tajo brasa');
+  assert.equal(await card(1).textContent(),'Vigía · Golpe de marea');
+  assert.equal(await chain.getAttribute('data-chain-plan'),'down');
+  if(process.env.QA_OUT)await p.screenshot({path:path.join(process.env.QA_OUT,'plan-target-risk.png')});
+  await pick(0);await action(p,'cut');
+  assert.doesNotMatch(await card(0).textContent(),/Lumbre/);
+  assert.ok(await p.locator('[data-commit]').isDisabled());
+  await touch(p,'[data-back]');
+  assert.equal(await card(0).textContent(),'Lumbre · Tajo brasa');
+  assert.equal(await chain.getAttribute('data-chain-plan'),'down');
+  await action(p,'cut');await target(p,0);
+  await pick(1);await order(p,'unhook',1);
+  assert.equal(await card(0).textContent(),'Vigía · Tajo brasa');
+  assert.equal(await card(1).textContent(),'Lumbre · Liberar');
+  assert.equal(await chain.getAttribute('data-chain-plan'),'freed');
+  await aboveFold(p,'[data-commit]');
+  if(process.env.QA_OUT)await p.screenshot({path:path.join(process.env.QA_OUT,'plan-target-rescue.png')});
+  await commit(p);
+  assert.equal(await chain.getAttribute('data-chain-state'),'freed');
+  await order(p,'cut',0);await order(p,'mend',0);
+  assert.equal(await card(1).textContent(),'Ascua · Restituir');
+  await pick(1);await order(p,'anchor',0);await commit(p);
+  assert.equal(await p.locator('[data-go="ending"]').count(),1);
+  console.log('PASS same drafted skills expose opposing targets, cancel restores, and corrected plan rescues Lumbre.');
+}
 async function stationInterpose(p){
   await intro(p,'drain');
   await order(p,'cut',1); await order(p,'anchor',0); await commit(p);
@@ -2024,6 +2066,7 @@ async function chainFromFirstOrders(p,route){
     await cabinPage.reload(); await stationRematch(cabinPage,'signal',false);
     await cabinPage.reload(); await stationRematch(cabinPage,'drain',true);
     await cabinPage.reload(); await freightRotate(cabinPage,true,true);
+    await cabinPage.reload(); await plannedTargets(cabinPage);
     await cabinPage.reload(); await stationInterpose(cabinPage);
     await cabinPage.reload(); await rescueGrounded(cabinPage);
     process.env.QA_BOX='keep';
