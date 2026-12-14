@@ -85,9 +85,16 @@
     return up(unit)?(s.grounded||unit.hp<=releaseAt?'loose':'taut'):unit.state;
   };
   const amount=(x,n)=>{const prev=x.hp; x.hp=Math.max(0, Math.min(x.max,x.hp+n)); if(x.hp===0) x.state='down'; return Math.abs(x.hp-prev);};
+  const canWithdraw=s=>!s.stage&&!s.practice&&!s.withdrew&&s.allies.some(up)&&!up(s.foes[0])&&s.foes[1].id==='captive'&&up(s.foes[1]);
+  function withdraw(s){
+    if(!canWithdraw(s))return false;
+    s.withdrew=true;
+    return true;
+  }
   function result(s){
     if(s.practice&&s.turn>1)return s.allies.every(up)&&chainState(s)==='freed'?'practice-clear':'practice-fail';
     if(!s.allies.some(up)) return 'defeat';
+    if(s.withdrew)return 'empty';
     if(s.stage==='bank') return s.escaped===null?null:'bank';
     if(s.stage==='sorting') return s.claim==='safe'?'sorting':s.turn>sortingWindows[s.route]?'missed':null;
     if(s.stage==='pier') return s.progress===craneGoal?'escaped':null;
@@ -530,5 +537,5 @@
     }
     return {start,result,can,play};
   })();
-  return {units,sets,actions,skills,up,start,startPractice,startPier,startBreakwater,startBank,startSorting,sortingWindows,bankLanes,craneGoal,shared,play,intentions,forecast,preview,can,result,chainState,lookout,beacon,registry,lock,secondCrate,harbor,lastLoad};
+  return {units,sets,actions,skills,up,start,startPractice,startPier,startBreakwater,startBank,startSorting,sortingWindows,bankLanes,craneGoal,shared,play,intentions,forecast,preview,can,result,canWithdraw,withdraw,chainState,lookout,beacon,registry,lock,secondCrate,harbor,lastLoad};
 });

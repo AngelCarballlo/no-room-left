@@ -1533,6 +1533,50 @@ async function plannedTargets(p){
   assert.equal(await p.locator('[data-go="ending"]').count(),1);
   console.log('PASS same drafted skills expose opposing targets, cancel restores, and corrected plan rescues Lumbre.');
 }
+async function stationWithdrawal(p,leave){
+ const withdraw='[data-station-withdraw]', cancel='[data-station-withdraw-cancel]', yes='[data-station-withdraw-confirm]';
+ const back=p.locator(cancel), chain=p.locator('[data-chain-state]'), hp=id=>p.locator('[data-unit="'+id+'"] .meter').getAttribute('value');
+ await intro(p,'drain');
+ for(let i=0;i<2;i++){
+  assert.equal(await p.locator(withdraw).count(),0);
+  await order(p,'cut',0);await order(p,'anchor',0);await commit(p);
+ }
+ assert.equal(await hp('watch'),'0');assert.equal(await hp('captive'),'27');
+ assert.equal(await chain.getAttribute('data-chain-state'),'taut');
+ const vitals=[await hp('coal'),await hp('mist'),await hp('captive')];
+ assert.deepEqual(vitals,['11','27','27']);
+ assert.match(await p.locator('.encounter .turn').textContent(),/03/);
+ await order(p,'cut',1);await order(p,'ward');
+ assert.equal(await chain.getAttribute('data-chain-plan'),'loose');
+ await aboveFold(p,withdraw);await aboveFold(p,'[data-commit]');
+ if(process.env.QA_OUT)await p.screenshot({path:path.join(process.env.QA_OUT,'station-withdraw-option.png')});
+ await touch(p,withdraw);
+ assert.equal(await back.evaluate(el=>el===document.activeElement),true);
+ await aboveFold(p,cancel);await aboveFold(p,yes);
+ assert.match(await p.locator('.station-turn-controls').textContent(),/sigue encadenada/);
+ if(process.env.QA_OUT)await p.screenshot({path:path.join(process.env.QA_OUT,'station-withdraw-confirm.png')});
+ if(leave){
+  await touch(p,yes);
+  assert.equal(await chain.getAttribute('data-chain-state'),'taut');
+  assert.deepEqual([await hp('coal'),await hp('mist'),await hp('captive')],vitals);
+  assert.match(await p.locator('.encounter .turn').textContent(),/03/);
+  assert.equal(await p.locator(withdraw).count(),0);
+  await touch(p,'[data-go="ending"]');
+  assert.match(await p.locator('.epilogue').textContent(),/Un asiento vacío.*Lumbre sigue encadenada/s);
+  assert.doesNotMatch(await p.locator('.epilogue').textContent(),/cierre roto/);
+ }else{
+  await touch(p,cancel);
+  assert.equal(await chain.getAttribute('data-chain-plan'),'loose');
+  assert.match(await p.locator('[data-actor="0"] small').textContent(),/Lumbre · Tajo brasa/);
+  assert.deepEqual([await hp('coal'),await hp('mist'),await hp('captive')],vitals);
+  await commit(p);
+  assert.equal(await chain.getAttribute('data-chain-state'),'loose');
+  await order(p,'unhook',1);await order(p,'ward');await commit(p);
+  assert.equal(await chain.getAttribute('data-chain-state'),'freed');
+  assert.equal(await p.locator(withdraw).count(),0);
+ }
+ console.log('PASS real station withdrawal',leave?'leave alive without combat tick':'cancel then genuinely rescue');
+}
 async function stationInterpose(p){
   await intro(p,'drain');
   await order(p,'cut',1); await order(p,'anchor',0); await commit(p);
@@ -2067,6 +2111,7 @@ async function chainFromFirstOrders(p,route){
     await cabinPage.reload(); await stationRematch(cabinPage,'drain',true);
     await cabinPage.reload(); await freightRotate(cabinPage,true,true);
     await cabinPage.reload(); await plannedTargets(cabinPage);
+    await cabinPage.reload(); await stationWithdrawal(cabinPage,false);
     await cabinPage.reload(); await stationInterpose(cabinPage);
     await cabinPage.reload(); await rescueGrounded(cabinPage);
     process.env.QA_BOX='keep';

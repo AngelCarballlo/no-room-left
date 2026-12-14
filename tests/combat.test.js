@@ -1050,3 +1050,25 @@ test('Bajo and Grúa shift single-target sorting blows and reward different cran
   assert.deepEqual(order,game.startSorting('order'));
   assert.equal(game.sortingWindows.order,2);
 });
+
+test('you may leave conscious chained Lumbre only after Vigía falls, without resolving another turn', () => {
+  const attack=[{id:'cut',target:0},{id:'anchor',target:0}];
+  const s=start('drain');
+  assert.equal(game.canWithdraw(s),false);
+  assert.equal(game.withdraw(s),false);
+  assert.ok(play(s,attack)); assert.equal(game.canWithdraw(s),false);
+  assert.ok(play(s,attack)); assert.equal(game.canWithdraw(s),true);
+  const stayed=structuredClone(s);
+  assert.ok(game.withdraw(s));
+  assert.equal(result(s),'empty'); assert.equal(game.chainState(s),'taut');
+  for(const key of ['turn','allies','foes','log','events'])assert.deepEqual(s[key],stayed[key]);
+  assert.equal(game.canWithdraw(s),false); assert.equal(game.withdraw(s),false);
+  assert.ok(play(stayed,[{id:'cut',target:1},{id:'ward'}]));
+  assert.equal(game.chainState(stayed),'loose'); assert.equal(game.canWithdraw(stayed),true);
+  assert.ok(play(stayed,[{id:'unhook',target:1},{id:'ward'}]));
+  assert.equal(result(stayed),'rescue'); assert.equal(game.canWithdraw(stayed),false);
+  const practice=game.startPractice();practice.foes[0].hp=0;
+  assert.equal(game.canWithdraw(practice),false);
+  const stage=game.startPier(false);stage.foes[0].hp=0;
+  assert.equal(game.canWithdraw(stage),false);
+});

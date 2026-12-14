@@ -97,6 +97,10 @@ blockquote{border-left:2px solid #d0a876;color:#d7d4be;margin:.88rem 0 1.15rem;p
 .target-line{display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;font-size:.82rem;color:#e5c694}
 .target-line button{font-size:.73rem;min-height:32px;padding:3px 6px}
 .commit{width:100%;margin-top:7px;min-height:44px}
+.station-turn-controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-top:7px}
+.station-turn-controls button{min-height:44px;padding:4px 7px;font-size:.81rem}
+.station-turn-controls button small{display:block;color:#e3c18d;font-size:.65rem}
+.station-turn-controls .commit{margin:0;gap:4px}
 .commit span{font:700 .79rem ui-monospace,monospace}
 .finale .primary{max-width:100%;width:100%}
 @media(max-width:740px){

@@ -3,7 +3,7 @@
   const G=globalThis.Marea;
   const host=document.getElementById('game'), audio=document.getElementById('audio');
   let phase='intro', selectedRoute='', game=null, plan=[], actor=0, pending='', showing=false, feedbackTimer=0,
-      sound=false, ctx=null, seenClue=false, lastEvents=[], departure=null;
+      sound=false, ctx=null, seenClue=false, lastEvents=[], departure=null, withdrawConfirm=false;
   const names=x=>G.units[x.id].name, alive=x=>G.up(x);
   const reduce=matchMedia('(prefers-reduced-motion: reduce)');
   const icons={attack:'✷',follow:'⌁',guard:'◇',ward:'◇',heal:'＋',ground:'⌁',rescue:'↔',winch:'↻',escort:'↗',tactic:'⌁',claim:'⌑'};
@@ -122,13 +122,13 @@
     }
   }
   function epilogue(){
-    const {outcome,route,interlock,done}=departure;
+    const {outcome,route,interlock,done,leftChained}=departure;
     const ending=E[outcome], destination=destinations[route], rescued=outcome==='rescue';
     const lockLabel={free:'Sin apoyo',held:'Lo sujeta Lumbre',wedged:'Calzado'}[interlock];
     host.innerHTML='<section class="story epilogue departure"><div class="hero-scene departure-scene">'+(rescued?svg('captive','hero-ending'):'')+
       '<div class="signal-board" aria-label="Panel de señales"><span'+(done&&route==='train'?' class="green"':'')+'>'+ (done&&route==='train'?'Vía de servicio':'Vía principal') +'</span><span'+(done&&route==='station'?' class="green"':'')+'>Barrera '+(done&&route==='station'?'cerrada':'abierta')+'</span></div><span class="plate">ESTACIÓN 07 / CONTROL MANUAL</span></div><article>'+
-      (done?'<div class="departure-finale" data-finale="'+route+'">'+header(destination.circuit,destination.done)+'<p class="lede">'+destination[outcome]+'</p>'+(route==='train'?freightEntrance:evacEntrance)+'</div>':
-        header(ending.label,ending.head)+'<p class="lede">'+ending.body+'</p>'+
+      (done?'<div class="departure-finale" data-finale="'+route+'">'+header(destination.circuit,destination.done)+'<p class="lede">'+(leftChained&&route==='train'?'El siguiente vagón va precintado.':destination[outcome])+'</p>'+(route==='train'?freightEntrance:evacEntrance)+'</div>':
+        header(ending.label,ending.head)+'<p class="lede">'+(leftChained?'Lumbre sigue encadenada. Antes de irte lees Muelle 04 en el cierre.':ending.body)+'</p>'+
         '<div class="destinations" role="group" aria-label="Destino">'+Object.entries(destinations).map(([id,item])=>
           '<button data-destination="'+id+'" aria-pressed="'+(route===id)+'">'+item.label+'</button>').join('')+'</div>'+
         (destination?'<div class="switchgear"><div class="interlock" data-interlock="'+interlock+'"><b>Contrapeso</b><span>'+lockLabel+'</span></div>'+
@@ -517,6 +517,16 @@
     const mark=id==='escort'?G.bankLanes[target]:names((k.ally?game.allies:game.foes)[target]);
     return mark+' · '+k.name;
   }
+  function turnControls(planned,required){
+    const mayLeave=!pending&&!showing&&G.canWithdraw(game);
+    const execute='<button class="commit primary" data-commit="1" '+(planned!==required||showing||pending?'disabled':'')+'>'+
+      (showing?'En curso…':mayLeave?'Ejecutar':'Ejecutar turno')+' <span>'+planned+' / '+required+'</span></button>';
+    if(!mayLeave)return execute;
+    return '<div class="station-turn-controls">'+(withdrawConfirm?
+      '<button data-station-withdraw-cancel>Seguir aquí</button>'+
+      '<button data-station-withdraw-confirm>Dejar a Lumbre<small>sigue encadenada</small></button>':
+      '<button data-station-withdraw>Salir sin Lumbre</button>'+execute)+'</div>';
+  }
   function battle(){
     const scouting=beforeFirstTurn();
     const pier=game.stage==='pier', shore=game.stage==='shore', bank=game.stage==='bank', sorting=game.stage==='sorting';
@@ -595,8 +605,7 @@
           '<small>'+(alive(u)?(pending&&i===actor?'Eligiendo…':visibleOrders[i]?orderLabel(visibleOrders[i]):u.focus+' pulso'+(u.focus===1?'':'s')):'Fuera de combate')+'</small></button>'
         ).join('')+'</div>'+
         (pending?targetOptions():actionOptions(person,chainPlan))+
-        '<button class="commit primary" data-commit="1" '+(planned!==required||showing||pending?'disabled':'')+'>'+(showing?'En curso…':'Ejecutar turno')+
-        '<span>'+planned+' / '+required+'</span></button></div>')+
+        turnControls(planned,required)+'</div>')+
     '</section>';
   }
   function actionOptions(u,chainPlan){
@@ -662,14 +671,14 @@
     redrawFocus(keyboard?firstSkill:'[data-actor="0"]',keyboard);
   }
   function startStation(route,keyboard,practice=false){
-    selectedRoute=route; game=practice?G.startPractice():G.start(route); phase='battle'; actor=0; pending=''; plan=[null,null]; lastEvents=[];
+    withdrawConfirm=false; selectedRoute=route; game=practice?G.startPractice():G.start(route); phase='battle'; actor=0; pending=''; plan=[null,null]; lastEvents=[];
     note(156,0,'triangle',.38); note(220,.11,'sine',.44); window.scrollTo(0,0); drawKeyboardFocus(firstSkill,keyboard);
   }
   const restartDialog=document.getElementById('restart-dialog'), homeButton=document.getElementById('game-home');
   let restartOpener=null;
   function restartRun(){
     stopFeedback();
-    phase='intro'; selectedRoute=''; game=null; plan=[]; actor=0; pending=''; seenClue=false; departure=null;
+    phase='intro'; selectedRoute=''; game=null; plan=[]; actor=0; pending=''; seenClue=false; departure=null; withdrawConfirm=false;
     redrawFocus('[data-go="yard"]'); window.scrollTo(0,0);
   }
   function requestRestart(opener){
@@ -708,6 +717,14 @@
     const button=e.target.closest('button');
     if(!button||button.disabled)return;
     const d=button.dataset, keyboard=e.detail===0;
+    if(phase==='battle'&&!pending&&!showing&&G.canWithdraw(game)){
+      if(d.stationWithdraw!=null){withdrawConfirm=true;redrawFocus('[data-station-withdraw-cancel]',keyboard);return;}
+      if(withdrawConfirm){
+        withdrawConfirm=false;
+        if(d.stationWithdrawConfirm!=null&&G.withdraw(game)){redrawFocus('[data-go="ending"]',keyboard);return;}
+        if(d.stationWithdrawCancel!=null){redrawFocus('[data-station-withdraw]',keyboard);return;}
+      }
+    }
     if(d.go==='practice-exit'&&game?.practice){restartRun();return;}
     if(showing){
       if(phase!=='battle'||d.go!==battleExit()||!G.result(game))return;
@@ -730,7 +747,7 @@
     else if(d.go==='ending') {
       const outcome=G.result(game);
       if(!outcome)return;
-      if(outcome!=='defeat') departure={outcome,lumbreWell:outcome==='rescue'&&game.foes[1].hp===game.foes[1].max,route:'',interlock:outcome==='rescue'?'held':'free',done:false};
+      if(outcome!=='defeat') departure={outcome,leftChained:!!game.withdrew,lumbreWell:outcome==='rescue'&&game.foes[1].hp===game.foes[1].max,route:'',interlock:outcome==='rescue'?'held':'free',done:false};
       phase='epilogue'; redrawFocus(outcome==='defeat'?'[data-go="station-retry"]':'[data-destination]',keyboard,true);
     }
     else if(d.destination&&departure&&!departure.done&&Object.hasOwn(destinations,d.destination)){
