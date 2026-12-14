@@ -351,9 +351,17 @@
     const raft=s.raised?'<g data-lock-float="'+s.float+'" transform="translate('+raftX+' '+(level-3)+')">'+
       '<path class="lock-raft-line" d="M56-2q28-15 '+(289-raftX)+' '+(83-level)+'"/>'+
       '<path class="lock-raft" d="M0-6h65l-8 12H8zM13-6V1m13-7V1m13-7V1m13-7V1"/></g>':'';
-    const floatRisk=G.lock.canBoard(s)?'':s.water<G.lock.floatWindow[0]?'No alcanza · ':'Arrastra · ';
-    const floatMove=s.float==='moored'?move('release-float','Soltar flotador','Sube con la marea hacia la orilla alta'):
-      move('board-float','Subir al flotador',floatRisk+G.lock.floatWindow.join('–')+' marcas',!!floatRisk);
+    const floatRisk=state=>G.lock.canBoard(state)?'':state.water<G.lock.floatWindow[0]?'No alcanza':'Arrastra';
+    function floatMove(){
+      if(s.float==='moored'){
+        const released={...s};
+        G.lock.play(released,'release-float');
+        const risk=floatRisk(released);
+        return move('release-float','Soltar flotador','Agua '+released.water+' · '+(risk||'Puedes subir'),!!risk);
+      }
+      const risk=floatRisk(s);
+      return move('board-float','Subir al flotador',(risk?risk+' · ':'')+G.lock.floatWindow.join('–')+' marcas',!!risk);
+    }
     const viewport='<div class="lock-scene">'+svg('lock','lock-shell')+'<svg viewBox="0 0 360 172" class="lock-overlay" aria-hidden="true">'+
       '<path class="lock-water" d="M75 '+level+'h210v'+(172-level)+'H75z"/><path class="lock-current" d="M77 '+level+'h206"/>'+
       '<path class="lock-gate" d="M176 '+(s.raised?57:96)+'v40"/>'+
@@ -368,7 +376,7 @@
         '<div class="registry-orders lock-orders">'+(s.float==='aboard'?move('tie-float','Tensar amarra','Cabo de la orilla alta'):
           (s.raised?crossing('low','Cruzar puerta baja'):move('raise','Izar puerta baja','Prepara el cruce ≤ '+L.low))+
           (s.clue==='plan'?(s.bridge?crossing('high','Cruzar pasarela'):move('bridge','Bajar pasarela','El plano muestra la palanca')):'')+
-          (s.purges?move('drain','Purgar agua','Baja 5 antes de la subida'):'')+(s.raised?floatMove:''))+'</div>')+
+          (s.purges?move('drain','Purgar agua','Baja 5 antes de la subida'):'')+(s.raised?floatMove():''))+'</div>')+
       chapterReturn+'</article></section>';
   }
   function bankEnd(){

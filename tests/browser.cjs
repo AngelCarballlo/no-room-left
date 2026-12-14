@@ -238,7 +238,10 @@ async function spool(p,reply,rescued,choice=reply&&process.env.QA_PRIVATE_RADIO!
   const highEntry=plan||useFloat;
   assert.equal(await p.locator(op('bridge')).count(),plan?1:0);
   if(useFloat){
-    await touch(p,op('drain')); await touch(p,op('raise')); await touch(p,op('release-float'));
+    await touch(p,op('drain')); await touch(p,op('raise'));
+    await aboveFold(p,op('release-float'));
+    assert.match(await p.locator(op('release-float')).textContent(),/Agua 6 · Arrastra/);
+    await touch(p,op('release-float'));
     assert.equal(await level.textContent(),'6');
     assert.match(await p.locator(op('board-float')).textContent(),/Arrastra.*4–5/);
     await touch(p,op('board-float'));
@@ -246,7 +249,9 @@ async function spool(p,reply,rescued,choice=reply&&process.env.QA_PRIVATE_RADIO!
     await touch(p,'[data-lock-retry]');
     assert.equal(await level.textContent(),'1');
     assert.equal(await p.locator(op('bridge')).count(),0);
-    await touch(p,op('raise')); await touch(p,op('release-float'));
+    await touch(p,op('raise'));
+    assert.match(await p.locator(op('release-float')).textContent(),/Agua 5 · Puedes subir/);
+    await touch(p,op('release-float'));
     assert.equal(await level.textContent(),'5');
     await aboveFold(p,op('board-float')); await touch(p,op('board-float'));
     assert.equal(await p.locator('[data-lock-figure]').getAttribute('data-lock-figure'),'afloat');
