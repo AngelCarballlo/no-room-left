@@ -723,6 +723,18 @@
     const button=event.target.closest('button');
     if(button)finishRestart(button.hasAttribute('data-restart-confirm'));
   });
+  host.addEventListener('keydown',e=>{
+    if(e.key!=='Escape'||e.repeat||phase!=='battle'||restartDialog.open)return;
+    const review=host.querySelector('[data-turn-review][open]');
+    if(review){
+      e.preventDefault();
+      review.open=false;
+      (pending?host.querySelector('[data-back]'):review.querySelector('summary'))?.focus({preventScroll:true});
+    }else if(pending&&!showing){
+      e.preventDefault();
+      host.querySelector('[data-back]')?.click();
+    }
+  });
   host.addEventListener('click',e=>{
     const figure=e.target.closest('[data-arena-target]');
     if(figure){

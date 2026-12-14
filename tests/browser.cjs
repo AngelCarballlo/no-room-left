@@ -776,8 +776,8 @@ async function inspectTurn(p,scene){
  const actor=p.locator('[data-actor="0"] small');
  await order(p,'cut',scene==='station'?0:1);
  assert.match(await actor.textContent(),/Tajo/);
- const commit=p.locator('[data-commit]');
- assert.ok(await commit.isDisabled());
+ const readyButton=p.locator('[data-commit]');
+ assert.ok(await readyButton.isDisabled());
  if(process.env.QA_OUT)await p.screenshot({path:path.join(process.env.QA_OUT,'turn-compact-'+scene+'.png')});
  await button.tap();
  assert.equal(await details.getAttribute('open'),'');
@@ -787,8 +787,8 @@ async function inspectTurn(p,scene){
  assert.ok(lines.some(x=>x.startsWith('Ascua →')&&/−15/.test(x)));
  assert.match(await actor.textContent(),/Tajo/);
  const list=await p.locator('[data-review-events]').boundingBox();
- assert.ok(list.y>=0&&list.y+list.height<(await commit.boundingBox()).y);
- assert.ok(await commit.evaluate(el=>{const r=el.getBoundingClientRect();return el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));}));
+ assert.ok(list.y>=0&&list.y+list.height<(await readyButton.boundingBox()).y);
+ assert.ok(await readyButton.evaluate(el=>{const r=el.getBoundingClientRect();return el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));}));
  if(process.env.QA_OUT)await p.screenshot({path:path.join(process.env.QA_OUT,'turn-review-'+scene+'.png')});
  await p.keyboard.press('Enter');
  assert.equal(await details.getAttribute('open'),null,'Native summary is keyboard operable.');
@@ -798,6 +798,36 @@ async function inspectTurn(p,scene){
  await action(p,'anchor');
  assert.equal(await details.getAttribute('open'),null,'Existing combat controls remain active while the overlay is open.');
  await touch(p,'[data-back]'); await touch(p,'[data-actor="0"]');
+ if(scene==='station'){
+   const ally='[data-actor="1"]', skill='[data-skill="anchor"]', back='[data-back]';
+   await touch(p,ally);await order(p,'anchor',1);await touch(p,ally);
+   const allyOrder=await p.locator(ally+' small').textContent();
+   const coalOrder=await actor.textContent();
+   await action(p,'anchor');await button.tap();
+   assert.equal(await details.getAttribute('open'),'');
+   assert.ok(await readyButton.isDisabled());
+   await p.keyboard.down('Escape');
+   await p.keyboard.down('Escape');
+   await p.keyboard.up('Escape');
+   assert.equal(await details.getAttribute('open'),null,'Escape closes only the open review first.');
+   assert.equal(await p.locator(back).evaluate(el=>el===document.activeElement),true);
+   assert.equal(await p.locator('[data-target]').count(),2);
+   assert.equal(await p.locator(ally+' small').textContent(),'Eligiendo…');
+   assert.equal(await actor.textContent(),coalOrder);
+   assert.ok(await readyButton.isDisabled());
+   await p.keyboard.press('Escape');
+   assert.equal(await p.locator(skill).evaluate(el=>el===document.activeElement),true);
+   assert.equal(await p.locator('[data-target]').count(),0);
+   assert.equal(await p.locator(ally+' small').textContent(),allyOrder);
+   assert.equal(await actor.textContent(),coalOrder);
+   assert.ok(await readyButton.isEnabled());
+   assert.equal(await button.getAttribute('aria-label'),'Ver resultado del turno 1');
+   await commit(p);
+   await aboveFold(p,'summary[data-review-turn]');await button.tap();
+   assert.match(await p.locator('[data-review-events]').textContent(),/Ascua → Vigía −15/);
+   assert.match(await p.locator('[data-review-events]').textContent(),/Bruma → Lumbre −11/);
+   console.log('PASS stacked Escape cancels the tentative selector; both restored orders execute');
+ }
 }
 async function moorChoices(p,mode){
  const pick=i=>p.locator('[data-target="'+i+'"]');
