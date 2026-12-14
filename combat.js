@@ -425,8 +425,12 @@
     function play(s,action){
       if(s.item)return false;
       if(s.gate==='open'){
-        if(action!=='take')return false;
-        s.item='plan';
+        if(action==='take')s.item='plan';
+        else if(action==='retrieve'&&(s.reel==='wedged'||s.tablet==='inserted')){
+          if(s.reel==='wedged')s.reel='held';
+          else s.tablet='held';
+          s.gate='closed';
+        }else return false;
       }else if(action==='unlock'&&s.reel==='sent')s.gate='open';
       else if(action==='brace'&&s.reel==='held'){
         s.reel='wedged'; s.gate='open';

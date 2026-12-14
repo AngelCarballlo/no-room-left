@@ -316,7 +316,9 @@
       (item?'<div class="registry-item" data-registry-item="'+item+'"><b>'+(item==='plan'?'Plano de la esclusa':'Cita copiada')+'</b>'+
         '<p>Esclusa 06 · puerta baja · al alba.</p>'+(item==='plan'?'<p>Pasarela de servicio marcada al dorso.</p>':'')+'</div>'+
         '<button class="primary" data-go="lock">Ir a Esclusa 06 <span>→</span></button>':
-        (gate==='open'?'<p class="lede">El plano ya pasa por la abertura.</p><div class="registry-orders">'+option('take','Sacar el plano','Recupera el itinerario completo')+'</div>':
+        (gate==='open'?'<p class="lede">El plano ya pasa por la abertura.</p><div class="registry-orders">'+option('take','Sacar el plano','Recupera el itinerario completo')+
+          (reel==='wedged'?option('retrieve','Retirar la cinta','Cierra la reja sin sacar el plano'):
+            tablet==='inserted'?option('retrieve','Retirar la tablilla','Cierra la reja sin sacar el plano'):'')+'</div>':
           reel==='sent'?'<p class="lede">La encargada oyó a Iria y te prestó la llave.</p><div class="registry-orders">'+option('unlock','Abrir con la llave','Sin dejar nada en la reja')+'</div>':
           '<p class="lede">Iria metió el plano en tu abrigo azul. Por la reja solo se lee el margen.</p><div class="registry-orders">'+
           option('copy','Copiar el margen','Solo la cita · conservas la cinta')+option('brace','Calzar la reja','Plano entero · pierdes la cinta')+
@@ -877,10 +879,13 @@
       departure.registry=G.registry.start(departure.tape.choice,departure.beacon.tablet);
       phase='registry'; redrawFocus('[data-registry]',keyboard,true);
     }
-    else if(d.registry&&phase==='registry'&&G.registry.play(departure.registry,d.registry)){
-      if(d.registry==='tablet')departure.beacon.tablet=false;
+    else if(d.registry&&phase==='registry'){
+      const cabinet=departure.registry;
+      const prop=cabinet.reel==='wedged'?'brace':'tablet';
+      if(!G.registry.play(cabinet,d.registry))return;
+      if(d.registry==='take'&&cabinet.tablet==='inserted')departure.beacon.tablet=false;
       note(196,0,'triangle',.16);
-      redrawFocus(departure.registry.item?'[data-go="lock"]':'[data-registry="take"]',keyboard);
+      redrawFocus(cabinet.item?'[data-go="lock"]':d.registry==='retrieve'?'[data-registry="'+prop+'"]':'[data-registry="take"]',keyboard);
     }
     else if(d.go==='lock'&&phase==='registry'&&departure.registry.item){
       departure.lock=G.lock.start(departure.registry.item);

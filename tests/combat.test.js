@@ -1218,3 +1218,22 @@ test('Cabina previews damage to Lumbre only if the grounded opening also hits he
   assert.ok(play(cabin,[o('unhook',1),o('anchor',0)]));
   assert.equal(game.chainState(cabin),'freed');
 });
+
+test('private cabinet only commits an inserted prop when the paper is taken',()=>{
+  const {start,play}=game.registry;
+  for(const [put,slot] of [['brace','reel'],['tablet','tablet']]){
+    const s=start('keep',true), fresh=structuredClone(s);
+    assert.ok(play(s,put));
+    assert.notEqual(s[slot],'held');
+    assert.ok(play(s,'retrieve'));
+    assert.deepEqual(s,fresh);
+    assert.equal(play(s,'retrieve'),false);
+    assert.ok(play(s,put));
+    assert.ok(play(s,'take'));
+    assert.equal(play(s,'retrieve'),false);
+    assert.notEqual(s[slot],'held');
+  }
+  const signed=start('publish',true);
+  assert.ok(play(signed,'unlock'));
+  assert.equal(play(signed,'retrieve'),false);
+});

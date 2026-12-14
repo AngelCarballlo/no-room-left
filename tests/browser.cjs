@@ -173,6 +173,19 @@ async function spool(p,reply,rescued,choice=reply&&process.env.QA_PRIVATE_RADIO!
   assert.equal(await p.locator('[data-registry="tablet"]').count(),hasTablet?1:0,'Baliza must not offer a tablet it already spent on radio.');
   assert.equal(await cabinet.getAttribute('data-tablet-state'),reply?'spent':'held');
   if(hasTablet&&process.env.QA_OUT) await p.screenshot({path:path.join(process.env.QA_OUT,'registry-tablet-options.png')});
+  if(choice==='keep'){
+    for(const prop of hasTablet?['brace','tablet']:['brace']){
+      await touch(p,'[data-registry="'+prop+'"]');
+      const pull='[data-registry="retrieve"]';
+      assert.equal(await p.locator(pull).count(),1,'The prop can be withdrawn before taking the paper.');
+      await aboveFold(p,pull); await touch(p,pull);
+      assert.equal(await cabinet.getAttribute('data-cabinet'),'closed');
+      assert.equal(await reelState(),'held');
+      assert.equal(await cabinet.getAttribute('data-tablet-state'),hasTablet?'held':'spent');
+      assert.equal(await p.locator('[data-registry-item]').count(),0);
+      assert.equal(await p.locator('[data-registry="'+prop+'"]').evaluate(el=>el===document.activeElement),true);
+    }
+  }
   const unlock=choice==='publish'?'unlock':process.env.QA_REGISTRY==='tablet'&&hasTablet?'tablet':process.env.QA_REGISTRY==='brace'?'brace':'copy';
   const action='[data-registry="'+unlock+'"]';
   await aboveFold(p,action);
@@ -184,6 +197,7 @@ async function spool(p,reply,rescued,choice=reply&&process.env.QA_PRIVATE_RADIO!
     assert.equal(await reelState(),unlock==='brace'?'wedged':choice==='publish'?'sent':'held');
     await aboveFold(p,'[data-registry="take"]'); await touch(p,'[data-registry="take"]');
   }
+  assert.equal(await p.locator('[data-registry=retrieve]').count(),0,'No prop can be withdrawn after obtaining paper or note.');
   const item=p.locator('[data-registry-item]');
   assert.equal(await item.getAttribute('data-registry-item'),unlock==='copy'?'note':'plan');
   assert.match(await item.textContent(),/Esclusa 06.*al alba/s);
