@@ -321,7 +321,8 @@ async function spool(p,reply,rescued,choice=reply&&process.env.QA_PRIVATE_RADIO!
       await touch(p,'[data-actor="0"]');
     }
   }
-  if(useLumbre){
+  if(process.env.QA_BANK_COVER)await bankCoveredApproach(p,process.env.QA_BANK_COVER==='miss');
+  else if(useLumbre){
     await order(p,'storm');
     assert.equal(await p.locator('[data-skill="ward"],[data-skill="mend"]').count(),0);
     await order(p,'follow',side);
@@ -353,11 +354,13 @@ async function spool(p,reply,rescued,choice=reply&&process.env.QA_PRIVATE_RADIO!
     else assert.doesNotMatch(threat,/Busca a Iria/);
     await order(p,'anchor',side);
   }
+  if(!process.env.QA_BANK_COVER){
   assert.equal(await p.locator('[data-escort-preview]').getAttribute('data-escort-preview'),'safe');
   await aboveFold(p,'[data-commit]');
   if(process.env.QA_OUT) await p.screenshot({path:path.join(process.env.QA_OUT,'bank-escort-'+side+(useLumbre?'-lumbre':'')+'.png')});
   await commit(p);
   assert.ok(Number(await p.locator('[data-unit="'+other+'"] .meter').getAttribute('value'))>0,'Retreat does not require the other guard to fall.');
+  }
   await touch(p,'[data-go="bank-end"]');
   assert.equal(await p.locator('[data-go="bank-party"]').count(),0);
   assert.equal(await p.locator('[data-bank-escape]').getAttribute('data-bank-escape'),String(side));
@@ -382,6 +385,47 @@ async function spool(p,reply,rescued,choice=reply&&process.env.QA_PRIVATE_RADIO!
   if(process.env.QA_BOX)await chapter3(p,rescued,process.env.QA_BOX,side);
   if(process.env.QA_OUT) await p.screenshot({path:path.join(process.env.QA_OUT,'reunion-'+(rescued?'rescued':'empty')+'-'+custody+'.png')});
 
+}
+async function bankCoveredApproach(p,miss){
+ const window='[data-bank-cover-window]', ward='[data-skill="ward"]', status=p.locator('[data-escort-preview]');
+ const hp=async id=>Number(await p.locator('[data-unit="'+id+'"] .meter').getAttribute('value'));
+ assert.equal(await p.locator(window).count(),0);
+ await order(p,'guard');await order(p,'ward');await commit(p);
+ assert.equal(await p.locator(window).count(),0);
+ await order(p,'guard');await order(p,'anchor',1);await commit(p);
+ assert.match(await p.locator('[data-forecast="cimbra"]').textContent(),/Remolino/);
+ assert.match(await p.locator(window).textContent(),/Remolino.*Bruma.*Embarcadero/i);
+ await aboveFold(p,window);await aboveFold(p,'[data-commit]');
+ assert.ok(await p.locator('.battle-message').evaluate(e=>e.scrollWidth<=e.clientWidth),'The Remolino window is not clipped at 320px.');
+
+ if(process.env.QA_OUT)await p.screenshot({path:path.join(process.env.QA_OUT,'ribera-remolino-window.png')});
+ await order(p,'escort',0);
+ assert.equal(await status.getAttribute('data-escort-preview'),'blocked');
+ assert.match(await status.textContent(),/falta cobertura/i);
+ assert.ok(await p.locator(ward).isEnabled());
+ assert.match(await p.locator(ward).textContent(),/2◇/);
+ if(miss){
+  await order(p,'anchor',1);
+  assert.equal(await status.getAttribute('data-escort-preview'),'blocked');
+  await commit(p);
+  assert.equal(await p.locator('[data-go="bank-end"]').count(),0);
+  assert.equal(await p.locator(window).count(),0);
+  // Finish using the normal plan from this branch, without silently starting over.
+  await order(p,'cut',1);await order(p,'mend',0);await commit(p);
+  await order(p,'cut',0);await order(p,'anchor',0);await commit(p);
+  await order(p,'escort',0);await order(p,'ward');
+  assert.equal(await status.getAttribute('data-escort-preview'),'safe');
+  await commit(p);
+ }else{
+  await order(p,'ward');
+  assert.equal(await status.getAttribute('data-escort-preview'),'safe');
+  assert.match(await status.textContent(),/bajo cobertura/i);
+  await aboveFold(p,'[data-commit]');
+  if(process.env.QA_OUT)await p.screenshot({path:path.join(process.env.QA_OUT,'ribera-remolino-plan.png')});
+  await commit(p);
+  assert.deepEqual([await hp('coal'),await hp('mist'),await hp('cimbra'),await hp('sonda')],[13,14,26,15]);
+ }
+ console.log('PASS actual Remolino turn',miss?'without cover fails, then regular exit':'both guardias live under cover');
 }
 async function chapter3(p,rescued,choice,side){
  const go='[data-go="crate"]', act=k=>'[data-crate-action="'+k+'"]';

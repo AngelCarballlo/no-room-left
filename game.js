@@ -543,7 +543,9 @@
       ({safe:'Carga al alcance',down:'Quien interviene caería','no-witness':'Buril no podrá sellar',
         missed:dockOrder?'Sin cotejar: se iría el vagón.':'Sin trabar: se iría el vagón.'})[claim]+'</strong>':'';
     const escapeText=escort?'<strong data-escort-preview="'+escort.state+'">'+G.bankLanes[escort.lane]+' · '+
-      ({safe:'paso franco',blocked:'centinela en pie',down:G.units[escort.actor].name+' caería'}[escort.state])+'</strong>':'';
+      (escort.cover?'bajo cobertura':escort.needsCover?'falta cobertura':
+        {safe:'paso franco',blocked:'centinela en pie',down:G.units[escort.actor].name+' caería'}[escort.state])+'</strong>':'';
+    const bankCover=G.bankCoverWindow(game)?'<strong data-bank-cover-window>Remolino: Bruma puede cubrir Embarcadero.</strong>':'';
 
     const chain=G.chainState(game), chainPlan=projected?.chain!==chain?projected?.chain:null;
     const chainRole=projected?.chainActor?'<strong data-chain-role="'+projected.chainActor+'">'+G.units[projected.chainActor].name+
@@ -597,7 +599,7 @@
         return '<div data-forecast="'+game.foes[e.foe].id+'"><span>'+names(game.foes[e.foe])+' · '+e.title+'</span><b>'+danger+'</b></div>';
       }).join(''):'<div><b>'+((pier||bank||sorting)&&!ended?'Sin ataques enemigos':'Fin del combate')+'</b></div>')+'</div>'+
       '<div class="turn-recap-row'+(review?' reviewable':'')+'"><div class="battle-message '+ (game.turn>1?'has-result':'') +'" role="status">'+
-      (practiceCue||chainRole||claimText||escapeText||echoWarning||winchCost||(sorting?(dockOrder?'Buril debe seguir en pie para cotejar.':'El gancho solo alcanza en la bifurcación.'):game.turn===1?(pier?'Baja la pasarela: tres giros, uno por turno.':shore?'Recupera el carrete. Tu táctica se usa una vez.':bank?(game.signed?'Aviso con firma: Sonda busca al escolta.':game.allies[1].id==='captive'?'Bruma cubre a Iria. Abre un paso.':departure.outcome==='rescue'?'Lumbre cubre a Iria. Abre un paso.':'Iria espera abajo. Abre un paso y escolta.'):game.route==='drain'?'La compuerta del desagüe aflojó la cadena.':'Bruma puede descargar la cabina en el cierre.'):game.log.join(' · ')))+'</div>'+review+'</div>'+
+      (practiceCue||chainRole||claimText||escapeText||bankCover||echoWarning||winchCost||(sorting?(dockOrder?'Buril debe seguir en pie para cotejar.':'El gancho solo alcanza en la bifurcación.'):game.turn===1?(pier?'Baja la pasarela: tres giros, uno por turno.':shore?'Recupera el carrete. Tu táctica se usa una vez.':bank?(game.signed?'Aviso con firma: Sonda busca al escolta.':game.allies[1].id==='captive'?'Bruma cubre a Iria. Abre un paso.':departure.outcome==='rescue'?'Lumbre cubre a Iria. Abre un paso.':'Iria espera abajo. Abre un paso y escolta.'):game.route==='drain'?'La compuerta del desagüe aflojó la cadena.':'Bruma puede descargar la cabina en el cierre.'):game.log.join(' · ')))+'</div>'+review+'</div>'+
       (ended?'<div class="panel finale"><button class="primary" data-go="'+battleExit()+'">'+
         (practice?'Repetir ensayo <span>↺</span>':'Continuar <span>→</span>')+'</button></div>':
         '<div class="panel orders"><div class="team">'+game.allies.map((u,i)=>
@@ -613,7 +615,7 @@
       const k=G.skills[id], possible=k.target?Array.from({length:2},(_,i)=>G.can(game,actor,id,i)).some(Boolean):G.can(game,actor,id);
       const chosen=plan[actor]?.id===id||id==='guard'&&['dress','interpose'].includes(plan[actor]?.id), reserved=G.shared(id)&&G.shared(plan[1-actor]?.id);
       const help=id==='unhook'&&chainPlan==='loose'?'No en este turno':id==='unhook'&&game.grounded?'Cierre a tierra':id==='winch'&&game.relevo?'Lumbre puede relevarte':id==='guard'&&G.can(game,actor,'dress')?'Normal o con vendaje':
-        id==='guard'&&G.can(game,actor,'interpose')?'A ti o por Bruma':k.help;
+        id==='guard'&&G.can(game,actor,'interpose')?'A ti o por Bruma':id==='ward'&&G.bankCoverWindow(game)?'Abre el paso bajo':k.help;
       return '<button data-skill="'+id+'" '+(!possible||showing||reserved?'disabled':'')+' aria-pressed="'+chosen+'"><span aria-hidden="true">'+icons[k.kind]+'</span><b>'+k.name+'</b>'+
         (k.cost?'<em class="cost" aria-label="'+k.cost+' pulsos">'+k.cost+'◇</em>':'')+'<small>'+help+'</small></button>';
     }).join('')+'</div>';

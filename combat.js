@@ -79,6 +79,8 @@
       foes:[unit('buril'),unit('roldana')],turn:1,log:[],events:[]};
   }
   const up=x=>!!x&&x.state==='up'&&x.hp>0;
+  const bankCoverWindow=s=>s.stage==='bank'&&s.route==='low'&&s.turn===3&&
+    s.allies[1].id==='mist'&&s.allies.every(up)&&s.allies[1].focus>=skills.ward.cost&&up(s.foes[0]);
   const chainState=s=>{
     const unit=s.foes[1];
     if(unit.id!=='captive')return null;
@@ -189,6 +191,7 @@
   const preview=(s,plan)=>forecast(s,plan).threats;
   function resolve(s,plan){
     const escorting=s.stage==='bank'?plan.findIndex(p=>p?.id==='escort'):-1;
+    const coverWindow=escorting===0&&plan[0].target===0&&bankCoverWindow(s);
     const forecast=intentions(s).map(threat=>s.signed&&escorting>=0&&threat.foe===1?
       {...threat,targets:[escorting],title:'Busca a Iria'}:threat);
     const guard=[false,false], notes=[], events=[], threatened=[];
@@ -316,11 +319,13 @@
       const i=escorting;
       s.escort=null;
       if(i>=0){
-        const lane=plan[i].target;
-        const state=!up(s.allies[i])?'down':up(s.foes[lane])?'blocked':'safe';
-        s.escort={state,lane,actor:s.allies[i].id};
+        const lane=plan[i].target, sentry=up(s.foes[lane]);
+        const cover=coverWindow&&sentry&&plan[1]?.id==='ward'&&up(s.allies[1])&&up(s.allies[i]);
+        const state=!up(s.allies[i])?'down':sentry&&!cover?'blocked':'safe';
+        const needsCover=coverWindow&&state==='blocked'&&plan[1]?.id!=='ward';
+        s.escort={state,lane,actor:s.allies[i].id,...(cover?{cover:true}:needsCover?{needsCover:true}:{})};
         if(state==='safe')s.escaped=lane;
-        notes.unshift(state==='safe'?'Iria cruza por '+(lane===0?'el ':'la ')+bankLanes[lane].toLowerCase():
+        notes.unshift(state==='safe'?(cover?'Bruma cubre a Iria en el remolino':'Iria cruza por '+(lane===0?'el ':'la ')+bankLanes[lane].toLowerCase()):
           state==='blocked'?'El centinela cierra el paso':name(s.allies[i])+' cae antes de escoltar');
       }
     }
@@ -537,5 +542,5 @@
     }
     return {start,result,can,play};
   })();
-  return {units,sets,actions,skills,up,start,startPractice,startPier,startBreakwater,startBank,startSorting,sortingWindows,bankLanes,craneGoal,shared,play,intentions,forecast,preview,can,result,canWithdraw,withdraw,chainState,lookout,beacon,registry,lock,secondCrate,harbor,lastLoad};
+  return {units,sets,actions,skills,up,start,startPractice,startPier,startBreakwater,startBank,startSorting,sortingWindows,bankLanes,bankCoverWindow,craneGoal,shared,play,intentions,forecast,preview,can,result,canWithdraw,withdraw,chainState,lookout,beacon,registry,lock,secondCrate,harbor,lastLoad};
 });
