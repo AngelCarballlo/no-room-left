@@ -260,8 +260,8 @@
         (outcome==='missed'?'<button class="primary" data-beacon-retry="1">Reintentar señal <span>↺</span></button>'+chapterReturn:'<button class="primary" data-go="shore">Bajar a la costa <span>→</span></button>'+chapterReturn):
         '<p class="beacon-instruction">Guía la barca: 3 de luz antes de la ola. La tablilla permite derivar una vez.</p>'+
         '<div class="beacon-routes"><button data-route-power="lamp"><b>Enviar al faro</b><small>+'+power+' luz'+(power===1&&s.tablet?' · guardas la tablilla':'')+'</small></button>'+
-        '<button data-route-power="bridge" '+(bridge==null?'disabled':'')+'><b>Derivar con tablilla</b><small'+(short?' data-beacon-shortfall':'')+'>'+
-        (s.tablet?(short?'+1 luz · tope '+bridge+'/'+G.beacon.goal:'+1 luz · oír radio'):'Derivación usada')+'</small></button></div>')+
+        '<button data-route-power="bridge" '+(bridge==null?'disabled':'')+'><b>Derivar a la radio</b><small'+(short?' data-beacon-shortfall':'')+'>'+
+        (s.tablet?(short?'+1 luz · tope '+bridge+'/'+G.beacon.goal:'+1 luz · gastas tablilla'):'Derivación usada')+'</small></button></div>')+
       '</article></section>';
   }
   function shoreEntry(){

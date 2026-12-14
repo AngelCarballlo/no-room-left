@@ -1106,6 +1106,9 @@ async function beacon(p,guide,rescued){
   assert.match(await p.locator('[data-route-power="lamp"]').textContent(),/\+1 luz · guardas la tablilla/);
   if(process.env.QA_OUT) await p.screenshot({path:path.join(process.env.QA_OUT,'beacon-plan-'+guide+'.png')});
   assert.doesNotMatch(await bridge.textContent(),/tope/);
+  assert.match(await bridge.textContent(),/Derivar a la radio.*\+1 luz · gastas tablilla/s);
+  await aboveFold(p,'[data-route-power="bridge"]');
+  await aboveFold(p,'[data-route-power="lamp"]');
   const reply=guide!=='captive'&&process.env.QA_BEACON_KEEP!=='1';
   await touch(p,'[data-route-power="'+(reply?'bridge':'lamp')+'"]');
   assert.equal(await lamp.textContent(),'3 / 3');
