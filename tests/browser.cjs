@@ -1520,14 +1520,64 @@ async function ending(p,expected,route,rescued=false,pierPlan='protect',exit=res
         await aboveFold(p,decoy);
         assert.match(await p.locator(decoy).textContent(),/primer haz.*sin relevo/);
       }else if(!rescued)assert.equal(await p.locator(decoy).count(),0);
-      await touch(p,pierPlan==='decoy'?decoy:'[data-go="pier"]');
+      const signal='[data-go="pier-signal"]', study=pierPlan==='wounded-signal';
+      if(!rescued||pierPlan==='decoy'||pierPlan==='handoff')assert.equal(await p.locator(signal).count(),0);
+      if(study){await aboveFold(p,signal);assert.match(await p.locator(signal).textContent(),/primer haz.*Bruma −1◇/);}
+      await touch(p,pierPlan==='decoy'?decoy:study&&process.env.QA_WOUNDED_SIGNAL==='normal'?signal:'[data-go="pier"]');
       assert.match(await p.locator('.encounter h1').textContent(),/Muelle 04/);
       assert.equal(await p.locator('[data-grua] b').textContent(),'0 / 3');
       assert.equal(await p.locator('[data-unit="clamp"],[data-unit="lantern"]').count(),2);
       assert.ok(await p.locator('[data-unit="clamp"] img').evaluate(i=>i.complete&&i.naturalWidth>0));
       assert.ok(await p.locator('[data-unit="lantern"] img').evaluate(i=>i.complete&&i.naturalWidth>0));
       await aboveFold(p,'[data-commit]');
-      if(pierPlan==='decoy'){
+      if(study){
+        const normal=process.env.QA_WOUNDED_SIGNAL==='normal';
+        const lantern=p.locator('[data-forecast="lantern"]'), hp=id=>p.locator('[data-unit="'+id+'"] .meter').getAttribute('value');
+        assert.match(await p.locator('[data-actor="1"] small').textContent(),normal?/2 pulsos/:/3 pulsos/);
+        if(normal){
+          assert.match(await lantern.textContent(),/Lumbre desvía el haz/);
+          await order(p,'winch');await order(p,'ward');await commit(p);
+          await touch(p,'[data-actor="1"]');
+          assert.ok(await p.locator('[data-skill="mend"]').isDisabled());
+          await touch(p,'[data-actor="0"]');await order(p,'guard');await order(p,'winch');await commit(p);
+          await order(p,'winch');await order(p,'anchor',0);await commit(p);
+        }else{
+          await order(p,'cut',0);await order(p,'winch');await commit(p);
+          await order(p,'winch');await order(p,'mend',0);await commit(p);
+          assert.deepEqual([await hp('coal'),await hp('mist')],['20','0']);
+        }
+        await order(p,'winch');await commit(p);
+        await touch(p,'[data-go="pier-end"]');assert.match(await p.locator('h1').textContent(),/La grúa se atasca/);
+        const landscape=process.env.QA_SIGNAL_LANDSCAPE==='1';
+        if(landscape)await p.setViewportSize({width:568,height:320});
+        await touch(p,'[data-go="pier-postigo"]');
+        assert.equal(await p.locator('.knock-track [data-lit=true]').count(),2);
+        for(const selector of ['[data-go="pier"]',signal]){
+          const rect=await p.locator(selector).evaluate(el=>({button:el.getBoundingClientRect().toJSON(),
+            small:el.querySelector('small').getBoundingClientRect().toJSON(),viewport:innerHeight,
+            fits:el.querySelector('small').scrollWidth<=el.querySelector('small').clientWidth}));
+          assert.ok(rect.button.top>=0&&rect.button.bottom<=rect.viewport&&rect.small.bottom<=rect.button.bottom&&rect.fits,JSON.stringify(rect));
+        }
+        if(process.env.QA_OUT)await p.screenshot({path:path.join(process.env.QA_OUT,'wounded-postigo.png')});
+        if(landscape)await p.setViewportSize({width:320,height:568});
+        const alternate=normal?'[data-go="pier"]':signal;
+        assert.ok(await p.locator(alternate).evaluate(el=>el===document.activeElement));
+        await aboveFold(p,alternate);await touch(p,alternate);
+        assert.equal(await p.locator('[data-grua] b').textContent(),'0 / 3');
+        assert.match(await p.locator('[data-actor="1"] small').textContent(),normal?/3 pulsos/:/2 pulsos/);
+        if(normal)assert.doesNotMatch(await lantern.textContent(),/Lumbre desvía el haz/);
+        else assert.match(await lantern.textContent(),/Lumbre desvía el haz/);
+        await order(p,normal?'winch':'cut',normal?undefined:0);
+        await order(p,normal?'ward':'winch');await commit(p);
+        assert.doesNotMatch(await lantern.textContent(),/Lumbre desvía el haz/);
+        await order(p,'winch');assert.equal(await p.locator('[data-target="1"]').count(),0);
+        await order(p,'mend',0);await commit(p);
+        await order(p,'guard');await order(p,'winch');await commit(p);
+        assert.deepEqual([await hp('coal'),await hp('mist')],normal?['12','6']:['6','13']);
+        assert.equal(await p.locator('[data-grua] b').textContent(),'3 / 3');
+        await touch(p,'[data-go="pier-end"]');await cross(p,'train',false,rescued);
+        console.log('PASS hurt Lumbre: genuine loss/reassign and alternate '+(normal?'normal support':'wagon signal'));
+      }else if(pierPlan==='decoy'){
         const crane=p.locator('[data-grua] b'), lantern=p.locator('[data-forecast="lantern"]');
         assert.match(await lantern.textContent(),/Lumbre desvía el haz/);
         await order(p,'winch');
@@ -1775,9 +1825,10 @@ async function cabinInjury(p,wound){
  for(const id of ['[data-go=ending]','[data-destination=train]','[data-work=train]','[data-go=freight]','[data-knock=short]','[data-knock=long]'])await touch(p,id);
  const decoy=p.locator('[data-go=pier-decoy]');
  assert.equal(await decoy.count(),wound?0:1);
- assert.match(await p.locator('[data-go=pier]').textContent(),wound?/Bajar al Muelle 04/:/Bajar juntos.*relevo/s);
+ assert.match(await p.locator('[data-go=pier]').textContent(),wound?/Bajar sin señal/:/Bajar juntos.*relevo/s);
  if(process.env.QA_OUT)await p.screenshot({path:path.join(process.env.QA_OUT,'cabina-postigo-role.png')});
- console.log('PASS actual Cabina rescue',wound?'19 PV, no Muelle role':'34 PV, both Muelle roles');
+ assert.equal(await p.locator('[data-go=pier-signal]').count(),wound?1:0);
+ console.log('PASS actual Cabina rescue',wound?'19 PV, signal but no relief':'34 PV, both Muelle roles');
 }
 async function empty(p){
   await intro(p,'signal');
@@ -2100,7 +2151,7 @@ async function pierReassign(p,healthy){
   assert.equal(await focus(retry),true);
  }
  await lose();
- assert.equal(await p.locator(adjust).count(),healthy?1:0);
+ assert.equal(await p.locator(adjust).count(),1);
  await aboveFold(p,retry);
  if(!healthy){
   if(process.env.QA_OUT)await p.screenshot({path:path.join(process.env.QA_OUT,'pier-injured-no-reassign.png')});

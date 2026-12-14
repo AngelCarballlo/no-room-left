@@ -1318,3 +1318,21 @@ test('one rescuer holds the release order; either partner can still coordinate a
   assert.deepEqual(s.allies.map(x=>[x.hp,x.focus]),[[18,3],[27,1]]);
   assert.deepEqual(clone.allies.map(x=>[x.hp,x.focus]),[[11,3],[34,2]]);
 });
+
+test('Postigo signal trades one initial pulse for the first Farol without healing or granting relief',()=>{
+  const G=game, o=(id,target)=>({id,target}), s=G.startPier(true,false,'signal'), normal=G.startPier(true,false);
+  assert.equal(s.allies[1].focus,2);assert.equal(normal.allies[1].focus,3);
+  assert.equal(s.relevo,false);assert.equal(s.pierDecoy,true);
+  assert.equal(G.startPier(false,false,'signal').pierDecoy,false);
+  const inverse=structuredClone(s);
+  for(const x of [s,normal]){
+    assert.ok(G.play(x,[o('cut',0),o('winch',0)]));
+    if(x===s)assert.match(x.log[0],/golpes de Lumbre/);
+    assert.ok(G.play(x,[o('winch',0),o('mend',0)]));
+  }
+  assert.deepEqual(normal.allies.map(x=>x.hp),[20,0]);
+  assert.ok(G.play(s,[o('guard'),o('winch',0)]));
+  assert.deepEqual(s.allies.map(x=>x.hp),[6,13]);assert.equal(G.result(s),'escaped');
+  assert.ok(G.play(inverse,[o('winch',0),o('ward')]));
+  assert.equal(G.can(inverse,1,'mend',0),false);
+});

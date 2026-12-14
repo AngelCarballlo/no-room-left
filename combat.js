@@ -62,8 +62,9 @@
   const craneSync=s=>s.stage==='pier'&&s.progress<craneGoal-1&&s.allies.every(up)&&!s.foes.some(up);
   const plainWinch=p=>p?.id==='winch'&&p.target!==1;
   function startPier(rescued, lumbreWell=false, lure=false){
-    const healthy=rescued&&lumbreWell;
-    return {stage:'pier', progress:0, relevo:healthy&&!lure, pierDecoy:healthy&&lure, allies:[unit('coal',2),unit('mist',rescued?3:2)],
+    const healthy=rescued&&lumbreWell, signal=rescued&&!lumbreWell&&lure==='signal';
+    return {stage:'pier', progress:0, relevo:healthy&&lure!==true, pierDecoy:healthy&&lure===true||signal,
+      ...(signal?{pierSignal:true}:{}),allies:[unit('coal',2),unit('mist',rescued&&!signal?3:2)],
       foes:[unit('clamp'),unit('lantern')], turn:1, log:[], events:[]};
   }
   function startBreakwater(route,heard,boatTarp=false){
@@ -284,7 +285,7 @@
       threatened.push(projected);
       if(!up(enemy)) continue;
       if(untying){notes.push('Rastra se suelta del cabo'); continue;}
-      if(diverted){notes.unshift('Lumbre lleva el haz al vagón'); continue;}
+      if(diverted){notes.unshift(s.pierSignal?'Los golpes de Lumbre atraen el haz':'Lumbre lleva el haz al vagón'); continue;}
       if(rock&&command.foe===0){
         projected.rock=true;
         notes.push('Eco · el costado de Quebranto rompe contra la roca');

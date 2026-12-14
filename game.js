@@ -160,9 +160,12 @@
     const rescued=outcome==='rescue', open=knockCount===knocks.length;
     const message=open?'Postigo abierto.':knockMiss?'Sin respuesta. Prueba desde el primer golpe.':knockCount?'Se encendió el primer testigo.':'El cierre escucha dos golpes.';
     const clue=rescued?'Lumbre lo repite: un golpe corto y otro largo.':'Bajo el óxido hay dos marcas: un trazo corto, seguido de uno largo.';
-    const approach=departure.lumbreWell?'<div class="pier-approaches" role="group" aria-label="Qué hace Lumbre">'+
-      '<button class="primary" data-go="pier"><b>Bajar juntos</b><small>Lumbre: un relevo en la grúa</small></button>'+
-      '<button data-go="pier-decoy"><b>Lumbre al vagón</b><small>Desvía el primer haz · sin relevo</small></button></div>':
+    const approach=rescued?'<div class="pier-approaches" role="group" aria-label="Qué hace Lumbre">'+
+      (departure.lumbreWell?
+        '<button class="primary" data-go="pier"><b>Bajar juntos</b><small>Lumbre: un relevo en la grúa</small></button>'+
+        '<button data-go="pier-decoy"><b>Lumbre al vagón</b><small>Desvía el primer haz · sin relevo</small></button>':
+        '<button class="primary" data-go="pier"><b>Bajar sin señal</b><small>Bruma empieza con 3 pulsos</small></button>'+
+        '<button data-go="pier-signal"><b>Señal desde el vagón</b><small>Desvía el primer haz · Bruma −1◇</small></button>')+'</div>':
       '<button class="primary" data-go="pier">Bajar al Muelle 04 <span>→</span></button>';
     host.innerHTML='<section class="story freight"><div class="freight-art" aria-hidden="true"><div class="hatch '+(open?'open':'')+'"></div><span class="plate">VAGÓN 04 / POSTIGO</span></div><article>'+
       header('VÍA DE SERVICIO','Postigo')+
@@ -182,7 +185,7 @@
     host.innerHTML='<section class="story epilogue pier-finale"><div class="hero-scene"><span class="plate">MUELLE 04 / GRÚA 6</span></div><article>'+
       header(escaped?'PASO ABIERTO':'A OSCURAS',title)+'<p class="lede">'+body+'</p>'+
       (escaped?crossingEntrance:'<button class="primary" data-go="pier-retry">Volver a la grúa <span>↺</span></button>'+
-        (departure.lumbreWell?'<button class="quiet chapter-return" data-go="pier-postigo">Cambiar papel de Lumbre</button>':'')+chapterReturn)+'</article></section>';
+        (departure.outcome==='rescue'?'<button class="quiet chapter-return" data-go="pier-postigo">Cambiar papel de Lumbre</button>':'')+chapterReturn)+'</article></section>';
   }
   const keepsCanalKit=trip=>trip?.source==='canal'&&!trip.kitSpent;
   function crossing(){
@@ -809,18 +812,18 @@
     else if(d.escort&&phase==='evac'&&departure.evacPath&&!departure.evacDone){
       departure.evacDone=true; note(233); note(311,.14); redrawFocus('[data-go="crossing"]');
     }
-    else if(phase==='freight'&&departure.knockCount===knocks.length&&(d.go==='pier'||d.go==='pier-decoy'&&departure.lumbreWell)||
+    else if(phase==='freight'&&departure.knockCount===knocks.length&&(d.go==='pier'||d.go==='pier-decoy'&&departure.lumbreWell||d.go==='pier-signal'&&departure.outcome==='rescue'&&!departure.lumbreWell)||
       d.go==='pier-retry'&&phase==='pier-end'&&game.stage==='pier'&&G.result(game)==='defeat'){
-      if(phase==='freight')departure.pierDecoy=d.go==='pier-decoy';
-      game=G.startPier(departure.outcome==='rescue',departure.lumbreWell,departure.pierDecoy);
+      if(phase==='freight')departure.pierRole=d.go;
+      game=G.startPier(departure.outcome==='rescue',departure.lumbreWell,departure.pierRole==='pier-signal'?'signal':departure.pierRole==='pier-decoy');
       phase='battle'; actor=0; pending=''; plan=[null,null]; lastEvents=[];
       note(120,0,'triangle',.29); enterBattleFocus(keyboard);
     }
     else if(d.go==='pier-end'&&game?.stage==='pier'&&G.result(game)){
       phase='pier-end'; redrawFocus(G.result(game)==='escaped'?'[data-go="crossing"]':'[data-go="pier-retry"]',keyboard,true);
     }
-    else if(d.go==='pier-postigo'&&phase==='pier-end'&&departure.lumbreWell&&G.result(game)==='defeat'){
-      phase='freight'; redrawFocus(departure.pierDecoy?'[data-go="pier"]':'[data-go="pier-decoy"]',keyboard,true);
+    else if(d.go==='pier-postigo'&&phase==='pier-end'&&departure.outcome==='rescue'&&G.result(game)==='defeat'){
+      phase='freight'; redrawFocus(departure.pierRole==='pier'?(departure.lumbreWell?'[data-go="pier-decoy"]':'[data-go="pier-signal"]'):'[data-go="pier"]',keyboard,true);
       revealPierChoices();
     }
     else if(d.go==='crossing'){
