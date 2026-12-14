@@ -236,7 +236,7 @@
         (caught?'<button class="primary" data-watch-retry="1">Reintentar el cruce <span>↺</span></button><button class="quiet chapter-return" data-go="refuge">Cambiar de guía</button>':
           '<div class="watch-controls"><button class="quiet" data-watch-wait="1"'+(tarp?' data-watch-tarp="1"':'')+'>'+(tarp?(at===light?'Esperar · Gastas lona':'Esperar · Lona lista'):'Esperar')+'</button>'+
           '<button class="quiet" data-watch-talent="1" '+(G.lookout.can(state,'talent')?'':'disabled')+'>'+
-          (shroud?'Paso cubierto':spent?'Ayuda usada':G.lookout.noisyCut(state)?'Cortar · Foco al archivo':talents[guide].label)+'</button></div>'))+
+          (shroud?'Guardar cobertura':spent?'Ayuda usada':G.lookout.noisyCut(state)?'Cortar · Foco al archivo':talents[guide].label)+'</button></div>'))+
       '</section>';
   }
   function beacon(){

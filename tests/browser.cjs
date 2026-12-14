@@ -941,7 +941,9 @@ async function tidalPost(p,rescued,guide,catchFirst=false,cargo=false){
     await touch(p,'[data-watch-retry]');
     assert.equal(await player(),'6');
   }
-  if(cargo){
+  if(!cargo&&guide==='mist'&&process.env.QA_WATCH_HOLD){
+    guide=await watchHold(p,process.env.QA_WATCH_HOLD);
+  }else if(cargo){
     assert.equal(await p.locator('[data-watch-tarp]').count(),1);
     await marker();
     assert.match(await p.locator('[data-watch-wait]').textContent(),/Gastas lona/);
@@ -992,11 +994,48 @@ async function tidalPost(p,rescued,guide,catchFirst=false,cargo=false){
     assert.match(await p.locator('.watch-status').textContent(),/Bruma/);
   }
   if(process.env.QA_OUT) await p.screenshot({path:path.join(process.env.QA_OUT,'tidal-'+guide+'.png')});
-  await touch(p,tile(2));
+  if(await p.locator('[data-tidal-end]').count()===0)await touch(p,tile(2));
   assert.match(await p.locator('[data-tidal-end]').textContent(),/Baliza Norte/);
   assert.equal(await p.locator('[data-watch-tile]').count(),0);
   await aboveFold(p,'[data-go="restart"]');
   await beacon(p,guide,rescued);
+}
+async function watchHold(p,mode){
+ const talent='[data-watch-talent]', tile=n=>'[data-watch-tile="'+n+'"]';
+ const at=()=>p.locator('[data-watch-cell][data-here=true]').getAttribute('data-watch-cell');
+ const next=()=>p.locator('[data-watch-cell][data-lit=true]').getAttribute('data-watch-cell');
+ const cue=p.locator('.watch-status');
+ await touch(p,talent);
+ assert.match(await p.locator(talent).textContent(),/Guardar cobertura/);
+ assert.equal(await at(),'6');assert.equal(await next(),'4');
+ await aboveFold(p,talent);
+ if(process.env.QA_OUT)await p.screenshot({path:path.join(process.env.QA_OUT,'watch-cover-primed.png')});
+ if(mode==='cover'){
+  await touch(p,talent);
+  assert.match(await p.locator(talent).textContent(),/Cubrir el paso/);
+  assert.equal(await at(),'6');assert.equal(await next(),'4');
+  assert.match(await cue.textContent(),/guarda la cobertura/);
+ }
+ await touch(p,tile(7));await touch(p,tile(4));
+ assert.equal(await at(),'4');assert.equal(await next(),'1');
+ if(mode==='loss'){
+   assert.ok(await p.locator(talent).isDisabled());
+   await touch(p,tile(1));assert.match(await cue.textContent(),/Te vieron/);
+   await aboveFold(p,'[data-go=refuge]');await touch(p,'[data-go=refuge]');
+   await aboveFold(p,'[data-guide=captive]');await touch(p,'[data-guide=captive]');
+   assert.equal(await at(),'6');assert.equal(await next(),'4');
+   await touch(p,talent);await touch(p,tile(1));await touch(p,tile(2));
+   console.log('PASS spent coverage does not rearm; real capture permits a clean change to Lumbre');
+   return 'captive';
+ }
+ await touch(p,talent);
+ await touch(p,tile(1));
+ assert.equal(await at(),'1');assert.match(await cue.textContent(),/cubrió del foco/);
+ assert.ok(await p.locator(talent).isDisabled());
+ if(process.env.QA_OUT)await p.screenshot({path:path.join(process.env.QA_OUT,'watch-cover-saved.png')});
+ await touch(p,tile(2));
+ console.log('PASS a reserved Bruma cover crosses the marked beam without an extra step or reset');
+ return 'mist';
 }
 async function cross(p,history,firstSkiff=false,rescued=true){
   const special={

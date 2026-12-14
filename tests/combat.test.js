@@ -1170,3 +1170,20 @@ test('the same late crane plan fails with the decoy but succeeds using a reserve
   assert.deepEqual(reserve.allies.map(x=>x.hp),[0,6]);
   assert.equal(reserve.relevo,false);
 });
+
+test('Bruma can unprepare coverage before moving, but still only covers one step and never a wait', () => {
+  const H=game.lookout, s=H.start('mist',true), lost=H.start('mist',true), waiting=H.start('mist',true);
+  assert.ok(H.play(s,'talent'));assert.equal(H.can(s,'talent'),true);
+  assert.equal(s.shroud,true);assert.equal(s.spent,false);assert.equal(s.turn,0);assert.equal(H.light(s),4);
+  assert.ok(H.play(s,'talent'));assert.equal(s.shroud,false);assert.equal(s.spent,false);
+  assert.equal(s.turn,0);assert.equal(H.light(s),4);
+  assert.ok(H.play(s,'tile',7));assert.ok(H.play(s,'tile',4));
+  assert.equal(H.light(s),1);assert.ok(H.play(s,'talent'));assert.ok(H.play(s,'tile',1));
+  assert.equal(s.caught,false);assert.match(s.cue,/cubrió/);
+  assert.equal(s.shroud,false);assert.equal(s.spent,true);assert.equal(H.can(s,'talent'),false);
+  assert.ok(H.play(s,'tile',2));assert.equal(s.done,true);assert.equal(s.turn,4);
+  assert.ok(H.play(lost,'talent'));assert.ok(H.play(lost,'tile',7));assert.ok(H.play(lost,'tile',4));
+  assert.ok(H.play(lost,'tile',1));assert.equal(lost.caught,true);
+  assert.ok(H.play(waiting,'tile',7));assert.ok(H.play(waiting,'talent'));
+  assert.ok(H.play(waiting,'wait'));assert.equal(waiting.caught,true);
+});

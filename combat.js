@@ -370,8 +370,12 @@
       const rings=kind==='talent'&&noisyCut(s);
       s.cue='';
       if(kind==='talent'){
+        if(s.guide==='mist'){
+          s.shroud=!s.shroud;
+          s.cue=s.shroud?'Bruma cubre el siguiente paso.':'Bruma guarda la cobertura.';
+          return true;
+        }
         s.spent=true;
-        if(s.guide==='mist'){s.shroud=true;s.cue='Bruma cubre el siguiente paso.';return true;}
         if(s.guide==='coal'){s.gate=true;s.at=5;s.cue=rings?'El hierro suena al cortar.':'Ascua abre la reja.';}
         else {s.at=0;s.cue='Lumbre te guía por el desagüe.';}
       } else if(kind==='tile'){
@@ -383,7 +387,7 @@
         else if(kind==='wait'&&s.tarp){s.tarp=false;s.cue='Te cubres con la lona.';}
         else s.caught=true;
       }
-      if(kind==='tile')s.shroud=false;
+      if(kind==='tile'){if(covered)s.spent=true;s.shroud=false;}
       s.turn++;
       s.archiveSweep=rings;
       s.done=!s.caught&&s.at===2;
