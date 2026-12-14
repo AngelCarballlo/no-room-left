@@ -43,7 +43,7 @@
     mend:{name:'Restituir', help:'+14 PV a un aliado', target:true, ally:true, cost:2, kind:'heal', power:14},
     ward:{name:'Dar cobertura', help:'Protege a los dos', cost:2, kind:'ward'}
   };
-  const shared=id=>id==='winch'||id==='escort'||['tactic','claim'].includes(skills[id]?.kind);
+  const shared=id=>id==='winch'||id==='escort'||['tactic','claim','rescue'].includes(skills[id]?.kind);
   function unit(id,focus=0) { const {hp} = units[id]; return {id,hp,max:hp,focus,state:'up'}; }
   function start(route,wired=false) {
     if(!['drain','signal'].includes(route)) throw Error('Ruta desconocida');

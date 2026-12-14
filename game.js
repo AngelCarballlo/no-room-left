@@ -630,7 +630,7 @@
     return '<div class="skills" aria-label="Acciones de '+names(u)+'">'+G.actions(game,actor).filter(id=>id!=='dress'&&id!=='interpose'&&id!=='brace-cart').map(id=>{
       const k=G.skills[id], possible=k.target?Array.from({length:2},(_,i)=>G.can(game,actor,id,i)).some(Boolean):G.can(game,actor,id);
       const chosen=plan[actor]?.id===id||id==='ward'&&plan[actor]?.id==='brace-cart'||id==='guard'&&['dress','interpose'].includes(plan[actor]?.id), reserved=G.shared(id)&&G.shared(plan[1-actor]?.id)||id==='sync-winch'&&!G.plainWinch(plan[1-actor]);
-      const help=id==='echo'&&G.rockEchoWindow(game)&&!game.used?'Desvía el golpe a la roca':id==='unhook'&&chainPlan==='loose'?'No en este turno':id==='unhook'&&game.grounded?'Cierre a tierra':id==='winch'&&game.relevo?'Lumbre puede relevarte':id==='guard'&&G.can(game,actor,'dress')?'Normal o con vendaje':
+      const help=id==='unhook'&&plan[1-actor]?.id==='unhook'?'Ya libera '+names(game.allies[1-actor]):id==='echo'&&G.rockEchoWindow(game)&&!game.used?'Desvía el golpe a la roca':id==='unhook'&&chainPlan==='loose'?'No en este turno':id==='unhook'&&game.grounded?'Cierre a tierra':id==='winch'&&game.relevo?'Lumbre puede relevarte':id==='guard'&&G.can(game,actor,'dress')?'Normal o con vendaje':
         id==='guard'&&G.can(game,actor,'interpose')?'A ti o por Bruma':id==='ward'&&G.bankCoverWindow(game)?'Abre el paso bajo':id==='ward'&&G.can(game,actor,'brace-cart',actor)?'Ahora o parapeto T3':k.help;
       return '<button data-skill="'+id+'" '+(!possible||showing||reserved?'disabled':'')+' aria-pressed="'+chosen+'"><span aria-hidden="true">'+icons[k.kind]+'</span><b>'+k.name+'</b>'+
         (k.cost?'<em class="cost" aria-label="'+k.cost+' pulsos">'+k.cost+'◇</em>':'')+'<small>'+help+'</small></button>';

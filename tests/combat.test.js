@@ -1305,3 +1305,16 @@ test('a saved Eco catches solo Quebranto at the rock only on his Costado angle',
   const loses=G.forecast(receiverFalls,[o('echo',0),o('anchor',1)]).threats[0];
   assert.equal(loses.rock,undefined);assert.equal(loses.echoLost,1);
 });
+
+test('one rescuer holds the release order; either partner can still coordinate a different protection',()=>{
+  const G=game, o=(id,target)=>({id,target}), s=G.start('drain');
+  assert.ok(G.play(s,[o('cut',1),o('anchor',0)]));
+  const clone=structuredClone(s);
+  assert.equal(G.play(s,[o('unhook',1),o('unhook',1)]),false);
+  assert.deepEqual(s,clone);
+  assert.ok(G.play(s,[o('unhook',1),o('ward')]));
+  assert.ok(G.play(clone,[o('interpose'),o('unhook',1)]));
+  assert.equal(s.foes[1].state,'freed');assert.equal(clone.foes[1].state,'freed');
+  assert.deepEqual(s.allies.map(x=>[x.hp,x.focus]),[[18,3],[27,1]]);
+  assert.deepEqual(clone.allies.map(x=>[x.hp,x.focus]),[[11,3],[34,2]]);
+});

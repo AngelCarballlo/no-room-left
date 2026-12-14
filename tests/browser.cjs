@@ -2610,6 +2610,29 @@ async function chainFromFirstOrders(p,route){
  await order(p,'unhook',1);
  assert.match(await p.locator('[data-chain-role]').textContent(),/Bruma.*libera antes/);
  assert.match(await p.locator('[data-forecast="captive"]').textContent(),/evita el ataque/);
+ if(!cabin){
+   assert.ok(await p.locator('[data-skill="unhook"]').isDisabled(),'A second release is not a useful order.');
+   assert.match(await p.locator('[data-skill="unhook"]').textContent(),/Ya libera Bruma/);
+   if(process.env.QA_OPENING_RELEASE==='ascua'){
+     await touch(p,'[data-actor="1"]');await order(p,'ward');
+     await touch(p,'[data-actor="0"]');await order(p,'unhook',1);
+     assert.match(await cue.textContent(),/Ascua.*libera antes/);
+     await touch(p,'[data-actor="1"]');
+     assert.ok(await p.locator('[data-skill="unhook"]').isDisabled());
+     assert.match(await p.locator('[data-skill="unhook"]').textContent(),/Ya libera Ascua/);
+   }else if(process.env.QA_OPENING_RELEASE==='bruma'){
+     await action(p,'guard');await touch(p,'[data-cover="interpose"]');
+     assert.match(await p.locator('[data-forecast="watch"]').textContent(),/Ascua intercepta.*−7/);
+   }
+   if(process.env.QA_OPENING_RELEASE){
+     await aboveFold(p,'[data-commit]');await commit(p);
+     assert.equal(await p.locator('[data-unit="captive"].freed').count(),1);
+     const hp=id=>p.locator('[data-unit="'+id+'"] .meter').getAttribute('value');
+     assert.deepEqual([await hp('coal'),await hp('mist')],process.env.QA_OPENING_RELEASE==='ascua'?['18','27']:['11','34']);
+     console.log('PASS distinct protected release order',process.env.QA_OPENING_RELEASE);
+     return;
+   }
+ }
  if(process.env.QA_OUT)await p.screenshot({path:path.join(process.env.QA_OUT,'chain-release-'+route+'.png')});
  await order(p,'cut',0);
  await commit(p);
