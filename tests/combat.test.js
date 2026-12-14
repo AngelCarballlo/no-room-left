@@ -1114,3 +1114,38 @@ test('Bruma can open the low Embarcadero in Remolino only with two living allies
   const captive=B('low','captive');captive.turn=3;
   assert.equal(game.bankCoverWindow(captive),false);
 });
+
+test('wiring Desagüe funds first-turn coverage but concentrates the same Arc on Bruma', () => {
+  const B=game.start, o=(id,target)=>({id,target});
+  const plain=B('drain'), wired=B('drain',true), defended=B('drain',true);
+  assert.deepEqual(B('signal',true),B('signal'));
+  assert.equal(plain.allies[1].focus,1);
+  assert.equal(wired.allies[1].focus,2);
+  assert.equal(game.can(plain,1,'ward'),false);
+  assert.equal(game.can(wired,1,'ward'),true);
+  assert.deepEqual(intentions(plain)[0],{foe:0,title:'Arco de choque',power:10,targets:[0,1]});
+  assert.deepEqual(intentions(wired)[0],{foe:0,title:'Arco al cable',power:20,targets:[1]});
+  assert.deepEqual(intentions(wired)[1],intentions(plain)[1]);
+  const offense=[o('cut',1),o('anchor',0)], cover=[o('cut',1),o('ward')];
+  for(const [s,p,hp,watch,pulse] of [
+    [plain,offense,[18,34],37,2],[wired,offense,[28,24],37,3],[defended,cover,[32,35],48,1]
+  ]){
+    const future=game.forecast(s,p);
+    assert.ok(play(s,p));
+    assert.deepEqual(s.allies.map(x=>x.hp),hp);
+    assert.equal(s.foes[0].hp,watch); assert.equal(s.allies[1].focus,pulse);
+    assert.equal(future.chain,'loose');
+    assert.equal(game.chainState(s),'loose');
+    assert.equal(intentions(s)[0].title,'Vía de impacto','No continuing cable charge.');
+  }
+  assert.equal(game.can(defended,1,'mend',0),false);
+  const rescue=[o('unhook',1),o('anchor',0)], finish=[o('cut',0),o('anchor',0)];
+  for(const s of [plain,wired,defended]){
+    assert.ok(play(s,rescue)); assert.ok(play(s,finish));
+    if(s===defended)assert.ok(play(s,finish));
+    assert.equal(result(s),'rescue');
+    assert.equal(s.foes[1].hp,12);
+  }
+  assert.equal(game.startPractice().allies[1].focus,2);
+  assert.equal(intentions(game.startPractice())[0].title,'Arco de choque');
+});

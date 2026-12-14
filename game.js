@@ -3,7 +3,7 @@
   const G=globalThis.Marea;
   const host=document.getElementById('game'), audio=document.getElementById('audio');
   let phase='intro', selectedRoute='', game=null, plan=[], actor=0, pending='', showing=false, feedbackTimer=0,
-      sound=false, ctx=null, seenClue=false, lastEvents=[], departure=null, withdrawConfirm=false;
+      sound=false, ctx=null, seenClue=false, lastEvents=[], departure=null, withdrawConfirm=false, drainPower=false;
   const names=x=>G.units[x.id].name, alive=x=>G.up(x);
   const reduce=matchMedia('(prefers-reduced-motion: reduce)');
   const icons={attack:'✷',follow:'⌁',guard:'◇',ward:'◇',heal:'＋',ground:'⌁',rescue:'↔',winch:'↻',escort:'↗',tactic:'⌁',claim:'⌑'};
@@ -78,8 +78,9 @@
       host.innerHTML='<section class="story yard"><div class="hero-scene"><span class="plate">ESTACIÓN 07 / VÍA DE CARGA</span>'+svg('captive','hero-captive')+'</div><article>'+
         header('ANDÉN DE CARGA','La reja')+'<p class="lede">Un Vigía cierra el paso. La cadena que arrastra Lumbre va soldada a su armadura.</p>'+
         '<blockquote>'+(seenClue?'«No derribes a Lumbre. Cuando cede la cadena, se abre el cierre».':'«Dos caminos. Los dos llegan al mismo vagón».')+'</blockquote>'+
-        '<button class="quiet" data-clue="1" aria-pressed="'+seenClue+'">▱ '+(seenClue?'Interfono escuchado':'Escuchar interfono')+'</button>'+
-        '<div class="routes"><button data-route="drain"><b>Desagüe</b><small>'+hints.drain+'</small></button><button data-route="signal"><b>Cabina de señales</b><small>'+hints.signal+'</small></button></div></article></section>';
+        '<div class="dispatch'+(seenClue||drainPower?' paired':'')+'"><button class="quiet" data-clue="1" aria-pressed="'+seenClue+'">▱ '+(seenClue?'Interfono escuchado':'Escuchar interfono')+'</button>'+
+        (seenClue||drainPower?'<button class="quiet" data-drain-power aria-pressed="'+drainPower+'"><b>Derivar al desagüe</b><small>Bruma +1 pulso · Arco 20 a Bruma</small></button>':'')+'</div>'+
+        '<div class="routes"><button data-route="drain"><b>Desagüe'+(drainPower?' con corriente':'')+'</b><small>'+hints.drain+'</small></button><button data-route="signal"><b>Cabina de señales</b><small>'+hints.signal+'</small></button></div></article></section>';
     } else if(phase==='pier-end'){
       pierEnd();
     } else if(phase==='refuge'){
@@ -552,7 +553,7 @@
       (chainPlan==='loose'?' aflojaría el cierre tras ejecutar.':' libera antes del ataque.')+'</strong>':'';
     const objective=winch?'<strong class="winch-preview" data-winch-preview="'+(winch.advances?'safe':'risk')+'">'+
       (winch.relevo?'Lumbre sostiene':winch.advances?'Giro viable':'Giro en riesgo')+'<span class="winch-detail">. '+G.units[winch.actor].name+': '+winch.hp+' PV previstos.</span></strong>':'PASARELA';
-    const routeName=selectedRoute==='drain'?'DESAGÜE':'CABINA';
+    const routeName=selectedRoute==='drain'?(game.fedDrain?'DESAGÜE + CABLE':'DESAGÜE'):'CABINA';
     const planned=game.allies.reduce((n,a,i)=>n+(alive(a)&&plan[i]?1:0),0), required=game.allies.filter(alive).length;
     const person=game.allies[actor];
     const outcome=G.result(game), ended=!!outcome, practice=game.practice;
@@ -673,14 +674,14 @@
     redrawFocus(keyboard?firstSkill:'[data-actor="0"]',keyboard);
   }
   function startStation(route,keyboard,practice=false){
-    withdrawConfirm=false; selectedRoute=route; game=practice?G.startPractice():G.start(route); phase='battle'; actor=0; pending=''; plan=[null,null]; lastEvents=[];
+    withdrawConfirm=false; selectedRoute=route; game=practice?G.startPractice():G.start(route,drainPower); phase='battle'; actor=0; pending=''; plan=[null,null]; lastEvents=[];
     note(156,0,'triangle',.38); note(220,.11,'sine',.44); window.scrollTo(0,0); drawKeyboardFocus(firstSkill,keyboard);
   }
   const restartDialog=document.getElementById('restart-dialog'), homeButton=document.getElementById('game-home');
   let restartOpener=null;
   function restartRun(){
     stopFeedback();
-    phase='intro'; selectedRoute=''; game=null; plan=[]; actor=0; pending=''; seenClue=false; departure=null; withdrawConfirm=false;
+    phase='intro'; selectedRoute=''; game=null; plan=[]; actor=0; pending=''; seenClue=false; departure=null; withdrawConfirm=false; drainPower=false;
     redrawFocus('[data-go="yard"]'); window.scrollTo(0,0);
   }
   function requestRestart(opener){
@@ -959,6 +960,9 @@
       if(open)host.querySelector('.pier-approaches,[data-go="pier"]').scrollIntoView({block:'nearest'});
     }
     else if(d.clue) { seenClue=!seenClue; note(208); drawKeyboardFocus('[data-clue]',keyboard); }
+    else if(d.drainPower!=null&&phase==='yard'&&(seenClue||drainPower)){
+      drainPower=!drainPower; redrawFocus(seenClue||drainPower?'[data-drain-power]':'[data-clue]',keyboard);
+    }
     else if(d.route) startStation(d.route,keyboard);
     else if(d.actor!=null) { actor=Number(d.actor); pending=''; drawKeyboardFocus('[data-actor="'+actor+'"]',keyboard); }
     else if(d.skill) {

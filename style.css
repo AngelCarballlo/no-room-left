@@ -38,6 +38,10 @@ blockquote{border-left:2px solid #d0a876;color:#d7d4be;margin:.88rem 0 1.15rem;p
 .primary:not(.commit){width:min(100%,290px)}
 .primary:hover:not(:disabled){background:#f9d99d}
 .quiet{background:#1b2b25;border-color:#3c5549;min-height:40px;color:var(--quiet);font-size:13px}
+.dispatch.paired{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.dispatch.paired button{min-height:44px;padding:4px 7px;font-size:.78rem}
+.dispatch.paired small{display:block;color:var(--quiet);font-size:.64rem}
+#game .dispatch [data-drain-power][aria-pressed=true]{border-color:#e3c18d;background:#3d3d28}
 .routes{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
 .routes button{display:flex;flex-direction:column;justify-content:space-between;min-height:86px;padding:.58rem .69rem}
 .routes b{font-size:.88rem;color:#f6e2b9}
@@ -122,6 +126,7 @@ blockquote{border-left:2px solid #d0a876;color:#d7d4be;margin:.88rem 0 1.15rem;p
   .yard .lede{margin:.65rem 0}
   .yard blockquote{margin:.55rem 0 .65rem}
   .yard [data-clue]{min-height:44px}
+  .yard .dispatch.paired+.routes{margin-top:5px}
   .encounter{padding:1px 1px 7px}
   .encounter h1{font-size:34px}
   .arena{height:185px}

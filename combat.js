@@ -43,12 +43,13 @@
   };
   const shared=id=>id==='winch'||id==='escort'||['tactic','claim'].includes(skills[id]?.kind);
   function unit(id,focus=0) { const {hp} = units[id]; return {id,hp,max:hp,focus,state:'up'}; }
-  function start(route) {
+  function start(route,wired=false) {
     if(!['drain','signal'].includes(route)) throw Error('Ruta desconocida');
-    const allies=[unit('coal',2),unit('mist',route==='signal'?3:1)];
+    const fedDrain=route==='drain'&&wired;
+    const allies=[unit('coal',2),unit('mist',route==='signal'?3:fedDrain?2:1)];
     const foes=[unit('watch'),unit('captive')];
     if(route==='drain') foes[1].hp=27;
-    return {route, allies, foes, turn:1, log:[], events:[]};
+    return {route,...(fedDrain?{fedDrain}:{}),allies,foes,turn:1,log:[],events:[]};
   }
   function startPractice(){
     const s=start('drain');
@@ -133,7 +134,8 @@
     const cycle=s.stage==='sorting'?sortingPatterns:s.stage==='pier'?pierPatterns:s.stage==='shore'?shorePatterns:s.stage==='bank'?bankPatterns:patterns, row=cycle[(s.turn-1)%cycle.length];
     return s.foes.flatMap((f,i)=>{
       if(!up(f)) return [];
-      const planned=row[i], crossed=s.stage==='sorting'&&s.approach==='bajo'&&planned.targets.length===1;
+      const planned=s.fedDrain&&s.turn===1&&i===0?{title:'Arco al cable',power:20,targets:[1]}:row[i];
+      const crossed=s.stage==='sorting'&&s.approach==='bajo'&&planned.targets.length===1;
       const targets=(crossed?[1-planned.targets[0]]:planned.targets).filter(j=>up(s.allies[j]));
       if(!targets.length) { const alive=s.allies.findIndex(up); if(alive>=0) targets.push(alive); }
       const flank=s.stage==='bank'&&s.turn===1&&i===(s.route==='low'?0:1);

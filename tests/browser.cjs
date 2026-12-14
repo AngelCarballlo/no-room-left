@@ -1577,6 +1577,64 @@ async function plannedTargets(p){
   assert.equal(await p.locator('[data-go="ending"]').count(),1);
   console.log('PASS same drafted skills expose opposing targets, cancel restores, and corrected plan rescues Lumbre.');
 }
+async function drainWiring(p,mode){
+ const prep='[data-drain-power]', back='[data-go="yard-return"]';
+ const hp=id=>p.locator('[data-unit="'+id+'"] .meter').getAttribute('value');
+ const arc=p.locator('[data-forecast="watch"]'), chain=p.locator('[data-chain-state]');
+ const routed=x=>'[data-route="'+x+'"]';
+ await touch(p,'[data-go="yard"]');assert.equal(await p.locator(prep).count(),0);
+ await touch(p,'[data-clue]');
+ assert.match(await p.locator(prep).textContent(),/Bruma.*Arco.*20/s);
+ for(const id of [prep,routed('drain'),routed('signal')])await aboveFold(p,id);
+ if(mode!=='plain'){
+  await touch(p,prep);
+  assert.equal(await p.locator(prep).getAttribute('aria-pressed'),'true');
+  await touch(p,prep);
+  assert.equal(await p.locator(prep).getAttribute('aria-pressed'),'false');
+  await touch(p,prep);
+  for(const id of [prep,routed('drain'),routed('signal')])await aboveFold(p,id);
+  if(mode==='cover'){
+   await touch(p,routed('signal'));
+   assert.match(await arc.textContent(),/Arco de choque.*10/s);
+   assert.match(await p.locator('[data-actor="1"] small').textContent(),/3 pulsos/);
+   await aboveFold(p,back);await touch(p,back);
+   assert.equal(await p.locator(prep).getAttribute('aria-pressed'),'true');
+  }
+  if(process.env.QA_OUT)await p.screenshot({path:path.join(process.env.QA_OUT,'drain-cable-prep.png')});
+ }
+ await touch(p,routed('drain'));
+ if(mode!=='plain'){
+  assert.match(await arc.textContent(),/Arco al cable.*Bruma.*−20/s);
+  await touch(p,back);
+  assert.equal(await p.locator(routed('drain')).evaluate(el=>el===document.activeElement),true);
+  assert.equal(await p.locator(prep).getAttribute('aria-pressed'),'true');
+  await touch(p,routed('drain'));
+ }
+ assert.match(await p.locator('[data-actor="1"] small').textContent(),mode==='plain'?/1 pulso$/:/2 pulsos$/);
+ await order(p,'cut',1);
+ const ward=p.locator('[data-skill="ward"]');
+ assert.equal(await ward.isEnabled(),mode!=='plain');
+ if(mode==='cover'){
+   await order(p,'ward');
+   assert.match(await arc.textContent(),/Arco al cable.*Bruma.*−9/s);
+ }else await order(p,'anchor',0);
+ await aboveFold(p,'[data-commit]');
+ if(process.env.QA_OUT)await p.screenshot({path:path.join(process.env.QA_OUT,'drain-cable-plan.png')});
+ await commit(p);
+ assert.equal(await p.locator(back).count(),0);
+ assert.equal(await chain.getAttribute('data-chain-state'),'loose');
+ assert.match(await arc.textContent(),/Vía de impacto/);
+ assert.deepEqual([await hp('coal'),await hp('mist'),await hp('watch')],
+   mode==='plain'?['18','34','37']:mode==='attack'?['28','24','37']:['32','35','48']);
+ await order(p,'unhook',1);
+ assert.equal(await p.locator('[data-skill="mend"]').isEnabled(),mode!=='cover');
+ await order(p,'anchor',0);await commit(p);
+ assert.equal(await chain.getAttribute('data-chain-state'),'freed');
+ await order(p,'cut',0);await order(p,'anchor',0);await commit(p);
+ if(mode==='cover'){await order(p,'cut',0);await order(p,'anchor',0);await commit(p);}
+ assert.equal(await p.locator('[data-go="ending"]').count(),1);
+ console.log('PASS real Desagüe preparation',mode,'and actual rescue');
+}
 async function stationWithdrawal(p,leave){
  const withdraw='[data-station-withdraw]', cancel='[data-station-withdraw-cancel]', yes='[data-station-withdraw-confirm]';
  const back=p.locator(cancel), chain=p.locator('[data-chain-state]'), hp=id=>p.locator('[data-unit="'+id+'"] .meter').getAttribute('value');
@@ -2155,6 +2213,7 @@ async function chainFromFirstOrders(p,route){
     await cabinPage.reload(); await stationRematch(cabinPage,'drain',true);
     await cabinPage.reload(); await freightRotate(cabinPage,true,true);
     await cabinPage.reload(); await plannedTargets(cabinPage);
+    await cabinPage.reload(); await drainWiring(cabinPage,'cover');
     await cabinPage.reload(); await stationWithdrawal(cabinPage,false);
     await cabinPage.reload(); await stationInterpose(cabinPage);
     await cabinPage.reload(); await rescueGrounded(cabinPage);
