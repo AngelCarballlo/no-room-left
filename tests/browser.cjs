@@ -150,10 +150,25 @@ async function spool(p,reply,rescued,choice=reply&&process.env.QA_PRIVATE_RADIO!
   assert.equal(await p.locator('[data-tape-choice]').count(),0,'The transcript choice cannot be silently changed later.');
   assert.equal(await p.locator('[data-tape-transcript]').count(),0);
   if(choice==='keep'){
-    assert.equal(await p.locator('[data-tape-replay]').count(),1);
-    assert.equal(await p.locator('[data-tape-replay]').evaluate(el=>el===document.activeElement),true);
-    await touch(p,'[data-tape-replay]');
-    assert.equal(await p.locator('[data-tape-replay]').evaluate(el=>el===document.activeElement),true);
+    const rewind=p.locator('[data-tape-replay]'), panel=p.locator('#private-transcript');
+    assert.equal(await rewind.count(),1);
+    assert.equal(await rewind.getAttribute('aria-controls'),'private-transcript');
+    assert.equal(await rewind.evaluate(el=>el===document.activeElement),true);
+    assert.ok(!await panel.isVisible());
+    if(process.env.QA_TAPE_LANDSCAPE)await p.setViewportSize({width:568,height:270});
+    await rewind.tap();
+    assert.equal(await rewind.evaluate(el=>el===document.activeElement),true);
+    assert.equal(await rewind.getAttribute('aria-expanded'),'true');
+    assert.ok(await panel.isVisible());
+    assert.ok(await panel.evaluate(el=>el.previousElementSibling.matches('[data-tape-replay]')&&el.nextElementSibling.matches('[data-go="registry"]')),'Reading order is disclosure, transcript, then progression.');
+    const bounds=()=>panel.evaluate(el=>({top:el.getBoundingClientRect().top,bottom:el.getBoundingClientRect().bottom,viewport:innerHeight}));
+    const b=await bounds();assert.ok(b.top>=0&&b.bottom<=b.viewport,'The opened transcript can be read in the current viewport.');
+    if(process.env.QA_TAPE_LANDSCAPE){
+      await p.keyboard.press('Enter');assert.equal(await rewind.getAttribute('aria-expanded'),'false');
+      assert.ok(await rewind.evaluate(el=>el===document.activeElement));
+      await rewind.tap();
+      await p.setViewportSize({width:320,height:568});
+    }
     assert.match(await p.locator('[data-tape-transcript]').textContent(),/Abrí la reja/);
     assert.equal(await report.getAttribute('data-spool-report'),'keep');
     assert.doesNotMatch(await report.textContent(),/Iria/);

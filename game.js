@@ -282,7 +282,7 @@
     const {played,choice,replay}=departure.tape;
     const rescued=departure.outcome==='rescue', witness=rescued?'captive':game.allies.find(alive).id;
     const channel=game.route==='east'?'Relevo de Rompiente Este':'Barca del refugio';
-    const sent=choice==='publish', showingTape=(played&&!choice)||replay;
+    const sent=choice==='publish', showingTape=played&&!choice;
     const transcript='<blockquote data-tape-transcript><b>Iria · tu hermana</b><p>«Dos golpes, como en la cocina para no despertar a mamá. Se lo enseñé a Lumbre. Abrí la reja del refugio sin permiso. Dejé el registro en el bolsillo de tu abrigo azul.»</p></blockquote>';
     host.innerHTML='<section class="story shore-entry spool-coda"><div class="hero-scene spool-scene">'+
       '<div class="spool-case" data-spool-custody="'+(sent?'sent':'held')+'">'+
@@ -297,7 +297,8 @@
           '<button data-tape-choice="keep"><b>Guardar la voz</b><small>Solo el aviso sin firma. Conservas la cinta.</small></button></div>':
         choice?'<div class="spool-report" data-spool-report="'+choice+'"><b>'+channel+' · Aviso recibido</b>'+
           '<p>'+(sent?'Iria: «Abrí la reja del refugio sin permiso». ':'Sin firma. ')+'Registro en el bolsillo del abrigo azul.</p></div>'+
-          '<div class="tape-next">'+(sent?'':'<button class="quiet spool-replay" data-tape-replay="1" aria-expanded="'+replay+'">'+(replay?'Cerrar transcripción':'Rebobinar mi cinta')+'</button>')+
+          '<div class="tape-next">'+(sent?'':'<button class="quiet spool-replay" data-tape-replay="1" aria-controls="private-transcript" aria-expanded="'+replay+'">'+(replay?'Cerrar transcripción':'Rebobinar mi cinta')+'</button>'+
+            '<div id="private-transcript"'+(replay?'':' hidden')+'>'+(replay?transcript:'')+'</div>')+
           '<button class="primary" data-go="registry">Ir al armario <span>→</span></button></div>':
         '<button class="primary" data-tape-play="1">Reproducir carrete <span>▷</span></button>')+
       chapterReturn+'</article></section>';
@@ -988,7 +989,8 @@
     else if(d.tapeReplay&&phase==='shore-end'&&departure.tape?.choice==='keep'){
       departure.tape.replay=!departure.tape.replay;
       if(departure.tape.replay){note(168,0,'triangle',.09); note(154,.2,'triangle',.24);}
-      redrawFocus('[data-tape-replay]',keyboard);
+      redrawFocus('[data-tape-replay]',true);
+      if(departure.tape.replay)host.querySelector('#private-transcript').scrollIntoView({block:'nearest'});
     }
     else if(d.go==='freight'&&departure?.done&&departure.route==='train'){
       Object.assign(departure,{knockCount:0,knockMiss:false,knockClue:false});
