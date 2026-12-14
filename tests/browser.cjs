@@ -274,13 +274,49 @@ async function spool(p,reply,rescued,choice=reply&&process.env.QA_PRIVATE_RADIO!
     for(const id of ['mist','captive']) await aboveFold(p,'[data-bank-partner="'+id+'"]');
     if(process.env.QA_OUT) await p.screenshot({path:path.join(process.env.QA_OUT,'bank-team-choice-320.png')});
   }
-  await aboveFold(p,entry); await touch(p,entry);
+  await aboveFold(p,entry);
+  const crossed=await p.locator('[data-lock-result]').getAttribute('data-lock-result');
+  const preservedWater=await level.textContent();
+  await touch(p,entry);
   assert.match(await p.locator('h1').textContent(),/Ribera/);
   assert.equal(await p.locator('[data-unit="captive"].near-right').count(),useLumbre?1:0);
   assert.equal(await p.locator('[data-unit="mist"].near-right').count(),useLumbre?0:1);
   const side=highEntry?1:0, guard=highEntry?'sonda':'cimbra', other=highEntry?'cimbra':'sonda';
   for(const id of [guard,other]) assert.ok(await p.locator('[data-unit="'+id+'"] img').evaluate(async img=>{await img.decode();return img.naturalWidth>0;}));
   assert.match(await p.locator('[data-forecast="'+guard+'"]').textContent(),highEntry?/−6/:/−8/);
+  if(!rescued)assert.equal(await p.locator('[data-go="bank-party"]').count(),0);
+  if(process.env.QA_BANK_PREVIEW&&rescued){
+    const back='[data-go="bank-party"]', alt='[data-bank-partner="'+(useLumbre?'mist':'captive')+'"]';
+    await order(p,'cut',side);
+    await touch(p,'[data-skill="'+(useLumbre?'charge':'anchor')+'"]');
+    assert.equal(await p.locator('[data-target]').count(),2);
+    assert.ok(await p.locator('[data-commit]').isDisabled());
+    await aboveFold(p,back);
+    if(process.env.QA_OUT)await p.screenshot({path:path.join(process.env.QA_OUT,'bank-before-reconsider.png')});
+    await touch(p,back);
+    assert.equal(await p.locator('[data-lock-result]').getAttribute('data-lock-result'),crossed);
+    assert.equal(await level.textContent(),preservedWater);
+    assert.equal(await p.locator('[data-lock-action]').count(),0);
+    assert.equal(await p.locator('[data-bank-partner]').count(),2);
+    assert.equal(await p.locator(alt).evaluate(el=>el===document.activeElement),true);
+    for(const id of ['mist','captive'])await aboveFold(p,'[data-bank-partner="'+id+'"]');
+    if(process.env.QA_OUT)await p.screenshot({path:path.join(process.env.QA_OUT,'bank-companion-return.png')});
+    await touch(p,alt);
+    useLumbre=!useLumbre;
+    assert.equal(await p.locator('[data-actor="1"] b').textContent(),useLumbre?'Lumbre':'Bruma');
+    assert.equal(await p.locator('[data-unit="coal"] .meter').getAttribute('value'),'36');
+    assert.equal(await p.locator('[data-unit="'+(useLumbre?'captive':'mist')+'"] .meter').getAttribute('value'),useLumbre?'34':'44');
+    assert.equal(await p.locator('[data-target]').count(),0);
+    assert.equal(await p.locator('[data-turn-review]').count(),0);
+    assert.ok(await p.locator('[data-commit]').isDisabled());
+    assert.match(await p.locator('[data-forecast="'+guard+'"]').textContent(),highEntry?/−6/:/−8/);
+    await order(p,'escort',side);
+    const threat=await p.locator('[data-forecast="sonda"]').textContent();
+    if(choice==='publish')assert.match(threat,/Busca a Iria.*Ascua/);
+    else assert.doesNotMatch(threat,/Busca a Iria/);
+    await touch(p,'[data-actor="0"]');
+    console.log('PASS reconsider companion before T1, same crossing/signature and no draft',useLumbre?'Lumbre':'Bruma');
+  }
 
   if(process.env.QA_BANK_DEFEAT){
     for(let i=0;i<12&&await p.locator('[data-go="bank-end"]').count()===0;i++){
@@ -332,11 +368,14 @@ async function spool(p,reply,rescued,choice=reply&&process.env.QA_PRIVATE_RADIO!
     await commit(p);
     assert.equal(await p.locator('[data-unit="'+guard+'"] .meter').getAttribute('value'),'0');
     assert.equal(await p.locator('[data-unit="'+other+'"] .meter').getAttribute('value'),'15');
+    assert.equal(await p.locator('[data-go="bank-party"]').count(),0);
+
     await order(p,'escort',side);
     await order(p,'charge',1-side);
   }else{
     await order(p,'cut',side); await order(p,'ward'); await commit(p);
     assert.equal(await p.locator('[data-unit="'+guard+'"] .meter').getAttribute('value'),'11');
+    assert.equal(await p.locator('[data-go="bank-party"]').count(),0);
     if(process.env.QA_ESTUARY_KEEP==='1'){
       await touch(p,'[data-skill="guard"]');
       assert.equal(await p.locator('[data-cover="dress"]').count(),1,'Skipping the bandage at the estuary keeps a dressing for Ascua.');

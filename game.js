@@ -512,6 +512,7 @@
     lastEvents=[];
   }
   const beforeFirstTurn=()=>phase==='battle'&&game&&!game.stage&&!game.practice&&game.turn===1;
+  const beforeFirstBankTurn=()=>phase==='battle'&&game?.stage==='bank'&&game.turn===1&&departure.outcome==='rescue';
   function orderLabel(order){
     const {id,target}=order, k=G.skills[id];
     if(id==='winch'&&target===1)return 'Giro con Lumbre';
@@ -531,7 +532,7 @@
       '<button data-station-withdraw>Salir sin Lumbre</button>'+execute)+'</div>';
   }
   function battle(){
-    const scouting=beforeFirstTurn();
+    const scouting=beforeFirstTurn(), bankScouting=beforeFirstBankTurn();
     const pier=game.stage==='pier', shore=game.stage==='shore', bank=game.stage==='bank', sorting=game.stage==='sorting';
     const dockOrder=game.route==='order', cartStep=Math.min(game.turn-(game.claim==='safe'?1:0),4);
     const visibleOrders=pending?plan.map((step,i)=>i===actor?null:step):plan;
@@ -570,13 +571,14 @@
       '<ol data-review-events>'+game.log.map(line=>'<li>'+line+'</li>').join('')+'</ol></div></details>':'';
     host.innerHTML='<section class="combat'+(sorting?' sorting-combat':pier?' pier-combat':shore?' shore-combat':bank?' bank-combat':' station-combat')+'"'+
       (practice?' data-practice-result="'+(outcome||'')+'"':'')+'><header class="encounter"><div><p class="eyebrow">'+
-      (practice?'ENSAYO / 1 TURNO':sorting?(game.approach?'VÍA 06 / '+(fromBajo?'BAJO':'GRÚA'):'CAPÍTULO 03 / VÍA 06'):pier?'TURNO '+turn+' / '+objective:shore?'CAPÍTULO 02 / COSTA':bank?'CAPÍTULO 02 / RETIRADA':
+      (practice?'ENSAYO / 1 TURNO':sorting?(game.approach?'VÍA 06 / '+(fromBajo?'BAJO':'GRÚA'):'CAPÍTULO 03 / VÍA 06'):pier?'TURNO '+turn+' / '+objective:shore?'CAPÍTULO 02 / COSTA':bank?(bankScouting?'RETIRADA / TURNO '+turn:'CAPÍTULO 02 / RETIRADA'):
         scouting?routeName+' / TURNO '+turn:'EST. 07 / '+routeName)+'</p><h1>'+(practice?'Rescate':sorting?'Apartadero 06':pier?'Muelle 04':shore?(game.route==='east'?'Rompiente Este':'Costa baja'):bank?'Ribera':'Vía de carga')+'</h1></div>'+
       (pier?'<span class="turn crane" data-grua aria-label="Progreso de la grúa">Grúa <b>'+game.progress+' / '+G.craneGoal+'</b></span>':
         sorting?'<span class="sorting-step" data-sorting-step="'+cartStep+'"><b>'+['Entrada','Sello','Bifurcación','Salida'][cartStep-1]+'</b>'+
           '<small data-sorting-deadline>'+(dockOrder?'Cotejar en Sello':'Trabar en Bifurcación')+'</small></span>':
         practice?'<button class="quiet to-gate" data-go="practice-exit" aria-label="Salir del ensayo">Salir</button>':
         scouting?'<button class="quiet to-gate" data-go="yard-return" aria-label="Volver a la reja">← La reja</button>':
+        bankScouting?'<button class="quiet to-gate" data-go="bank-party" aria-label="Cambiar compañero antes de ejecutar el turno">← Compañero</button>':
         '<span class="turn">Turno <b>'+turn+'</b></span>')+'</header>'+
       '<div class="arena" aria-label="'+(pier?'Muelle con dos compañeros y dos rivales':shore?'Costa con dos compañeros y dos rivales':bank?'Ribera con dos salidas':'Andén con dos compañeros y dos rivales')+'">'+
         (sorting&&cartStep<4?'<svg class="sorting-cart" data-cart-step="'+cartStep+'" viewBox="0 0 42 21" aria-hidden="true"><path d="M3 3h36l-4 12H7zM0 16h42"/><circle cx="11" cy="17" r="3"/><circle cx="31" cy="17" r="3"/></svg>':'')+
@@ -894,8 +896,9 @@
         d.lockAction==='raise'?'[data-lock-action="cross-low"]':d.lockAction==='bridge'?'[data-lock-action="cross-high"]':
         d.lockAction==='release-float'?'[data-lock-action="board-float"]':d.lockAction==='board-float'?'[data-lock-action="tie-float"]':'[data-lock-action]',keyboard);
     }
-    else if(d.go==='bank-party'&&phase==='bank-end'&&game.stage==='bank'&&G.result(game)==='defeat'&&departure.outcome==='rescue'){
-      phase='lock';
+    else if(d.go==='bank-party'&&departure?.outcome==='rescue'&&
+      (beforeFirstBankTurn()||phase==='bank-end'&&game.stage==='bank'&&G.result(game)==='defeat')){
+      phase='lock'; plan=[]; pending='';
       redrawFocus('[data-bank-partner="'+(departure.bankPartner==='mist'?'captive':'mist')+'"]',true,true);
     }
     else if((d.bankPartner||d.go==='bank')&&['low','high','float'].includes(departure?.lock?.result)){
