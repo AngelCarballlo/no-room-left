@@ -439,6 +439,12 @@ async function spool(p,reply,rescued,choice=reply&&process.env.QA_PRIVATE_RADIO!
   assert.equal(await p.locator('[data-go="bank-party"]').count(),0);
   assert.equal(await p.locator('[data-bank-escape]').getAttribute('data-bank-escape'),String(side));
   const ending=p.locator('[data-bank-escape]');
+  const continueStory=p.locator('[data-go="crate"]');
+  assert.equal(await ending.locator('h1').evaluate(el=>el===document.activeElement),true,'After a touch, focus begins with the reunion heading, not Reset.');
+  await p.keyboard.press('Tab');
+  assert.equal(await continueStory.evaluate(el=>el===document.activeElement),true,'The first Tab offers the optional next chapter.');
+  await p.keyboard.press('Tab');
+  assert.equal(await p.locator('[data-go="restart"]').evaluate(el=>el===document.activeElement),true);
   assert.match(await ending.textContent(),/Iria.*dos golpes.*Lumbre.*caja/s);
   const scene=p.locator('[data-final-reunion]');
   assert.equal(await scene.getAttribute('data-final-reunion'),rescued?'rescued':'empty');
@@ -504,7 +510,14 @@ async function bankCoveredApproach(p,miss){
 async function chapter3(p,rescued,choice,side){
  const go='[data-go="crate"]', act=k=>'[data-crate-action="'+k+'"]';
  assert.equal(await p.locator(go).count(),1,'Cap.2 can end here or open the second crate scene.');
- await aboveFold(p,go); await touch(p,go);
+ await aboveFold(p,go);
+ if(process.env.QA_REUNION_ENTER){
+   await p.keyboard.press('Shift+Tab');
+   assert.equal(await p.locator(go).evaluate(el=>el===document.activeElement),true);
+   await p.keyboard.press('Enter');
+   assert.equal(await p.locator('dialog[open]').count(),0);
+   console.log('PASS touch into reunion, then Tab/Enter into the optional chapter rather than restarting.');
+ }else await touch(p,go);
  assert.match(await p.locator('h1').textContent(),/La segunda caja/);
  const space=p.locator('[data-crate-stage]'), stage=()=>space.getAttribute('data-crate-stage');
  assert.equal(await stage(),'current');

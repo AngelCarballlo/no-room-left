@@ -950,7 +950,7 @@
     else if(d.go==='bank-end'&&game?.stage==='bank'&&G.result(game)){
       phase='bank-end';
       const won=G.result(game)==='bank';
-      redrawFocus(won?(keyboard?'[data-bank-escape] h1':'[data-go="restart"]'):'[data-go="bank"]',keyboard,true);
+      redrawFocus(won?'[data-bank-escape] h1':'[data-go="bank"]',keyboard,true);
     }
     else if(d.go==='crate'&&phase==='bank-end'&&G.result(game)==='bank'){
       departure.crate=G.secondCrate.start(game.escaped,departure.outcome==='rescue');
