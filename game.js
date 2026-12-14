@@ -193,7 +193,7 @@
       (ordinaryTrips===1?'El mismo viaje':'Los mismos '+ordinaryTrips+' viajes')+' · en lancha gastas botiquín':
       launchTrips+(launchTrips===1?' viaje':' viajes')+' en lancha · '+ordinaryTrips+' en bote';
     const voyage=(id,craft)=>'<button data-voyage="'+id+'" data-seats="'+craft.seats+'"><b>'+craft.name+'</b><small>'+craft.seats+
-      (id==='cargo'?' plaza · primer viaje':kit&&id==='skiff'?' plazas · guardas botiquín':kit&&id==='special'?' plazas · gastas botiquín':' plazas ↗')+'</small></button>';
+      (id==='cargo'?' plaza · cubre una espera en Patio o a dos en Costa':kit&&id==='skiff'?' plazas · guardas botiquín':kit&&id==='special'?' plazas · gastas botiquín':' plazas ↗')+'</small></button>';
     host.innerHTML='<section class="story crossing"><div class="cross-chart"><div class="cross-map">'+svg('crossing','cross-art')+
       '<span class="cross-count left" data-bank="waiting" aria-label="Personas en el embarcadero">'+(total-safe)+'</span>'+
       '<span class="cross-count right" data-bank="safe" aria-label="Personas a salvo">'+safe+'</span>'+

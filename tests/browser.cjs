@@ -1226,6 +1226,8 @@ async function cross(p,history,firstSkiff=false,rescued=true){
   if(cargo){
     await aboveFold(p,'[data-voyage="cargo"]');
     assert.equal(await p.locator('[data-voyage="cargo"]').getAttribute('data-seats'),'1');
+    assert.match(await p.locator('[data-voyage="cargo"]').textContent(),/1 plaza.*cubre una espera en patio o a dos en costa/i);
+    assert.equal(await shore.textContent(),'0','The tradeoff must be visible before committing cargo.');
     await touch(p,'[data-voyage="cargo"]'); safe=1;
     assert.equal(await shore.textContent(),'1');
     assert.equal(await p.locator('[data-bank="waiting"]').textContent(),String(total-1));
