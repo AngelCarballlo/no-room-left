@@ -507,7 +507,7 @@
         end?'<p class="last-load-close">Iria: «Esta vez no hay que abrir a escondidas».</p>':
         '<div class="last-load-actions">'+prepare+lower+gate+release+'</div>')+chapterReturn+'</article></section>';
   }
-  const battleExit=()=>game.practice?'practice-retry':game.stage==='sorting'?'sorting-end':game.stage==='bank'?'bank-end':game.stage==='pier'?'pier-end':game.stage==='shore'?'shore-end':'ending';
+  const battleExit=()=>game.practice?(G.result(game)==='practice-clear'?'practice-begin':'practice-retry'):game.stage==='sorting'?'sorting-end':game.stage==='bank'?'bank-end':game.stage==='pier'?'pier-end':game.stage==='shore'?'shore-end':'ending';
   function stopFeedback(){
     clearTimeout(feedbackTimer);
     feedbackTimer=0;
@@ -615,7 +615,8 @@
       '<div class="turn-recap-row'+(review?' reviewable':'')+'"><div class="battle-message '+ (game.turn>1?'has-result':'') +'" role="status">'+
       (practiceCue||chainRole||claimText||escapeText||bankCover||echoWarning||rockCue||winchCost||parapetCue||(sorting?(dockOrder?'Buril debe seguir en pie para cotejar.':'El gancho solo alcanza en la bifurcación.'):game.turn===1?(pier?'Baja la pasarela: tres giros, uno por turno.':shore?'Recupera el carrete. Tu táctica se usa una vez.':bank?(game.signed?'Aviso con firma: Sonda busca al escolta.':game.allies[1].id==='captive'?'Bruma cubre a Iria. Abre un paso.':departure.outcome==='rescue'?'Lumbre cubre a Iria. Abre un paso.':'Iria espera abajo. Abre un paso y escolta.'):game.route==='drain'?'La compuerta del desagüe aflojó la cadena.':'Bruma puede descargar la cabina en el cierre.'):game.log.join(' · ')))+'</div>'+review+'</div>'+
       (ended?'<div class="panel finale"><button class="primary" data-go="'+battleExit()+'">'+
-        (practice?'Repetir ensayo <span>↺</span>':'Continuar <span>→</span>')+'</button></div>':
+        (outcome==='practice-clear'?'Empezar partida <span>→</span>':practice?'Repetir ensayo <span>↺</span>':'Continuar <span>→</span>')+'</button>'+
+        (outcome==='practice-clear'?'<button class="quiet chapter-return" data-go="practice-retry">Repetir ensayo</button>':'')+'</div>':
         '<div class="panel orders"><div class="team">'+game.allies.map((u,i)=>
           '<button data-actor="'+i+'" aria-pressed="'+(actor===i)+'" '+(!alive(u)||showing?'disabled':'')+'><span>'+svg(u.id)+'<b>'+names(u)+'</b></span>'+
           '<small>'+(alive(u)?(pending&&i===actor?'Eligiendo…':visibleOrders[i]?orderLabel(visibleOrders[i]):u.focus+' pulso'+(u.focus===1?'':'s')):'Fuera de combate')+'</small></button>'
@@ -701,10 +702,10 @@
   }
   const restartDialog=document.getElementById('restart-dialog'), homeButton=document.getElementById('game-home');
   let restartOpener=null;
-  function restartRun(){
+  function restartRun(scene='intro'){
     stopFeedback();
-    phase='intro'; selectedRoute=''; game=null; plan=[]; actor=0; pending=''; seenClue=false; departure=null; withdrawConfirm=false; drainPower=false;
-    redrawFocus('[data-go="yard"]'); window.scrollTo(0,0);
+    phase=scene; selectedRoute=''; game=null; plan=[]; actor=0; pending=''; seenClue=false; departure=null; withdrawConfirm=false; drainPower=false;
+    redrawFocus(scene==='yard'?'[data-clue]':'[data-go="yard"]',false,true);
   }
   function requestRestart(opener){
     if(restartDialog.open)return;
@@ -764,10 +765,11 @@
     }
     if(d.go==='practice-exit'&&game?.practice){restartRun();return;}
     if(showing){
-      if(phase!=='battle'||d.go!==battleExit()||!G.result(game))return;
+      if(phase!=='battle'||!G.result(game)||(d.go!==battleExit()&&!(game.practice&&d.go==='practice-retry')))return;
       stopFeedback();
     }
     if(d.go==='practice'&&phase==='intro'||d.go==='practice-retry'&&game?.practice&&G.result(game)) startStation('drain',keyboard,true);
+    else if(d.go==='practice-begin'&&game?.practice&&G.result(game)==='practice-clear'){restartRun('yard');note(196);}
     else if(d.go==='yard') { phase='yard'; note(196); drawKeyboardFocus('[data-clue]',keyboard); }
     else if(d.go==='yard-return'&&beforeFirstTurn()){
       const from=selectedRoute;

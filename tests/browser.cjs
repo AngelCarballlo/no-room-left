@@ -1831,11 +1831,15 @@ async function practiceRun(p){
   await aboveFold(p,'[data-commit]');
   await touch(p,'[data-commit]');
   assert.equal(await drill.getAttribute('data-practice-result'),'practice-fail');
+  assert.equal(await p.locator('[data-go="practice-begin"]').count(),0);
   assert.equal(await p.locator('[data-unit="captive"].freed').count(),1,'Releasing Lumbre alone does not win the drill.');
   await aboveFold(p,retry);
   await key(retry);
   assert.equal(await hp.getAttribute('value'),'7');
   assert.equal(await p.locator('[data-skill="cut"]').evaluate(el=>el===document.activeElement),true);
+  await key('[data-skill="unhook"]'); await p.keyboard.press('Escape');
+  assert.equal(await p.locator('[data-skill="unhook"]').evaluate(el=>el===document.activeElement),true);
+  assert.ok(await p.locator('[data-commit]').isDisabled());
   await key('[data-skill="unhook"]'); await key('[data-target="1"]'); await key('[data-skill="ward"]');
   await aboveFold(p,'[data-commit]');
   if(process.env.QA_OUT) await p.screenshot({path:path.join(process.env.QA_OUT,'practice-plan.png')});
@@ -1844,15 +1848,33 @@ async function practiceRun(p){
   assert.equal(await hp.getAttribute('value'),'2');
   assert.equal(await p.locator('[data-go="ending"],[data-destination]').count(),0);
   if(process.env.QA_OUT) await p.screenshot({path:path.join(process.env.QA_OUT,'practice-clear.png')});
-  await touch(p,leave);
+  const begin='[data-go="practice-begin"]';
+  assert.equal(await p.locator(begin).count(),1,'A passed drill offers a real campaign without returning to title.');
+  await aboveFold(p,begin);await aboveFold(p,retry);
+  assert.equal(await p.locator(begin).evaluate(el=>el===document.activeElement),true);
+  if(process.env.QA_PRACTICE_TOUCH){
+    await touch(p,retry);
+    assert.equal(await hp.getAttribute('value'),'7');
+    await order(p,'unhook',1);await order(p,'ward');await touch(p,'[data-commit]');
+    assert.equal(await drill.getAttribute('data-practice-result'),'practice-clear');
+    await aboveFold(p,begin);await touch(p,begin);
+  }else await key(begin);
   assert.equal(await drill.count(),0);
-  await touch(p,'[data-go="yard"]');
+  assert.equal(await p.locator('[data-clue]').evaluate(el=>el===document.activeElement),true);
+  assert.equal(await p.locator('[data-go="yard"]').count(),0);
   assert.equal(await p.locator('[data-clue]').getAttribute('aria-pressed'),'false');
   await touch(p,'[data-route="drain"]');
   assert.equal(await hp.getAttribute('value'),'36');
   assert.equal(await p.locator('[data-chain-state]').getAttribute('data-chain-state'),'taut');
   assert.equal(await p.locator(practice+','+leave).count(),0);
-  console.log('PASS optional one-turn drill: touch failure, keyboard retry/success, and clean campaign.');
+  assert.equal(await p.locator('[data-commit]').isDisabled(),true);
+  assert.match(await p.locator('[data-actor="1"] small').textContent(),/1 pulso/);
+  await order(p,'cut',1);await order(p,'anchor',0);await commit(p);
+  assert.equal(await p.locator('[data-chain-state]').getAttribute('data-chain-state'),'loose');
+  await order(p,'unhook',1);await order(p,'ward');await commit(p);
+  assert.equal(await p.locator('[data-unit="captive"].freed').count(),1);
+  assert.equal(await p.locator('[data-actor]:not([disabled])').count(),2);
+  console.log('PASS the drill transfers the rescue strategy, not its state.');
 }
 async function plannedTargets(p){
   const card=i=>p.locator('[data-actor="'+i+'"] small');
