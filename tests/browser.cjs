@@ -574,6 +574,7 @@ async function exploreHarbor(p,choice,ropeSelected){
   assert.equal(await at(),'canal');assert.equal(await line(),'ready');
   assert.ok(await p.locator(select('pasarela')).isDisabled());
   assert.match(await p.locator(select('bajo')).getAttribute('aria-label'),/Escollera/i);
+  assert.match(await p.locator('[data-harbor-status]').innerText(),/Bajo.*corriente.*Escollera/i);
   if(process.env.QA_SORT_APPROACH){
    const advice=p.locator('[data-harbor-approaches]');
    await aboveFold(p,'[data-harbor-approaches]');
@@ -581,7 +582,10 @@ async function exploreHarbor(p,choice,ropeSelected){
    await aboveFold(p,select('bajo')); await aboveFold(p,select('escollera')); await aboveFold(p,'[data-harbor-line]');
    if(process.env.QA_OUT)await p.screenshot({path:path.join(process.env.QA_OUT,'harbor-approaches.png')});
   }
-  if(ropeSelected){await aboveFold(p,'[data-harbor-line]');await touch(p,'[data-harbor-line]');assert.equal(await line(),'armed');}
+  if(ropeSelected){
+   await aboveFold(p,'[data-harbor-line]');await touch(p,'[data-harbor-line]');assert.equal(await line(),'armed');
+   assert.match(await p.locator('[data-harbor-status]').innerText(),/Bajo.*gastas el cabo/i);
+  }
   await touch(p,select(process.env.QA_SORT_APPROACH==='grua'?'escollera':'bajo'));
   assert.equal(await at(),ropeSelected?'bajo':'escollera');
   assert.equal(await line(),ropeSelected?'spent':'ready');

@@ -448,11 +448,12 @@
     const labels={dique:'Dique 09',pasarela:'Pasarela',taller:'Taller',canal:'Canal 02',bajo:'Bajo',gancho:'Gancho',escollera:'Escollera',grua:'Grúa'};
     const goal=s.source==='kept'?'taller':'gancho';
     const token=s.source==='kept'?'▤':'⌝';
+    const crossing=H.can(s,'move','bajo')?(s.rope==='armed'?'Gastas el cabo.':'La corriente te lleva a Escollera.'):'';
     const inventory=s.found?'<div class="harbor-inventory" data-harbor-inventory><i aria-hidden="true">'+token+'</i><div data-harbor-found="'+s.found+'"><b>'+
       (s.found==='order'?'Orden de carga':'Gancho de la caja')+'</b><p>'+
       (s.found==='order'?'«Vagón 06 · tres cajas sin declarar»':'Dos muescas iguales a las de la anilla de Mimbre.')+'</p></div></div>':'';
     const cells=H.nodes.map(id=>{
-      const here=s.at===id, reach=H.can(s,'move',id), seen=id==='bajo'&&s.rope!=='armed'?' · La corriente te lleva a Escollera':'';
+      const here=s.at===id, reach=H.can(s,'move',id), seen=id==='bajo'&&crossing?' · '+crossing:'';
       return '<button data-harbor-cell="'+id+'" data-here="'+here+'" aria-label="'+labels[id]+(here?' · Estás aquí':'')+seen+'" '+(reach?'':'disabled')+'>'+
         '<b>'+labels[id]+'</b>'+(here?'<i>●</i>':id===goal&&!s.found?'<i data-harbor-cache>'+token+'</i>':id==='bajo'?'<i>'+(s.rope==='armed'?'⌁':'↓')+'</i>':id==='pasarela'&&s.source!=='kept'?'<i>CERRADA</i>':'')+'</button>';
     }).join('');
@@ -462,7 +463,7 @@
       '<div class="harbor-map" role="group" aria-label="Plano de la dársena">'+svg('drag-dock','harbor-drawing')+cells+
         (s.rope==='spent'?'<svg class="harbor-mooring" viewBox="0 0 300 210" aria-hidden="true"><path d="M106 115q34 24 92 42" stroke="#f1ca8a" stroke-width="2.4" fill="none"/></svg>':'')+'</div>'+
       (s.source==='released'&&!s.found?'<p class="harbor-status" data-harbor-approaches><b>Buril en Bifurcación:</b> Bajo con cabo → Ascua · Grúa → Bruma.</p>':'')+
-      (inventory||'<p class="harbor-status" data-harbor-status role="status">'+(s.cue||(s.source==='kept'?'Busca el torno marcado con tu placa.':'Sigue la marca hasta el gancho.'))+'</p>')+
+      (inventory||'<p class="harbor-status" data-harbor-status role="status">'+(s.cue||(crossing?'<b>Bajo</b> · '+crossing:s.source==='kept'?'Busca el torno marcado con tu placa.':'Sigue la marca hasta el gancho.'))+'</p>')+
       (s.rope==='none'?'':'<div class="harbor-line">'+
         '<span class="harbor-token"><i aria-hidden="true">'+(s.rope==='spent'?'×':'⌁')+'</i> '+lineText[s.rope]+'</span>'+
         (H.can(s,'rope')?'<button class="quiet" data-harbor-line="1" aria-pressed="'+(s.rope==='armed')+'">'+
