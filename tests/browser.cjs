@@ -1698,6 +1698,84 @@ async function stationInterpose(p){
   assert.equal(await p.locator('[data-go="ending"]').count(),1);
   console.log('PASS Ascua intercepts Vigía while Bruma genuinely frees Lumbre.');
 }
+async function pierReassign(p,healthy){
+ const pg='[data-go=pier]', lure='[data-go=pier-decoy]', adjust='[data-go=pier-postigo]', retry='[data-go=pier-retry]';
+ const meter=p.locator('[data-grua] b'), lens=p.locator('[data-forecast=lantern]');
+ const hp=id=>p.locator('[data-unit="'+id+'"] .meter').getAttribute('value');
+ const focus=sel=>p.locator(sel).evaluate(el=>el===document.activeElement);
+ if(healthy)await rescueGrounded(p);else await rescue(p);
+ for(const el of ['[data-go=ending]','[data-destination=train]','[data-work=train]','[data-go=freight]','[data-knock=short]','[data-knock=long]'])await touch(p,el);
+ await touch(p,healthy?lure:pg);
+ async function firstTwo(reserve=false){
+  assert.match(await p.locator('.encounter .eyebrow').textContent(),/Turno 01/i);
+  assert.equal(await meter.textContent(),'0 / 3');
+  assert.deepEqual([await hp('coal'),await hp('mist')],['36','44']);
+  assert.ok(await p.locator('[data-commit]').isDisabled());
+  assert.equal(await p.locator('[data-turn-review]').count(),0);
+  if(healthy&&!reserve)assert.match(await lens.textContent(),/Lumbre desvía el haz/);
+  else assert.doesNotMatch(await lens.textContent(),/Lumbre desvía el haz/);
+  await order(p,'winch',reserve?0:undefined);await order(p,'ward');await commit(p);
+  assert.equal(await meter.textContent(),'1 / 3');
+  await order(p,'guard');await order(p,'winch',reserve?0:undefined);await commit(p);
+  assert.equal(await meter.textContent(),'2 / 3');
+ }
+ async function lose(){
+  await firstTwo();
+  await action(p,'winch');assert.equal(await p.locator('[data-target="1"]').count(),0);
+  await order(p,'anchor',0);await commit(p);
+  assert.equal(await hp('coal'),'0');assert.equal(await meter.textContent(),'2 / 3');
+  await order(p,'winch');await commit(p);
+  assert.equal(await hp('mist'),'0');assert.equal(await meter.textContent(),'2 / 3');
+  await touch(p,'[data-go=pier-end]');
+  assert.match(await p.locator('h1').textContent(),/La grúa se atasca/);
+  assert.equal(await focus(retry),true);
+ }
+ await lose();
+ assert.equal(await p.locator(adjust).count(),healthy?1:0);
+ await aboveFold(p,retry);
+ if(!healthy){
+  if(process.env.QA_OUT)await p.screenshot({path:path.join(process.env.QA_OUT,'pier-injured-no-reassign.png')});
+  await touch(p,retry);assert.equal(await meter.textContent(),'0 / 3');
+  await action(p,'winch');assert.equal(await p.locator('[data-target="1"]').count(),0);
+  return;
+ }
+ await aboveFold(p,adjust);await aboveFold(p,'[data-go=restart]');
+ if(process.env.QA_OUT)await p.screenshot({path:path.join(process.env.QA_OUT,'pier-defeat-reassign.png')});
+ await touch(p,retry);
+ // Direct retry still keeps the choice, even after a real wipe.
+ await lose();
+ const landscape=process.env.QA_PIER_LANDSCAPE==='1';
+ if(landscape)await p.setViewportSize({width:568,height:320});
+ await touch(p,adjust);
+ assert.match(await p.locator('h1').textContent(),/Postigo/);
+ assert.equal(await p.locator('.knock-track [data-lit=true]').count(),2);
+ assert.equal(await p.locator('[data-knock]').count(),0);
+ assert.match(await p.locator('[data-cargo]').textContent(),/Muelle 04.*cinta/s);
+ assert.equal(await focus(pg),true);
+ for(const sel of [pg,lure]){
+  const r=await p.locator(sel).boundingBox();
+  assert.ok(r.y>=0&&r.y+r.height<=(landscape?320:568),'Role must be on-screen: '+sel+' '+JSON.stringify(r));
+ }
+ if(process.env.QA_OUT)await p.screenshot({path:path.join(process.env.QA_OUT,'pier-reassign-open.png')});
+ if(landscape){
+  const r=await p.locator(pg).boundingBox();
+  await p.touchscreen.tap(r.x+r.width/2,r.y+r.height/2);
+  await p.setViewportSize({width:320,height:568});
+ }else await touch(p,pg);
+ await firstTwo(true);
+ await order(p,'winch',1);await order(p,'anchor',0);
+ assert.match(await p.locator('[data-winch-preview]').textContent(),/Lumbre sostiene/);
+ await aboveFold(p,'[data-commit]');
+ if(process.env.QA_OUT)await p.screenshot({path:path.join(process.env.QA_OUT,'pier-reassign-win.png')});
+ await commit(p);
+ assert.equal(await hp('coal'),'0');assert.equal(await hp('mist'),'6');
+ assert.equal(await meter.textContent(),'3 / 3');
+ await touch(p,'[data-go=pier-end]');
+ assert.match(await p.locator('h1').textContent(),/Pasarela abajo/);
+ assert.equal(await p.locator(adjust).count(),0);
+ await cross(p,'train',false,true);
+ console.log('PASS actual Muelle defeats at 2/3 with decoy, keep on direct retry, reopen and win with last-turn relief');
+}
 async function pierInterpose(p){
   const guard='[data-cover="guard"]', help='[data-cover="interpose"]', crane=p.locator('[data-grua] b');
   const hp=id=>p.locator('[data-unit="'+id+'"] .meter').getAttribute('value');
@@ -2209,6 +2287,10 @@ async function chainFromFirstOrders(p,route){
     await cabinPage.reload(); await openingPreflight(cabinPage);
     await cabinPage.reload(); await firstKnockdown(cabinPage,false);
     await cabinPage.reload(); await firstKnockdown(cabinPage,true);
+    if(process.env.QA_PIER_REASSIGN){
+      await cabinPage.reload(); await pierReassign(cabinPage,true);
+      await cabinPage.reload(); await pierReassign(cabinPage,false);
+    }
     await cabinPage.reload(); await stationRematch(cabinPage,'signal',false);
     await cabinPage.reload(); await stationRematch(cabinPage,'drain',true);
     await cabinPage.reload(); await freightRotate(cabinPage,true,true);

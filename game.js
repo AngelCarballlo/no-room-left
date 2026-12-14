@@ -22,6 +22,7 @@
   };
   const knocks=['short','long'];
   const freightEntrance='<button class="primary" data-go="freight">Ir al postigo <span>→</span></button>';
+  const revealPierChoices=()=>host.querySelector('.pier-approaches,[data-go="pier"]').scrollIntoView({block:'nearest'});
   const evacEntrance='<button class="primary" data-go="evac">Guiar a los rezagados <span>→</span></button>';
   const exits={
     canal:{name:'Canal',via:'el canal',item:'Botiquín',saved:'Botiquín a salvo',effect:'Ya hay vendas para los rezagados.',
@@ -180,7 +181,8 @@
       'La manivela se te escurre entre los dedos. La pasarela vuelve a subir.';
     host.innerHTML='<section class="story epilogue pier-finale"><div class="hero-scene"><span class="plate">MUELLE 04 / GRÚA 6</span></div><article>'+
       header(escaped?'PASO ABIERTO':'A OSCURAS',title)+'<p class="lede">'+body+'</p>'+
-      (escaped?crossingEntrance:'<button class="primary" data-go="pier-retry">Volver a la grúa <span>↺</span></button>'+chapterReturn)+'</article></section>';
+      (escaped?crossingEntrance:'<button class="primary" data-go="pier-retry">Volver a la grúa <span>↺</span></button>'+
+        (departure.lumbreWell?'<button class="quiet chapter-return" data-go="pier-postigo">Cambiar papel de Lumbre</button>':'')+chapterReturn)+'</article></section>';
   }
   const keepsCanalKit=trip=>trip?.source==='canal'&&!trip.ready;
   function crossing(){
@@ -782,6 +784,10 @@
     else if(d.go==='pier-end'&&game?.stage==='pier'&&G.result(game)){
       phase='pier-end'; redrawFocus(G.result(game)==='escaped'?'[data-go="crossing"]':'[data-go="pier-retry"]',keyboard,true);
     }
+    else if(d.go==='pier-postigo'&&phase==='pier-end'&&departure.lumbreWell&&G.result(game)==='defeat'){
+      phase='freight'; redrawFocus(departure.pierDecoy?'[data-go="pier"]':'[data-go="pier-decoy"]',keyboard,true);
+      revealPierChoices();
+    }
     else if(d.go==='crossing'){
       const source=phase==='pier-end'&&G.result(game)==='escaped'?'train':phase==='evac'&&departure?.evacDone?departure.evacPath:'';
       if(!Object.hasOwn(ferry,source))return;
@@ -957,7 +963,7 @@
       note(d.knock==='short'?168:154,0,'triangle',d.knock==='short'?.09:.24);
       if(open) note(260,.16,'triangle',.28);
       redrawFocus(open?'[data-go="pier"]':'[data-knock="'+d.knock+'"]');
-      if(open)host.querySelector('.pier-approaches,[data-go="pier"]').scrollIntoView({block:'nearest'});
+      if(open)revealPierChoices();
     }
     else if(d.clue) { seenClue=!seenClue; note(208); drawKeyboardFocus('[data-clue]',keyboard); }
     else if(d.drainPower!=null&&phase==='yard'&&(seenClue||drainPower)){

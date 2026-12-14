@@ -1149,3 +1149,24 @@ test('wiring Desagüe funds first-turn coverage but concentrates the same Arc on
   assert.equal(game.startPractice().allies[1].focus,2);
   assert.equal(intentions(game.startPractice())[0].title,'Arco de choque');
 });
+
+test('the same late crane plan fails with the decoy but succeeds using a reserved Lumbre relay', () => {
+  const B=game.startPier,o=(id,target)=>({id,target}), decoy=B(true,true,true), reserve=B(true,true,false);
+  for(const s of [decoy,reserve]){
+    assert.ok(play(s,[o('winch',0),o('ward')]));
+    assert.ok(play(s,[o('guard'),o('winch',0)]));
+    assert.equal(s.progress,2);
+  }
+  assert.equal(game.forecast(decoy,[o('winch',0),o('anchor',0)]).winch.advances,false);
+  assert.ok(play(decoy,[o('winch',0),o('anchor',0)]));
+  assert.equal(decoy.allies[0].hp,0);
+  assert.ok(play(decoy,[null,o('winch',0)]));
+  assert.equal(result(decoy),'defeat');
+  assert.equal(decoy.progress,2);
+  const relief=game.forecast(reserve,[o('winch',1),o('anchor',0)]).winch;
+  assert.equal(relief.relevo,true);
+  assert.ok(play(reserve,[o('winch',1),o('anchor',0)]));
+  assert.equal(result(reserve),'escaped');
+  assert.deepEqual(reserve.allies.map(x=>x.hp),[0,6]);
+  assert.equal(reserve.relevo,false);
+});
