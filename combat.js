@@ -13,7 +13,7 @@
   const sets=[['cut','storm','guard','unhook'],['anchor','mend','ward','unhook']];
   const sortingWindows={order:2,hook:3};
   const actions=(s,who)=>s.stage==='sorting'?[...sets[who].slice(0,-1),s.route==='order'?'audit':'catch-cart',...(s.route==='hook'&&s.turn===2&&who===1?['brace-cart']:[])]:
-    s.stage==='pier'?[...sets[who].slice(0,-1),'winch',...(who===0?['interpose']:[])]:
+    s.stage==='pier'?[...sets[who].slice(0,-1).map(id=>craneSync(s)&&['cut','anchor'].includes(id)?'sync-winch':id),'winch',...(who===0?['interpose']:[])]:
     s.stage==='shore'?[...sets[who].slice(0,-1),s.route==='east'?'echo':s.boatTarp?'tarp-boat':'moor']:
     s.stage==='bank'?(s.allies[who].id==='captive'?['charge','follow','guard','escort']:
       [...sets[who].slice(0,-1),'escort',...(who===0&&s.kit&&s.allies[0].hp<s.allies[0].max?['dress']:[])]):
@@ -30,6 +30,7 @@
     moor:{name:'Amarrar barca', help:'Un aliado · todo el turno', target:true, ally:true, cost:0, kind:'tactic'},
     'tarp-boat':{name:'Izar lona', help:'Ambos a cubierto · un turno', cost:0, kind:'tactic'},
     escort:{name:'Escoltar a Iria', help:'Abre un paso y resiste', target:true, cost:0, kind:'escort'},
+    'sync-winch':{name:'Acompasar',help:'Con un giro aliado · +1',cost:0,kind:'winch'},
     winch:{name:'Girar grúa', help:'Cuenta si sobrevives', cost:0, kind:'winch'},
     audit:{name:'Cotejar orden',help:'En Sello · Buril en pie',cost:0,kind:'claim'},
     'brace-cart':{name:'Parapeto',help:'Bloquea a Buril en Bifurcación',target:true,ally:true,cost:2,kind:'brace'},
@@ -58,6 +59,8 @@
     return s;
   }
   const craneGoal=3;
+  const craneSync=s=>s.stage==='pier'&&s.progress<craneGoal-1&&s.allies.every(up)&&!s.foes.some(up);
+  const plainWinch=p=>p?.id==='winch'&&p.target!==1;
   function startPier(rescued, lumbreWell=false, lure=false){
     const healthy=rescued&&lumbreWell;
     return {stage:'pier', progress:0, relevo:healthy&&!lure, pierDecoy:healthy&&lure, allies:[unit('coal',2),unit('mist',rescued?3:2)],
@@ -159,7 +162,7 @@
   function play(s,plan){
     if(result(s)!==null||!Array.isArray(plan)||plan.length!==2) return false;
     if(!s.allies.every((a,i)=>up(a)?!!plan[i]&&can(s,i,plan[i].id,plan[i].target):plan[i]===null)) return false;
-    if(plan.every(p=>shared(p?.id))) return false;
+    if(plan.every(p=>shared(p?.id))||plan.some((p,i)=>p?.id==='sync-winch'&&!plainWinch(plan[1-i]))) return false;
     resolve(s,plan);
     return true;
   }
@@ -171,6 +174,7 @@
     const operator=orders.findIndex(p=>p?.id==='winch');
     const winch=operator<0||orders.every(p=>p?.id==='winch')?null:{
       actor:copy.allies[operator].id, hp:copy.allies[operator].hp, advances:copy.progress>s.progress,
+      ...(copy.progress-s.progress===2?{extra:1}:{}),
       ...(s.relevo&&!copy.relevo?{spent:true}:{}),
       ...(orders[operator].target===1&&copy.allies[operator].hp===0&&copy.progress>s.progress?{relevo:true}:{})
     };
@@ -195,6 +199,7 @@
   }
   const preview=(s,plan)=>forecast(s,plan).threats;
   function resolve(s,plan){
+    const sync=craneSync(s);
     const escorting=s.stage==='bank'?plan.findIndex(p=>p?.id==='escort'):-1;
     const coverWindow=escorting===0&&plan[0].target===0&&bankCoverWindow(s);
     const forecast=intentions(s).map(threat=>s.signed&&escorting>=0&&threat.foe===1?
@@ -325,7 +330,9 @@
           if(standing)notes.unshift('Relevo gastado: '+name(s.allies[operator])+' aguantó');
         }
         if(standing||(relief&&s.allies.some(up))){
-          s.progress++;
+          const joined=sync&&!relief&&plan[1-operator]?.id==='sync-winch';
+          s.progress+=joined?2:1;
+          if(joined)notes.push('Giro acompasado · dos avances');
           if(relief&&!standing)notes.unshift('Lumbre sostiene la manivela');
           notes.push('Grúa '+s.progress+' / '+craneGoal);
         } else notes.push('Se soltó la manivela');
@@ -566,5 +573,5 @@
     }
     return {start,result,can,play};
   })();
-  return {units,sets,actions,skills,up,start,startPractice,startPier,startBreakwater,startBank,startSorting,sortingWindows,bankLanes,bankCoverWindow,craneGoal,shared,play,intentions,forecast,preview,can,result,canWithdraw,withdraw,chainState,lookout,beacon,registry,lock,secondCrate,harbor,lastLoad};
+  return {units,sets,actions,skills,up,start,startPractice,startPier,startBreakwater,startBank,startSorting,sortingWindows,bankLanes,bankCoverWindow,craneGoal,plainWinch,shared,play,intentions,forecast,preview,can,result,canWithdraw,withdraw,chainState,lookout,beacon,registry,lock,secondCrate,harbor,lastLoad};
 });

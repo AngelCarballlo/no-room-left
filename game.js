@@ -559,8 +559,8 @@
     const wound=projected?.groundInjury;
     const chainRole=projected?.chainActor?'<strong data-chain-role="'+projected.chainActor+'"'+(wound?' data-ground-injury="'+wound+'"':'')+'>'+G.units[projected.chainActor].name+
       (wound?' aflojaría · Lumbre herida: '+wound+' PV.':chainPlan==='loose'?' aflojaría el cierre tras ejecutar.':' libera antes del ataque.')+'</strong>':'';
-    const objective=winch?'<strong class="winch-preview" data-winch-preview="'+(winch.advances?'safe':'risk')+'">'+
-      (winch.relevo?'Lumbre sostiene':winch.advances?'Giro viable':'Giro en riesgo')+'<span class="winch-detail">. '+G.units[winch.actor].name+': '+winch.hp+' PV previstos.</span></strong>':'PASARELA';
+    const objective=winch?'<strong class="winch-preview" data-winch-preview="'+(winch.advances?'safe':'risk')+'"'+(winch.extra?' data-winch-extra':'')+'>'+
+      (winch.extra?'Giro acompasado · +2':winch.relevo?'Lumbre sostiene':winch.advances?'Giro viable':'Giro en riesgo')+'<span class="winch-detail">. '+G.units[winch.actor].name+': '+winch.hp+' PV previstos.</span></strong>':'PASARELA';
     const routeName=selectedRoute==='drain'?(game.fedDrain?'DESAGÜE + CABLE':'DESAGÜE'):'CABINA';
     const planned=game.allies.reduce((n,a,i)=>n+(alive(a)&&plan[i]?1:0),0), required=game.allies.filter(alive).length;
     const person=game.allies[actor];
@@ -624,7 +624,7 @@
   function actionOptions(u,chainPlan){
     return '<div class="skills" aria-label="Acciones de '+names(u)+'">'+G.actions(game,actor).filter(id=>id!=='dress'&&id!=='interpose'&&id!=='brace-cart').map(id=>{
       const k=G.skills[id], possible=k.target?Array.from({length:2},(_,i)=>G.can(game,actor,id,i)).some(Boolean):G.can(game,actor,id);
-      const chosen=plan[actor]?.id===id||id==='ward'&&plan[actor]?.id==='brace-cart'||id==='guard'&&['dress','interpose'].includes(plan[actor]?.id), reserved=G.shared(id)&&G.shared(plan[1-actor]?.id);
+      const chosen=plan[actor]?.id===id||id==='ward'&&plan[actor]?.id==='brace-cart'||id==='guard'&&['dress','interpose'].includes(plan[actor]?.id), reserved=G.shared(id)&&G.shared(plan[1-actor]?.id)||id==='sync-winch'&&!G.plainWinch(plan[1-actor]);
       const help=id==='unhook'&&chainPlan==='loose'?'No en este turno':id==='unhook'&&game.grounded?'Cierre a tierra':id==='winch'&&game.relevo?'Lumbre puede relevarte':id==='guard'&&G.can(game,actor,'dress')?'Normal o con vendaje':
         id==='guard'&&G.can(game,actor,'interpose')?'A ti o por Bruma':id==='ward'&&G.bankCoverWindow(game)?'Abre el paso bajo':id==='ward'&&G.can(game,actor,'brace-cart',actor)?'Ahora o parapeto T3':k.help;
       return '<button data-skill="'+id+'" '+(!possible||showing||reserved?'disabled':'')+' aria-pressed="'+chosen+'"><span aria-hidden="true">'+icons[k.kind]+'</span><b>'+k.name+'</b>'+
@@ -669,8 +669,9 @@
   }
   const firstSkill='[data-skill]:not([disabled])';
   function choose(id,target,keyboard){
-    if(!G.can(game,actor,id,target)) return;
+    if(!G.can(game,actor,id,target)||id==='sync-winch'&&!G.plainWinch(plan[1-actor]))return;
     plan[actor]={id,target};
+    if(plan[1-actor]?.id==='sync-winch'&&!G.plainWinch(plan[actor]))plan[1-actor]=null;
     const next=game.allies.findIndex((u,i)=>i!==actor&&alive(u)&&!plan[i]);
     if(next>=0) actor=next;
     pending=''; note(293.66);

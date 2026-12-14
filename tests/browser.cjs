@@ -1577,6 +1577,25 @@ async function ending(p,expected,route,rescued=false,pierPlan='protect',exit=res
           assert.equal(await p.locator('[data-go="pier-end"]').count(),0);
           assert.equal(await p.locator('[data-unit="clamp"].down,[data-unit="lantern"].down').count(),2);
         }
+        if(pierPlan==='clear'&&process.env.QA_CRANE_SYNC){
+          const solo=async()=>{await action(p,'winch'); if(await p.locator('[data-target="0"]').count())await target(p,0);};
+          const assist='[data-skill="sync-winch"]', extra='[data-winch-extra]', crane=p.locator('[data-grua] b');
+          assert.ok(await p.locator(assist).isDisabled(),'Help requires a queued solo operator.');
+          await solo(); await aboveFold(p,assist);await touch(p,assist);
+          assert.equal(await crane.textContent(),'0 / 3');assert.equal(await p.locator(extra).count(),1);
+          await touch(p,'[data-actor="0"]');await order(p,'guard');
+          assert.equal(await p.locator(extra).count(),0);
+          assert.ok(await p.locator('[data-commit]').isDisabled(),'Replacing the operator removes orphaned help.');
+          await touch(p,'[data-actor="0"]');await solo();await touch(p,assist);
+          await aboveFold(p,'[data-commit]');await commit(p);
+          assert.equal(await crane.textContent(),'2 / 3');
+          assert.match(await p.locator('.encounter .eyebrow').textContent(),/Turno 05/i);
+          assert.equal(await p.locator(assist).count(),0);
+          await order(p,'guard');await solo();await commit(p);
+          assert.equal(await crane.textContent(),'3 / 3');
+          await touch(p,'[data-go="pier-end"]');await cross(p,'train',true,rescued);
+          console.log('PASS clear yard: two explicit orders shorten cleanup, 0→2→3');
+        }else{
         await order(p,'winch');
         assert.ok(await p.locator('[data-skill="winch"]').isDisabled(),'Only one operative can be assigned at a time.');
         assert.equal(await p.locator('[data-grua] b').textContent(),'0 / 3','Planning does not turn the crane.');
@@ -1614,6 +1633,7 @@ async function ending(p,expected,route,rescued=false,pierPlan='protect',exit=res
         await touch(p,'[data-go="pier-end"]');
         assert.match(await p.locator('.pier-finale h1').textContent(),/Pasarela abajo/);
         await cross(p,'train',pierPlan==='clear',rescued);
+        }
       }
       if(process.env.QA_OUT) await p.screenshot({path:path.join(process.env.QA_OUT,'pier-'+pierPlan+'-'+(rescued?'rescued':'empty')+'.png')});
 

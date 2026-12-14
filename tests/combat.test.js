@@ -1264,3 +1264,23 @@ test('Hook parapet trades immediate survival for the T3 operator; Roldana still 
   assert.ok(G.play(wrong,[o('guard'),o('brace-cart',0)]));assert.ok(G.play(wrong,final));
   assert.equal(G.result(wrong),'missed');
 });
+
+test('Acompasar only adds one actual crane advance after the yard is clear',()=>{
+  const G=game, o=(id,target)=>({id,target}), s=G.startPier(true,true);
+  const together=[o('winch',0),o('sync-winch')];
+  assert.equal(G.play(s,together),false);
+  for(const [a,b] of [[0,0],[0,1],[1,1]])assert.ok(G.play(s,[o('cut',a),o('anchor',b)]));
+  assert.equal(s.progress,0); assert.equal(G.result(s),null);
+  const lone=structuredClone(s);lone.allies[1].hp=0;lone.allies[1].state='down';
+  assert.equal(G.can(lone,0,'sync-winch'),false);
+  assert.ok(G.play(lone,[o('winch',0),null]));assert.equal(lone.progress,1);
+  assert.equal(G.play(s,[o('winch',0),o('winch',0)]),false);
+  assert.equal(G.play(s,[o('winch',1),o('sync-winch')]),false);
+  assert.equal(G.play(s,[o('guard'),o('sync-winch')]),false);
+  assert.equal(G.forecast(s,together).winch.extra,1);
+  assert.equal(s.progress,0);
+  assert.ok(G.play(s,together));assert.equal(s.progress,2);assert.equal(s.relevo,true);
+  assert.equal(G.play(s,together),false);
+  assert.ok(G.play(s,[o('guard'),o('winch',0)]));
+  assert.equal(G.result(s),'escaped');assert.equal(s.turn-1,5);
+});
