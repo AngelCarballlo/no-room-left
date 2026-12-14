@@ -1551,6 +1551,41 @@ async function rescueGrounded(p){
   assert.equal(await hp.getAttribute('value'),'34');
   await order(p,'cut',0); await order(p,'anchor',0); await commit(p);
 }
+async function cabinInjury(p,wound){
+ const hp=p.locator('[data-unit="captive"] .meter'), warn=p.locator('[data-ground-injury]');
+ const chain=p.locator('[data-chain-state]'), role=p.locator('[data-chain-role="mist"]');
+ await intro(p,'signal');
+ await order(p,'cut',1);await order(p,'ground');
+ assert.equal(await chain.getAttribute('data-chain-plan'),'loose');
+ assert.equal(await hp.getAttribute('value'),'34');
+ assert.equal(await warn.getAttribute('data-ground-injury'),'19');
+ assert.match(await warn.textContent(),/Bruma.*Lumbre.*19 PV/);
+ await aboveFold(p,'[data-commit]');
+ if(process.env.QA_OUT)await p.screenshot({path:path.join(process.env.QA_OUT,'cabina-injury-preview.png')});
+ await touch(p,'[data-actor="0"]');await action(p,'cut');
+ assert.equal(await warn.count(),0);assert.ok(await p.locator('[data-commit]').isDisabled());
+ await touch(p,'[data-back]');
+ assert.equal(await warn.getAttribute('data-ground-injury'),'19');
+ await action(p,'cut');await target(p,0);
+ assert.equal(await warn.count(),0);
+ assert.match(await role.textContent(),/Bruma aflojaría/);
+ if(process.env.QA_OUT)await p.screenshot({path:path.join(process.env.QA_OUT,'cabina-healthy-preview.png')});
+ if(wound){await action(p,'cut');await target(p,1);}
+ await commit(p);
+ assert.equal(await hp.getAttribute('value'),wound?'19':'34');
+ assert.equal(await chain.getAttribute('data-chain-state'),'loose');
+ await order(p,'unhook',1);await order(p,'anchor',0);await commit(p);
+ assert.equal(await chain.getAttribute('data-chain-state'),'freed');
+ await order(p,'cut',0);await order(p,'anchor',0);await commit(p);
+ if(wound){await order(p,'cut',0);await order(p,'anchor',0);await commit(p);}
+ assert.equal(await p.locator('[data-go="ending"]').count(),1);
+ for(const id of ['[data-go=ending]','[data-destination=train]','[data-work=train]','[data-go=freight]','[data-knock=short]','[data-knock=long]'])await touch(p,id);
+ const decoy=p.locator('[data-go=pier-decoy]');
+ assert.equal(await decoy.count(),wound?0:1);
+ assert.match(await p.locator('[data-go=pier]').textContent(),wound?/Bajar al Muelle 04/:/Bajar juntos.*relevo/s);
+ if(process.env.QA_OUT)await p.screenshot({path:path.join(process.env.QA_OUT,'cabina-postigo-role.png')});
+ console.log('PASS actual Cabina rescue',wound?'19 PV, no Muelle role':'34 PV, both Muelle roles');
+}
 async function empty(p){
   await intro(p,'signal');
   await order(p,'cut',1); await order(p,'anchor',1); await commit(p);
@@ -2416,6 +2451,9 @@ async function chainFromFirstOrders(p,route){
     await cabinPage.reload(); await plannedTargets(cabinPage);
     await cabinPage.reload(); await drainWiring(cabinPage,'cover');
     await cabinPage.reload(); await stationWithdrawal(cabinPage,false);
+    if(process.env.QA_CABIN_INJURY){
+      await cabinPage.reload(); await cabinInjury(cabinPage,process.env.QA_CABIN_INJURY==='hurt');
+    }
     await cabinPage.reload(); await stationInterpose(cabinPage);
     await cabinPage.reload(); await rescueGrounded(cabinPage);
     process.env.QA_BOX='keep';

@@ -174,13 +174,15 @@
       ...(orders[operator].target===1&&copy.allies[operator].hp===0&&copy.progress>s.progress?{relevo:true}:{})
     };
     const chain=chainState(copy);
-    let chainActor=null;
+    let chainActor=null, groundInjury;
     if(chain!==chainState(s)){
       if(chain==='freed')chainActor=copy.events.find(e=>e.kind==='rescue')?.actor||null;
       if(chain==='loose'){
         const grounder=orders.findIndex(p=>p?.id==='ground');
-        if(grounder>=0)chainActor=s.allies[grounder].id;
-        else{
+        if(grounder>=0){
+          chainActor=s.allies[grounder].id;
+          if(copy.foes[1].hp<s.foes[1].hp)groundInjury=copy.foes[1].hp;
+        }else{
           let hp=s.foes[1].hp;
           const loosens=copy.events.find(e=>e.ally&&e.kind==='attack'&&e.target==='captive'&&(hp-=e.amount)<=releaseAt);
           chainActor=loosens?.actor||null;
@@ -188,7 +190,7 @@
       }
     }
     const missed=!copy.claim&&result(copy)==='missed'&&orders.every((p,i)=>!up(s.allies[i])||p);
-    return {threats,winch,chain,chainActor,escort:copy.escort,claim:missed?'missed':copy.claim};
+    return {threats,winch,chain,chainActor,...(groundInjury?{groundInjury}:{}),escort:copy.escort,claim:missed?'missed':copy.claim};
   }
   const preview=(s,plan)=>forecast(s,plan).threats;
   function resolve(s,plan){

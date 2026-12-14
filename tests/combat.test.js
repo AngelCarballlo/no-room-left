@@ -1199,3 +1199,22 @@ test('the draft forecast identifies which boat ally can trap a standing Rastra b
   assert.equal(next([o('moor',1),o('anchor',0)]).tethered,undefined);
   assert.equal(s.used,false);
 });
+
+test('Cabina previews damage to Lumbre only if the grounded opening also hits her', () => {
+  const B=game.start, o=(id,target)=>({id,target}), cabin=B('signal'), ground=o('ground');
+  const hp=cabin.foes[1].hp;
+  assert.equal(game.forecast(cabin,[o('cut',0),ground]).groundInjury,undefined);
+  assert.equal(game.forecast(cabin,[null,ground]).groundInjury,undefined);
+  const wound=game.forecast(cabin,[o('cut',1),ground]);
+  assert.equal(wound.chain,'loose');
+  assert.equal(wound.chainActor,'mist');
+  assert.equal(wound.groundInjury,19);
+  assert.equal(game.forecast(cabin,[o('storm'),ground]).groundInjury,23);
+  assert.equal(game.forecast(cabin,[o('cut',1),o('anchor',1)]).groundInjury,undefined);
+  assert.equal(game.forecast(B('drain'),[o('cut',1),null]).groundInjury,undefined);
+  assert.equal(cabin.foes[1].hp,hp);
+  assert.ok(play(cabin,[o('cut',1),ground]));
+  assert.equal(cabin.foes[1].hp,wound.groundInjury);
+  assert.ok(play(cabin,[o('unhook',1),o('anchor',0)]));
+  assert.equal(game.chainState(cabin),'freed');
+});

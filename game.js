@@ -552,8 +552,9 @@
     const bankCover=G.bankCoverWindow(game)?'<strong data-bank-cover-window>Remolino: Bruma puede cubrir Embarcadero.</strong>':'';
 
     const chain=G.chainState(game), chainPlan=projected?.chain!==chain?projected?.chain:null;
-    const chainRole=projected?.chainActor?'<strong data-chain-role="'+projected.chainActor+'">'+G.units[projected.chainActor].name+
-      (chainPlan==='loose'?' aflojaría el cierre tras ejecutar.':' libera antes del ataque.')+'</strong>':'';
+    const wound=projected?.groundInjury;
+    const chainRole=projected?.chainActor?'<strong data-chain-role="'+projected.chainActor+'"'+(wound?' data-ground-injury="'+wound+'"':'')+'>'+G.units[projected.chainActor].name+
+      (wound?' aflojaría · Lumbre herida: '+wound+' PV.':chainPlan==='loose'?' aflojaría el cierre tras ejecutar.':' libera antes del ataque.')+'</strong>':'';
     const objective=winch?'<strong class="winch-preview" data-winch-preview="'+(winch.advances?'safe':'risk')+'">'+
       (winch.relevo?'Lumbre sostiene':winch.advances?'Giro viable':'Giro en riesgo')+'<span class="winch-detail">. '+G.units[winch.actor].name+': '+winch.hp+' PV previstos.</span></strong>':'PASARELA';
     const routeName=selectedRoute==='drain'?(game.fedDrain?'DESAGÜE + CABLE':'DESAGÜE'):'CABINA';
