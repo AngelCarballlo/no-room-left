@@ -948,6 +948,28 @@ async function breakwater(p,reply,rescued){
     assert.equal(await p.locator('[data-unit="mist"] .meter').getAttribute('value'),hp[1]);
     await order(p,'cut',rastraFirst?0:1); await order(p,'ward'); await commit(p);
     console.log('PASS coast charter exchange',mode,'Ascua '+hp[0]+' / Bruma '+hp[1]);
+  }else if(reply&&process.env.QA_ECHO_ROCK){
+    const pv=async()=>Promise.all(['coal','mist'].map(id=>p.locator('[data-unit="'+id+'"] .meter').getAttribute('value')));
+    await order(p,'guard');await order(p,'anchor',1);await commit(p);
+    for(let i=0;i<2;i++){await order(p,'cut',1);await order(p,'mend',1);await commit(p);}
+    assert.deepEqual(await pv(),['4','26']);
+    assert.equal(await p.locator('[data-rock-cue]').count(),1);
+    await order(p,'guard');await order(p,'anchor',0);
+    assert.equal(await p.locator('[data-forecast-fall="coal"]').count(),1);
+    await touch(p,'[data-actor="0"]');await action(p,'echo');
+    assert.match(await p.locator('[data-target="0"]').textContent(),/roca · sin daño/);
+    assert.ok(await p.locator('[data-target="1"]').isDisabled());
+    await aboveFold(p,'[data-target="0"]');await target(p,0);
+    assert.equal(await p.locator('[data-rock-block]').count(),1);
+    assert.equal(await p.locator('[data-forecast-fall="coal"]').count(),0);
+    assert.match(await p.locator('[data-actor="1"] small').textContent(),/Golpe de marea/);
+    await aboveFold(p,'[data-commit]');await commit(p);
+    assert.deepEqual(await pv(),['4','26']);
+    assert.equal(await p.locator('[data-unit="crusher"] .meter').getAttribute('value'),'23');
+    assert.ok(await p.locator('[data-skill="echo"]').isDisabled());
+    await order(p,'cut',0);await order(p,'anchor',0);await commit(p);
+    assert.deepEqual(await pv(),['4','26']);
+    console.log('PASS saved Eco at Costado keeps Ascua alive; actual victory at T5.');
   }else if(reply&&process.env.QA_ECHO_LOSS){
     await order(p,'cut',1); await order(p,'anchor',1); await commit(p);
     assert.equal(await p.locator('[data-unit="trawl"] .meter').getAttribute('value'),'2');

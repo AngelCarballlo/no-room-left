@@ -492,3 +492,5 @@ blockquote{border-left:2px solid #d0a876;color:#d7d4be;margin:.88rem 0 1.15rem;p
 .turn-review-panel b{color:var(--straw);font:.8rem ui-monospace,monospace;font-weight:800}
 .turn-review-panel ol{margin:6px 0 0;padding-left:1.35rem;line-height:1.42;max-height:160px;overflow:auto;overscroll-behavior:contain}
 .turn-review-panel li+li{margin-top:3px}
+
+@media (max-width:365px){.shore-combat[data-rock-angle] .arena{height:161px}}

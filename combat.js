@@ -134,6 +134,7 @@
     [{title:'Golpe de sello',targets:[0],power:17},{title:'Eje giratorio',targets:[0,1],power:12}],
     [{title:'Mordida de cuño',targets:[1],power:22},{title:'Rueda suelta',targets:[0,1],power:10}]
   ];
+  const rockEchoWindow=s=>s.stage==='shore'&&s.route==='east'&&(s.turn-1)%shorePatterns.length===0&&up(s.foes[0])&&!up(s.foes[1]);
   function intentions(s){
     const cycle=s.stage==='sorting'?sortingPatterns:s.stage==='pier'?pierPatterns:s.stage==='shore'?shorePatterns:s.stage==='bank'?bankPatterns:patterns, row=cycle[(s.turn-1)%cycle.length];
     return s.foes.flatMap((f,i)=>{
@@ -149,7 +150,7 @@
   function can(s,who,id,target){
     const actor=s.allies[who], k=skills[id];
     if(result(s)!==null||!up(actor)||!k||!actions(s,who).includes(id)||k.cost>actor.focus) return false;
-    if(k.kind==='tactic'&&(s.used||(id==='echo'&&!s.foes.every(up)))) return false;
+    if(k.kind==='tactic'&&(s.used||(id==='echo'&&!s.foes.every(up)&&!rockEchoWindow(s)))) return false;
     if(id==='interpose')return up(s.allies[1])&&intentions(s).some(e=>e.targets.length===1&&e.targets[0]===1&&
       !(s.pierDecoy&&s.turn===1&&s.foes[e.foe].id==='lantern'));
     if(k.kind==='claim') return s.turn===sortingWindows[s.route];
@@ -199,6 +200,7 @@
   }
   const preview=(s,plan)=>forecast(s,plan).threats;
   function resolve(s,plan){
+    const rockReady=rockEchoWindow(s);
     const sync=craneSync(s);
     const escorting=s.stage==='bank'?plan.findIndex(p=>p?.id==='escort'):-1;
     const coverWindow=escorting===0&&plan[0].target===0&&bankCoverWindow(s);
@@ -269,7 +271,8 @@
         for(const victim of targets) impact(actor,victim,'attack',k.power,true);
       }
     }
-    const echoLost=echo<0?undefined:[echo,1-echo].find(i=>!up(s.foes[i]));
+    const rock=echo===0&&rockReady;
+    const echoLost=echo<0?undefined:(rock?[echo]:[echo,1-echo]).find(i=>!up(s.foes[i]));
     if(echoLost!=null)notes.unshift('Eco gastado: '+name(s.foes[echoLost])+' cayó');
     for(const command of forecast){
       const enemy=s.foes[command.foe];
@@ -282,6 +285,11 @@
       if(!up(enemy)) continue;
       if(untying){notes.push('Rastra se suelta del cabo'); continue;}
       if(diverted){notes.unshift('Lumbre lleva el haz al vagón'); continue;}
+      if(rock&&command.foe===0){
+        projected.rock=true;
+        notes.push('Eco · el costado de Quebranto rompe contra la roca');
+        continue;
+      }
       if(echo===command.foe){
         const other=1-echo, decoy=s.foes[other];
         if(up(decoy)){
@@ -573,5 +581,5 @@
     }
     return {start,result,can,play};
   })();
-  return {units,sets,actions,skills,up,start,startPractice,startPier,startBreakwater,startBank,startSorting,sortingWindows,bankLanes,bankCoverWindow,craneGoal,plainWinch,shared,play,intentions,forecast,preview,can,result,canWithdraw,withdraw,chainState,lookout,beacon,registry,lock,secondCrate,harbor,lastLoad};
+  return {units,sets,actions,skills,up,start,startPractice,startPier,startBreakwater,startBank,startSorting,sortingWindows,bankLanes,bankCoverWindow,craneGoal,plainWinch,rockEchoWindow,shared,play,intentions,forecast,preview,can,result,canWithdraw,withdraw,chainState,lookout,beacon,registry,lock,secondCrate,harbor,lastLoad};
 });

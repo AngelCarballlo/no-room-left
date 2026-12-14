@@ -541,6 +541,8 @@
     const visibleOrders=pending?plan.map((step,i)=>i===actor?null:step):plan;
     const projected=G.result(game)?null:G.forecast(game,visibleOrders);
     const forecast=projected?.threats||G.intentions(game);
+    const rockEcho=G.rockEchoWindow(game)&&!game.used;
+    const rockCue=rockEcho?'<strong data-rock-cue>Quebranto arremete junto a la roca.</strong>':'';
     const echoLost=forecast.find(e=>e.echoLost!=null)?.echoLost;
     const echoWarning=echoLost==null?'':'<strong data-echo-lost>Eco perdido: '+names(game.foes[echoLost])+' caería.</strong>';
     const winch=projected?.winch, escort=projected?.escort, claim=projected?.claim;
@@ -575,7 +577,7 @@
       '<div class="turn-review-panel"><b>Turno '+String(game.turn-1).padStart(2,'0')+'</b>'+
       '<ol data-review-events>'+game.log.map(line=>'<li>'+line+'</li>').join('')+'</ol></div></details>':'';
     host.innerHTML='<section class="combat'+(sorting?' sorting-combat':pier?' pier-combat':shore?' shore-combat':bank?' bank-combat':' station-combat')+'"'+
-      (practice?' data-practice-result="'+(outcome||'')+'"':'')+'><header class="encounter"><div><p class="eyebrow">'+
+      (practice?' data-practice-result="'+(outcome||'')+'"':'')+(rockEcho?' data-rock-angle':'')+'><header class="encounter"><div><p class="eyebrow">'+
       (practice?'ENSAYO / 1 TURNO':sorting?(game.approach?'VÍA 06 / '+(fromBajo?'BAJO':'GRÚA'):'CAPÍTULO 03 / VÍA 06'):pier?'TURNO '+turn+' / '+objective:shore?'CAPÍTULO 02 / COSTA':bank?(bankScouting?'RETIRADA / TURNO '+turn:'CAPÍTULO 02 / RETIRADA'):
         scouting?routeName+' / TURNO '+turn:'EST. 07 / '+routeName)+'</p><h1>'+(practice?'Rescate':sorting?'Apartadero 06':pier?'Muelle 04':shore?(game.route==='east'?'Rompiente Este':'Costa baja'):bank?'Ribera':'Vía de carga')+'</h1></div>'+
       (pier?'<span class="turn crane" data-grua aria-label="Progreso de la grúa">Grúa <b>'+game.progress+' / '+G.craneGoal+'</b></span>':
@@ -595,6 +597,7 @@
         const target=e.targets.map(i=>names(game.allies[i])).join(' + ');
         let danger=target+' <i>−'+e.power+'</i>';
         if(e.redirected) danger='<strong class="averted">Rebota → '+names(game.foes[e.redirected.foe])+' −'+e.redirected.loss+'</strong>';
+        else if(e.rock) danger='<strong class="averted" data-rock-block>Rompe en la roca · sin daño</strong>';
         else if(e.parapet!=null) danger='<strong class="averted" data-parapet-block>'+names(game.allies[e.parapet])+' · Parapeto</strong>';
         else if(e.canopy) danger='<strong class="averted">Ambos bajo la lona</strong>';
         else if(e.tethered) danger='<strong class="averted">Rastra queda amarrada</strong>';
@@ -610,7 +613,7 @@
         return '<div data-forecast="'+game.foes[e.foe].id+'"><span>'+names(game.foes[e.foe])+' · '+e.title+'</span><b>'+danger+'</b></div>';
       }).join(''):'<div><b>'+((pier||bank||sorting)&&!ended?'Sin ataques enemigos':'Fin del combate')+'</b></div>')+'</div>'+
       '<div class="turn-recap-row'+(review?' reviewable':'')+'"><div class="battle-message '+ (game.turn>1?'has-result':'') +'" role="status">'+
-      (practiceCue||chainRole||claimText||escapeText||bankCover||echoWarning||winchCost||parapetCue||(sorting?(dockOrder?'Buril debe seguir en pie para cotejar.':'El gancho solo alcanza en la bifurcación.'):game.turn===1?(pier?'Baja la pasarela: tres giros, uno por turno.':shore?'Recupera el carrete. Tu táctica se usa una vez.':bank?(game.signed?'Aviso con firma: Sonda busca al escolta.':game.allies[1].id==='captive'?'Bruma cubre a Iria. Abre un paso.':departure.outcome==='rescue'?'Lumbre cubre a Iria. Abre un paso.':'Iria espera abajo. Abre un paso y escolta.'):game.route==='drain'?'La compuerta del desagüe aflojó la cadena.':'Bruma puede descargar la cabina en el cierre.'):game.log.join(' · ')))+'</div>'+review+'</div>'+
+      (practiceCue||chainRole||claimText||escapeText||bankCover||echoWarning||rockCue||winchCost||parapetCue||(sorting?(dockOrder?'Buril debe seguir en pie para cotejar.':'El gancho solo alcanza en la bifurcación.'):game.turn===1?(pier?'Baja la pasarela: tres giros, uno por turno.':shore?'Recupera el carrete. Tu táctica se usa una vez.':bank?(game.signed?'Aviso con firma: Sonda busca al escolta.':game.allies[1].id==='captive'?'Bruma cubre a Iria. Abre un paso.':departure.outcome==='rescue'?'Lumbre cubre a Iria. Abre un paso.':'Iria espera abajo. Abre un paso y escolta.'):game.route==='drain'?'La compuerta del desagüe aflojó la cadena.':'Bruma puede descargar la cabina en el cierre.'):game.log.join(' · ')))+'</div>'+review+'</div>'+
       (ended?'<div class="panel finale"><button class="primary" data-go="'+battleExit()+'">'+
         (practice?'Repetir ensayo <span>↺</span>':'Continuar <span>→</span>')+'</button></div>':
         '<div class="panel orders"><div class="team">'+game.allies.map((u,i)=>
@@ -625,7 +628,7 @@
     return '<div class="skills" aria-label="Acciones de '+names(u)+'">'+G.actions(game,actor).filter(id=>id!=='dress'&&id!=='interpose'&&id!=='brace-cart').map(id=>{
       const k=G.skills[id], possible=k.target?Array.from({length:2},(_,i)=>G.can(game,actor,id,i)).some(Boolean):G.can(game,actor,id);
       const chosen=plan[actor]?.id===id||id==='ward'&&plan[actor]?.id==='brace-cart'||id==='guard'&&['dress','interpose'].includes(plan[actor]?.id), reserved=G.shared(id)&&G.shared(plan[1-actor]?.id)||id==='sync-winch'&&!G.plainWinch(plan[1-actor]);
-      const help=id==='unhook'&&chainPlan==='loose'?'No en este turno':id==='unhook'&&game.grounded?'Cierre a tierra':id==='winch'&&game.relevo?'Lumbre puede relevarte':id==='guard'&&G.can(game,actor,'dress')?'Normal o con vendaje':
+      const help=id==='echo'&&G.rockEchoWindow(game)&&!game.used?'Desvía el golpe a la roca':id==='unhook'&&chainPlan==='loose'?'No en este turno':id==='unhook'&&game.grounded?'Cierre a tierra':id==='winch'&&game.relevo?'Lumbre puede relevarte':id==='guard'&&G.can(game,actor,'dress')?'Normal o con vendaje':
         id==='guard'&&G.can(game,actor,'interpose')?'A ti o por Bruma':id==='ward'&&G.bankCoverWindow(game)?'Abre el paso bajo':id==='ward'&&G.can(game,actor,'brace-cart',actor)?'Ahora o parapeto T3':k.help;
       return '<button data-skill="'+id+'" '+(!possible||showing||reserved?'disabled':'')+' aria-pressed="'+chosen+'"><span aria-hidden="true">'+icons[k.kind]+'</span><b>'+k.name+'</b>'+
         (k.cost?'<em class="cost" aria-label="'+k.cost+' pulsos">'+k.cost+'◇</em>':'')+'<small>'+help+'</small></button>';
@@ -653,8 +656,8 @@
     const binding=pending==='moor'?forecast.find(e=>e.grabsCabo&&!e.interrupted)?.targets[0]:null;
     return '<div class="target-line"><b>'+k.name+'</b><button class="quiet" data-back="1">Cambiar</button></div><div class="targets">'+list.map((u,i)=>{
       const available=G.can(game,actor,pending,i), hp=u.hp+' / '+u.max+' PV';
-      const moor=pending==='moor'&&available, hint=moor?(i===binding?'Resguarda y ata a Rastra':'Solo resguarda'):hp;
-      return '<button data-target="'+i+'" '+(available?'':'disabled')+(moor?' aria-label="'+names(u)+' · '+hp+' · '+hint+'"':'')+
+      const moor=pending==='moor'&&available, rock=pending==='echo'&&available&&G.rockEchoWindow(game), hint=moor?(i===binding?'Resguarda y ata a Rastra':'Solo resguarda'):rock?'Golpe a la roca · sin daño':hp;
+      return '<button data-target="'+i+'" '+(available?'':'disabled')+(moor||rock?' aria-label="'+names(u)+' · '+hp+' · '+hint+'"':'')+
         '>'+svg(u.id)+'<span><b>'+names(u)+'</b><small>'+hint+'</small></span></button>';
     }).join('')+'</div>';
   }

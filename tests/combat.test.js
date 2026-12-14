@@ -1284,3 +1284,24 @@ test('Acompasar only adds one actual crane advance after the yard is clear',()=>
   assert.ok(G.play(s,[o('guard'),o('winch',0)]));
   assert.equal(G.result(s),'escaped');assert.equal(s.turn-1,5);
 });
+
+test('a saved Eco catches solo Quebranto at the rock only on his Costado angle',()=>{
+  const G=game, o=(id,target)=>({id,target}), echo=[o('echo',0),o('anchor',0)], hp=s=>s.allies.map(x=>x.hp);
+  const reach=route=>{const s=G.startBreakwater(route,true);G.play(s,[o('guard'),o('anchor',1)]);for(let t=0;t<2;t++)G.play(s,[o('cut',1),o('mend',1)]);return s;};
+  const s=reach('east'), plain=structuredClone(s);
+  assert.deepEqual(hp(s),[4,26]); assert.equal(s.foes[1].hp,0);
+  assert.ok(G.can(s,0,'echo',0));
+  assert.equal(G.forecast(s,echo).threats[0].rock,true);
+  const emitterFalls=structuredClone(s);emitterFalls.foes[0].hp=11;
+  assert.equal(G.forecast(emitterFalls,echo).threats[0].echoLost,0);
+
+  assert.equal(s.used,false);
+  assert.ok(G.play(s,echo));assert.deepEqual(hp(s),[4,26]);assert.equal(s.foes[0].hp,23);assert.equal(s.used,true);
+  assert.ok(G.play(s,[o('cut',0),o('anchor',0)]));assert.equal(G.result(s),'shore');
+  assert.ok(G.play(plain,[o('guard'),o('anchor',0)]));assert.deepEqual(hp(plain),[0,26]);
+  const wrongAngle=reach('east');wrongAngle.turn=5;assert.equal(G.can(wrongAngle,0,'echo',0),false);
+  assert.equal(G.can(reach('boat'),0,'echo',0),false);
+  const receiverFalls=G.startBreakwater('east',true);receiverFalls.turn=4;receiverFalls.foes[1].hp=4;
+  const loses=G.forecast(receiverFalls,[o('echo',0),o('anchor',1)]).threats[0];
+  assert.equal(loses.rock,undefined);assert.equal(loses.echoLost,1);
+});
