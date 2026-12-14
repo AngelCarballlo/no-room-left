@@ -12,7 +12,7 @@
   };
   const sets=[['cut','storm','guard','unhook'],['anchor','mend','ward','unhook']];
   const sortingWindows={order:2,hook:3};
-  const actions=(s,who)=>s.stage==='sorting'?[...sets[who].slice(0,-1),s.route==='order'?'audit':'catch-cart']:
+  const actions=(s,who)=>s.stage==='sorting'?[...sets[who].slice(0,-1),s.route==='order'?'audit':'catch-cart',...(s.route==='hook'&&s.turn===2&&who===1?['brace-cart']:[])]:
     s.stage==='pier'?[...sets[who].slice(0,-1),'winch',...(who===0?['interpose']:[])]:
     s.stage==='shore'?[...sets[who].slice(0,-1),s.route==='east'?'echo':s.boatTarp?'tarp-boat':'moor']:
     s.stage==='bank'?(s.allies[who].id==='captive'?['charge','follow','guard','escort']:
@@ -32,6 +32,7 @@
     escort:{name:'Escoltar a Iria', help:'Abre un paso y resiste', target:true, cost:0, kind:'escort'},
     winch:{name:'Girar grúa', help:'Cuenta si sobrevives', cost:0, kind:'winch'},
     audit:{name:'Cotejar orden',help:'En Sello · Buril en pie',cost:0,kind:'claim'},
+    'brace-cart':{name:'Parapeto',help:'Bloquea a Buril en Bifurcación',target:true,ally:true,cost:2,kind:'brace'},
     'catch-cart':{name:'Trabar carro',help:'En Bifurcación · resiste',cost:0,kind:'claim'},
     guard:{name:'Cubrirse', help:'Reduce daño recibido', cost:0, kind:'guard'},
     interpose:{name:'Interponerse',help:'Recibe un golpe por Bruma',cost:1,kind:'guard'},
@@ -190,7 +191,7 @@
       }
     }
     const missed=!copy.claim&&result(copy)==='missed'&&orders.every((p,i)=>!up(s.allies[i])||p);
-    return {threats,winch,chain,chainActor,...(groundInjury?{groundInjury}:{}),escort:copy.escort,claim:missed?'missed':copy.claim};
+    return {threats,winch,chain,chainActor,...(groundInjury?{groundInjury}:{}),escort:copy.escort,parapet:copy.braceCart,claim:missed?'missed':copy.claim};
   }
   const preview=(s,plan)=>forecast(s,plan).threats;
   function resolve(s,plan){
@@ -199,6 +200,8 @@
     const forecast=intentions(s).map(threat=>s.signed&&escorting>=0&&threat.foe===1?
       {...threat,targets:[escorting],title:'Busca a Iria'}:threat);
     const guard=[false,false], notes=[], events=[], threatened=[];
+    const parapet=s.stage==='sorting'&&s.route==='hook'&&s.turn===3?s.braceCart:undefined;
+    delete s.braceCart;
     const name=x=>units[x.id].name;
     function impact(by,victim,k,hits,ally){
       if(!up(victim)) return;
@@ -207,7 +210,7 @@
       events.push({actor:by.id,target:victim.id,kind:k,amount:damage,ally});
     }
     const queue=plan.map((p,i)=>p?{...p,i}:null).filter(Boolean);
-    const priority={ward:0,guard:0,heal:1,ground:1,rescue:2,tactic:2,attack:3,follow:4,winch:5,escort:5,claim:5};
+    const priority={brace:0,ward:0,guard:0,heal:1,ground:1,rescue:2,tactic:2,attack:3,follow:4,winch:5,escort:5,claim:5};
     let echo=-1, sheltered=-1, canopy=false, interpose=-1;
     queue.sort((a,b)=>priority[skills[a.id].kind]-priority[skills[b.id].kind]);
     for(const {id,target,i} of queue){
@@ -223,6 +226,9 @@
           events.push({actor:actor.id,target:actor.id,kind:'heal',amount:healed});
         } else notes.push(name(actor)+' · '+k.name);
         events.push({actor:actor.id,kind:'guard'});
+      } else if(k.kind==='brace'){
+        s.braceCart=target;
+        notes.push('Parapeto para '+name(s.allies[target])+' en Bifurcación');
       } else if(k.kind==='ground'){
         s.grounded=true;
         notes.push('Bruma afloja el cierre sin herir a Lumbre');
@@ -294,6 +300,12 @@
             s.rastraTiedOn=s.turn+1;
             notes.unshift('Rastra queda amarrada');
           }
+          continue;
+        }
+        if(i===parapet&&command.foe===0&&up(s.allies[i])){
+          projected.parapet=i;
+          notes.push('Parapeto protege a '+name(s.allies[i])+' de Buril');
+          events.push({actor:s.allies[i].id,kind:'guard'});
           continue;
         }
         const damage=guard[i]?Math.ceil(command.power*.43):command.power;

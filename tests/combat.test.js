@@ -1237,3 +1237,30 @@ test('private cabinet only commits an inserted prop when the paper is taken',()=
   assert.ok(play(signed,'unlock'));
   assert.equal(play(signed,'retrieve'),false);
 });
+
+test('Hook parapet trades immediate survival for the T3 operator; Roldana still deals area damage',()=>{
+  const G=game, o=(id,target)=>({id,target}), hp=s=>s.allies.map(x=>x.hp);
+  const base=G.startSorting('hook','grua');
+  assert.equal(G.can(base,1,'brace-cart',1),false);
+  assert.ok(G.play(base,[o('cut',0),o('anchor',0)]));
+  const later=structuredClone(base), now=structuredClone(base), risky=structuredClone(base);
+  const signed=G.startSorting('order');
+  G.play(signed,[o('cut',1),o('anchor',1)]);
+  assert.equal(G.can(signed,1,'brace-cart',1),false);
+  assert.equal(G.can(base,0,'brace-cart',0),false);
+  const prep=[o('guard'),o('brace-cart',1)];
+  assert.equal(G.forecast(later,prep).parapet,1);
+  assert.equal(later.braceCart,undefined);
+  assert.ok(G.play(later,prep)); assert.deepEqual(hp(later),[6,16]); assert.equal(later.allies[1].focus,2);
+  assert.ok(G.play(now,[o('guard'),o('ward')])); assert.deepEqual(hp(now),[6,22]);
+  const final=[o('guard'),o('catch-cart')];
+  const forecast=G.forecast(later,final);
+  assert.equal(forecast.threats[0].parapet,1); assert.equal(forecast.threats[1].parapet,undefined);
+  assert.ok(G.play(later,final));assert.deepEqual(hp(later),[1,6]);assert.equal(G.result(later),'sorting');
+  assert.ok(G.play(now,final));assert.deepEqual(hp(now),[1,0]);assert.equal(G.result(now),'missed');
+  assert.ok(G.play(risky,[o('cut',1),o('brace-cart',1)]));assert.deepEqual(hp(risky),[0,16]);
+  assert.ok(G.play(risky,[null,o('catch-cart')]));assert.deepEqual(hp(risky),[0,6]);
+  const wrong=structuredClone(base);
+  assert.ok(G.play(wrong,[o('guard'),o('brace-cart',0)]));assert.ok(G.play(wrong,final));
+  assert.equal(G.result(wrong),'missed');
+});

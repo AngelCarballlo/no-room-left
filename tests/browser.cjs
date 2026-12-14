@@ -22,6 +22,7 @@ const target=(p,i)=>touch(p,'[data-target="'+i+'"]');
 async function order(p,a,i){
   await action(p,a);
   if(a==='guard'&&await p.locator('[data-cover="guard"]').count())await touch(p,'[data-cover="guard"]');
+  if(a==='ward'&&await p.locator('[data-cover="ward"]').count())await touch(p,'[data-cover="ward"]');
   if(i!=null)await target(p,i);
 }
 async function commit(p){
@@ -573,7 +574,35 @@ async function sorting(p,choice){
  const skill=choice==='keep'?'audit':'catch-cart', key=p.locator('[data-skill="'+skill+'"]');
  assert.ok(await key.isDisabled());
  assert.match(await p.locator('[data-sorting-deadline]').textContent(),choice==='keep'?/Sello/:/Bifurcación/);
- if(choice==='release'&&process.env.QA_SORT_APPROACH){
+ if(choice==='release'&&process.env.QA_PARAPET){
+  const bajo=process.env.QA_SORT_APPROACH==='bajo';
+  const hp=()=>Promise.all(['coal','mist'].map(id=>p.locator('[data-unit="'+id+'"] .meter').getAttribute('value')));
+  for(const later of [false,true]){
+   await order(p,'cut',bajo?1:0);await order(p,'anchor',0);await commit(p);
+   await order(p,bajo?'cut':'guard',bajo?1:undefined);
+   await action(p,'ward');
+   for(const selector of ['[data-cover="ward"]','[data-parapet="0"]','[data-parapet="1"]'])await aboveFold(p,selector);
+   await p.keyboard.press('Escape');
+   assert.ok(await p.locator('[data-skill="ward"]').evaluate(el=>el===document.activeElement));
+   assert.ok(await p.locator('[data-commit]').isDisabled());
+   await action(p,'ward');
+   await touch(p,later?'[data-parapet="'+(bajo?0:1)+'"]':'[data-cover="ward"]');
+   assert.equal(await p.locator('[data-parapet-plan]').count(),later?1:0);
+   await aboveFold(p,'[data-commit]');await commit(p);
+   assert.deepEqual(await hp(),bajo?(later?['20','11']:['20','20']):(later?['6','16']:['6','22']));
+   await order(p,bajo?'catch-cart':'guard');await order(p,bajo?'anchor':'catch-cart',bajo?0:undefined);
+   assert.equal(await p.locator('[data-parapet-block]').count(),later?1:0);
+   assert.equal(await p.locator('[data-sorting-claim]').getAttribute('data-sorting-claim'),later?'safe':'down');
+   await aboveFold(p,'[data-commit]');await commit(p);
+   if(later)assert.deepEqual(await hp(),bajo?['20','11']:['1','6']);
+   else{
+    await touch(p,'[data-go="sorting-end"]');
+    assert.match(await p.locator('h1').textContent(),/La carga se va/);
+    await touch(p,'[data-go="sorting-retry"]');assert.equal(await step(),'1');
+   }
+  }
+  console.log('PASS single-target parapet changes real ' +(bajo?'Bajo':'Grúa')+' claim, same orders and retry');
+ }else if(choice==='release'&&process.env.QA_SORT_APPROACH){
   await sortingApproach(p,process.env.QA_SORT_APPROACH,key,step);
  }else{
  if(choice==='keep'){

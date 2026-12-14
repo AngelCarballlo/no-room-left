@@ -98,6 +98,8 @@ blockquote{border-left:2px solid #d0a876;color:#d7d4be;margin:.88rem 0 1.15rem;p
 .skills small,.targets small{display:block;font-size:.67rem;color:#c3cdb3;margin-top:4px}
 .targets button{display:flex;align-items:center;gap:2px;padding:4px;height:56px}
 .targets img{width:42px}
+.targets.parapet-options{grid-template-columns:repeat(3,minmax(0,1fr))}
+.parapet-options button{justify-content:center;text-align:center}
 .target-line{display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;font-size:.82rem;color:#e5c694}
 .target-line button{font-size:.73rem;min-height:32px;padding:3px 6px}
 .commit{width:100%;margin-top:7px;min-height:44px}
