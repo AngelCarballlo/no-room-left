@@ -619,6 +619,7 @@ async function sorting(p,choice){
    await order(p,bajo?'cut':'guard',bajo?1:undefined);
    await action(p,'ward');
    for(const selector of ['[data-cover="ward"]','[data-parapet="0"]','[data-parapet="1"]'])await aboveFold(p,selector);
+   for(const hint of await p.locator('[data-parapet] small').allInnerTexts())assert.match(hint,/si Buril le ataca/i);
    await p.keyboard.press('Escape');
    assert.ok(await p.locator('[data-skill="ward"]').evaluate(el=>el===document.activeElement));
    assert.ok(await p.locator('[data-commit]').isDisabled());

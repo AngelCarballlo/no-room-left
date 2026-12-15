@@ -655,7 +655,7 @@
   function targetOptions(forecast){
     if(pending==='ward')return '<div class="target-line"><b>Cobertura · 2◇</b><button class="quiet" data-back="1">Cambiar</button></div><div class="targets parapet-options">'+
       '<button data-cover="ward"><span><b>Ambos</b><small>Cubrir ahora</small></span></button>'+
-      game.allies.map((u,i)=>'<button data-parapet="'+i+'" '+(G.can(game,actor,'brace-cart',i)?'':'disabled')+'><span><b>'+names(u)+'</b><small>Frena a Buril · T3</small></span></button>').join('')+'</div>';
+      game.allies.map((u,i)=>'<button data-parapet="'+i+'" '+(G.can(game,actor,'brace-cart',i)?'':'disabled')+'><span><b>'+names(u)+'</b><small>Si Buril le ataca · T3</small></span></button>').join('')+'</div>';
 
     if(pending==='guard'){
       const intercept=G.can(game,actor,'interpose');
