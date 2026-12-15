@@ -234,6 +234,7 @@ async function spool(p,reply,rescued,choice=reply&&process.env.QA_PRIVATE_RADIO!
   const level=p.locator('[data-lock-level]');
   const op=id=>'[data-lock-action="'+id+'"]';
   assert.equal(await level.textContent(),'1');
+  assert.match(await p.locator(op('drain')).innerText(),/Agua 2 · gastas 1 purga/i);
   const plan=unlock!=='copy', useFloat=!plan&&process.env.QA_FLOAT==='1';
   const highEntry=plan||useFloat;
   assert.equal(await p.locator(op('bridge')).count(),plan?1:0);
@@ -287,6 +288,8 @@ async function spool(p,reply,rescued,choice=reply&&process.env.QA_PRIVATE_RADIO!
     assert.equal(await level.textContent(),'1');
     assert.equal(await p.locator(op('bridge')).count(),0);
     await touch(p,op('raise'));
+    assert.equal(await level.textContent(),'3');
+    assert.match(await p.locator(op('drain')).innerText(),/Agua 2 · gastas 1 purga/i);
     await aboveFold(p,op('drain')); await touch(p,op('drain'));
     assert.equal(await level.textContent(),'2');
     assert.match(await p.locator(op('cross-low')).textContent(),/≤ 2/);
