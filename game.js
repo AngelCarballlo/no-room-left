@@ -310,6 +310,7 @@
   function registry(){
     const {gate,reel,item,tablet}=departure.registry;
     const label={sent:'Original entregado',held:'Original contigo',wedged:'Carrete atrapado'};
+    const takeCost=reel==='wedged'?'Dejas la cinta en la reja':tablet==='inserted'?'Dejas la tablilla en el cierre':'Recupera el itinerario completo';
     const option=(id,title,help)=>'<button data-registry="'+id+'"><b>'+title+'</b><small>'+help+'</small></button>';
     host.innerHTML='<section class="story registry"><div class="registry-scene" data-cabinet="'+gate+'" data-reel-state="'+reel+'" data-tablet-state="'+tablet+'">'+
       svg('cabinet','cabinet-shell')+
@@ -322,12 +323,12 @@
       (item?'<div class="registry-item" data-registry-item="'+item+'"><b>'+(item==='plan'?'Plano de la esclusa':'Cita copiada')+'</b>'+
         '<p>Esclusa 06 · puerta baja · al alba.</p>'+(item==='plan'?'<p>Pasarela de servicio marcada al dorso.</p>':'')+'</div>'+
         '<button class="primary" data-go="lock">Ir a Esclusa 06 <span>→</span></button>':
-        (gate==='open'?'<p class="lede">El plano ya pasa por la abertura.</p><div class="registry-orders">'+option('take','Sacar el plano','Recupera el itinerario completo')+
+        (gate==='open'?'<p class="lede">El plano ya pasa por la abertura.</p><div class="registry-orders">'+option('take','Sacar el plano',takeCost)+
           (reel==='wedged'?option('retrieve','Retirar la cinta','Cierra la reja sin sacar el plano'):
             tablet==='inserted'?option('retrieve','Retirar la tablilla','Cierra la reja sin sacar el plano'):'')+'</div>':
           reel==='sent'?'<p class="lede">La encargada oyó a Iria y te prestó la llave.</p><div class="registry-orders">'+option('unlock','Abrir con la llave','Sin dejar nada en la reja')+'</div>':
           '<p class="lede">Iria metió el plano en tu abrigo azul. Por la reja solo se lee el margen.</p><div class="registry-orders">'+
-          option('copy','Copiar el margen','Solo la cita · conservas la cinta')+option('brace','Calzar la reja','Plano entero · pierdes la cinta')+
+          option('copy','Copiar el margen','Solo la cita · conservas la cinta')+option('brace','Calzar la reja','Plano entero · cinta como cuña')+
           (tablet==='held'?option('tablet','Encajar tablilla','Se queda en el cierre · conservas la cinta'):'')+'</div>'))+
       chapterReturn+'</article></section>';
   }

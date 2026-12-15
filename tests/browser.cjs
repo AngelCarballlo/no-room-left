@@ -211,7 +211,10 @@ async function spool(p,reply,rescued,choice=reply&&process.env.QA_PRIVATE_RADIO!
   if(unlock!=='copy'){
     assert.equal(await cabinet.getAttribute('data-cabinet'),'open');
     assert.equal(await reelState(),unlock==='brace'?'wedged':choice==='publish'?'sent':'held');
-    await aboveFold(p,'[data-registry="take"]'); await touch(p,'[data-registry="take"]');
+    await aboveFold(p,'[data-registry="take"]');
+    assert.match(await p.locator('[data-registry="take"]').innerText(),
+      unlock==='brace'?/Dejas la cinta/:unlock==='tablet'?/Dejas la tablilla/:/Recupera el itinerario completo/);
+    await touch(p,'[data-registry="take"]');
   }
   assert.equal(await p.locator('[data-registry=retrieve]').count(),0,'No prop can be withdrawn after obtaining paper or note.');
   const item=p.locator('[data-registry-item]');
