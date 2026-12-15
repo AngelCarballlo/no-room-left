@@ -581,8 +581,10 @@
     const planned=game.allies.reduce((n,a,i)=>n+(alive(a)&&plan[i]?1:0),0), required=game.allies.filter(alive).length;
     const person=game.allies[actor];
     const outcome=G.result(game), ended=!!outcome, practice=game.practice;
+    const practiceFall=practice&&outcome==='practice-fail'&&game.allies.find(u=>!alive(u));
     const practiceCue=practice?(outcome==='practice-clear'?'Lumbre libre. Ambos en pie.':
-      outcome==='practice-fail'?(game.allies.every(alive)?'Lumbre quedó encadenada.':'Alguien cayó. Vuelve a probar.'):'Libera a Lumbre sin perder a nadie.'):'';
+      outcome==='practice-fail'?({freed:'Lumbre libre.',down:'Lumbre cayó.'}[chain]||'Lumbre sigue atada.')+
+        (practiceFall?' '+names(practiceFall)+' cayó.':''):'Libera a Lumbre sin perder a nadie.'):'';
     const selectedSkill=G.skills[pending];
     const arenaTarget=(i,ally)=>!showing&&selectedSkill?.target&&pending!=='escort'&&pending!=='winch'&&
       !!selectedSkill.ally===ally&&G.can(game,actor,pending,i)?i:null;

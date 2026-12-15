@@ -1957,6 +1957,10 @@ async function practiceRun(p){
   assert.equal(await p.locator('[data-chain-state]').getAttribute('data-chain-state'),'loose');
   assert.equal(await p.locator('[data-go="yard-return"]').count(),0);
   await aboveFold(p,leave);
+  await order(p,'cut',1); await order(p,'ward'); await touch(p,'[data-commit]');
+  assert.equal(await drill.getAttribute('data-practice-result'),'practice-fail');
+  assert.match(await p.locator('.battle-message').innerText(),/Lumbre cayó/);
+  await key(retry);
   await order(p,'unhook',1); await order(p,'anchor',0);
   assert.match(await p.locator('[data-forecast="watch"]').textContent(),/Ascua cae/);
   await aboveFold(p,'[data-commit]');
@@ -1964,6 +1968,7 @@ async function practiceRun(p){
   assert.equal(await drill.getAttribute('data-practice-result'),'practice-fail');
   assert.equal(await p.locator('[data-go="practice-begin"]').count(),0);
   assert.equal(await p.locator('[data-unit="captive"].freed').count(),1,'Releasing Lumbre alone does not win the drill.');
+  assert.match(await p.locator('.battle-message').innerText(),/Lumbre libre.*Ascua cayó/);
   await aboveFold(p,retry);
   await key(retry);
   assert.equal(await hp.getAttribute('value'),'7');
