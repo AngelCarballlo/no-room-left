@@ -1955,6 +1955,10 @@ async function practiceRun(p){
   const drill=p.locator('[data-practice-result]');
   const hp=p.locator('[data-unit="coal"] .meter');
   const key=async selector=>{
+    // Focus traversal here tests the resting outcome, after its feedback rerender.
+    if(selector===retry||selector==='[data-go="practice-begin"]'){
+      await p.locator('.figurine.effect').first().waitFor({state:'detached'});
+    }
     const focused=()=>p.locator(selector).evaluate(el=>el===document.activeElement);
     for(let i=0;i<15&&!await focused();i++) await p.keyboard.press('Tab');
     assert.equal(await focused(),true);

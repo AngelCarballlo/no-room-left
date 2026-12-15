@@ -4,6 +4,16 @@
   const host=document.getElementById('game'), audio=document.getElementById('audio');
   let phase='intro', selectedRoute='', game=null, plan=[], actor=0, pending='', showing=false, feedbackTimer=0,
       sound=false, ctx=null, seenClue=false, lastEvents=[], departure=null, withdrawConfirm=false, drainPower=false;
+  // This format records accepted campaign actions, never executable code or engine objects.
+  const saveVersion=1, maxActions=1000, maxBytes=65536;
+  let bridge=null, saving=false, replaying=false, actions=[], queuedSave=null, writing=false;
+  try {
+    if(window.parent!==window){
+      const api=window.parent.GherkinSave;
+      if(api&&typeof api.load==='function'&&typeof api.save==='function')bridge=api;
+    }
+  } catch { /* Cross-origin embeds and standalone play do not use account saves. */ }
+
   const names=x=>G.units[x.id].name, alive=x=>G.up(x);
   const reduce=matchMedia('(prefers-reduced-motion: reduce)');
   const icons={attack:'✷',follow:'⌁',guard:'◇',ward:'◇',heal:'＋',ground:'⌁',rescue:'↔',winch:'↻',escort:'↗',tactic:'⌁',claim:'⌑'};
@@ -692,7 +702,7 @@
   }
   const draw=()=>phase==='battle'?battle():story();
   function note(freq=.0, stamp=.0, type='sine', len=.125, volume=.06){
-    if(!sound||!ctx)return;
+    if(replaying||!sound||!ctx)return;
     const osc=ctx.createOscillator(), gain=ctx.createGain(), now=ctx.currentTime+stamp;
     osc.type=type; osc.frequency.setValueAtTime(freq,now);
     gain.gain.setValueAtTime(.0001,now); gain.gain.exponentialRampToValueAtTime(volume,now+.017);
@@ -711,6 +721,7 @@
   }
   function redrawFocus(selector,scroll=false,top=false){
     draw();
+    if(replaying)return;
     if(top)window.scrollTo(0,0);
     const control=host.querySelector(selector);
     control?.focus({preventScroll:true});
@@ -731,6 +742,7 @@
   const restartDialog=document.getElementById('restart-dialog'), homeButton=document.getElementById('game-home');
   let restartOpener=null;
   function restartRun(scene='intro'){
+    actions=[];
     stopFeedback();
     phase=scene; selectedRoute=''; game=null; plan=[]; actor=0; pending=''; seenClue=false; departure=null; withdrawConfirm=false; drainPower=false;
     redrawFocus(scene==='yard'?'[data-clue]':'[data-go="yard"]',false,true);
@@ -782,7 +794,16 @@
     }
     const button=e.target.closest('button');
     if(!button||button.disabled)return;
-    const d=button.dataset, keyboard=e.detail===0;
+    const record=saving&&!game?.practice&&button.dataset.go!=='practice'&&button.dataset.go!=='restart'&&button.dataset.tapeReplay==null;
+    const before=record?campaignState():null;
+    const command=record&&(button.dataset.commit?['turn',plan.map(p=>p?[p.id,p.target??null]:null)]:controlKey(button));
+    applyControl(button,e.detail===0);
+    if(game?.practice||phase==='intro')return;
+    if(record&&before!==campaignState())checkpoint(command);
+    else if(saving&&button.dataset.go==='practice-begin')checkpoint(['go','yard']);
+  });
+  function applyControl(button,keyboard){
+    const d=button.dataset;
     if(phase==='battle'&&!pending&&!showing&&G.canWithdraw(game)){
       if(d.stationWithdraw!=null){withdrawConfirm=true;redrawFocus('[data-station-withdraw-cancel]',keyboard);return;}
       if(withdrawConfirm){
@@ -1059,13 +1080,17 @@
       const previous=pending; pending='';
       drawKeyboardFocus('[data-skill="'+previous+'"]',keyboard);
     }
-    else if(d.commit&&!pending&&G.play(game,plan)) {
-      showing=true; pending=''; lastEvents=game.events.slice();
+    else if(d.commit&&!pending)commitTurn(plan,keyboard);
+  }
+  function commitTurn(orders,keyboard){
+      if(!game||phase!=='battle'||!G.play(game,orders))return false;
+      showing=!replaying; pending=''; lastEvents=replaying?[]:game.events.slice();
       lastEvents.slice(0,6).forEach((item,i)=>note(item.kind==='rescue'?440:item.kind==='guard'?160:94+i*18,i*.065,item.kind==='attack'?'triangle':'sine',.16));
       actor=game.allies.findIndex(alive); if(actor<0)actor=0;
       plan=[null,null];
       const next=G.result(game)?'[data-go="'+battleExit()+'"]':firstSkill;
       drawKeyboardFocus(next,keyboard&&!!G.result(game));
+      if(replaying)return true;
       feedbackTimer=setTimeout(()=>{
         stopFeedback();
         const active=document.activeElement, review=host.querySelector('[data-turn-review]');
@@ -1079,8 +1104,8 @@
           if(reviewing)restored.querySelector('summary').focus({preventScroll:true});
         }else drawKeyboardFocus(next,keyboard&&(active===document.body||host.contains(active)));
       },reduce.matches?0:470);
-    }
-  });
+      return true;
+  }
   audio.addEventListener('click',()=>{
     try {
       if(!ctx) { const Sound=window.AudioContext||window.webkitAudioContext; if(!Sound)return; ctx=new Sound(); }
@@ -1089,5 +1114,86 @@
       audio.querySelector('span').textContent=sound?'Sonido':'Sin audio';
     } catch { sound=false; }
   });
-  draw();
+  // Compare only campaign state: opening a combat picker/withdrawal prompt is not a checkpoint.
+  const campaignState=()=>JSON.stringify([phase,selectedRoute,seenClue,drainPower,game,departure]);
+  const controlKey=button=>Object.entries(button.dataset)[0];
+  const matchesKey=(button,key,value)=>{
+    const first=controlKey(button);
+    return first?.[0]===key&&first[1]===value;
+  };
+  function checkpoint(command){
+    if(!command||actions.length>=maxActions)return;
+    actions.push(command);
+    const snapshot={version:saveVersion,data:{actions:actions.slice(),phase}};
+    if(JSON.stringify(snapshot).length>maxBytes){actions.pop();saving=false;return;}
+    queuedSave=snapshot;
+    void flushSave();
+  }
+  async function flushSave(){
+    if(writing)return;
+    writing=true;
+    try {
+      while(queuedSave){
+        const snapshot=queuedSave;
+        queuedSave=null;
+        try { await bridge.save(snapshot); } catch { /* Keep playing; the next checkpoint can retry. */ }
+      }
+    } finally { writing=false; }
+  }
+  function replayCommand(entry){
+    if(!Array.isArray(entry)||entry.length!==2)return false;
+    const [key,value]=entry;
+    if(key==='turn'){
+      if(!Array.isArray(value)||value.length!==2||!value.every(p=>p===null||Array.isArray(p)&&p.length===2&&
+        typeof p[0]==='string'&&Object.hasOwn(G.skills,p[0])&&[null,0,1].includes(p[1])))return false;
+      return commitTurn(value.map(p=>p&&({id:p[0],target:p[1]??undefined})),false);
+    }
+    if(typeof key!=='string'||!/^[a-zA-Z]{1,32}$/.test(key)||typeof value!=='string'||!/^[a-zA-Z0-9-]{0,40}$/.test(value)||
+      ['actor','skill','cover','target','parapet','back','commit','tapeReplay','stationWithdraw','stationWithdrawCancel'].includes(key)||
+      key==='go'&&(value.startsWith('practice')||value==='restart'))return false;
+    const find=(k,v)=>Array.from(host.querySelectorAll('button:not([disabled])')).find(button=>matchesKey(button,k,v));
+    if(key==='stationWithdrawConfirm'){
+      const opener=find('stationWithdraw','');
+      if(!opener)return false;
+      applyControl(opener,false);
+    }
+    const button=find(key,value);
+    if(!button)return false;
+    const before=campaignState();
+    applyControl(button,false);
+    return before!==campaignState();
+  }
+  async function resumeCampaign(){
+    host.setAttribute('aria-busy','true');
+    host.textContent='Cargando partida…';
+    let snapshot;
+    try { snapshot=await bridge.load(); }
+    catch {
+      host.removeAttribute('aria-busy');
+      draw();
+      return;
+    }
+    if(snapshot===null){
+      saving=true;
+    }else{
+      replaying=true;
+      try {
+        const recovered=snapshot?.data;
+        if(snapshot?.version!==saveVersion||!Array.isArray(recovered?.actions)||!recovered.actions.length||
+          recovered.actions.length>maxActions||JSON.stringify(snapshot).length>maxBytes)throw Error('Formato incompatible');
+        draw();
+        if(!recovered.actions.every(replayCommand)||phase!==recovered.phase||phase==='intro'||game?.practice)throw Error('Progreso incompatible');
+        actions=recovered.actions;
+        saving=true;
+      } catch {
+        restartRun();
+        try { bridge.incompatible?.(); } catch { /* The wrapper may have closed. */ }
+      } finally { replaying=false; }
+    }
+    host.removeAttribute('aria-busy');
+    draw();
+    window.scrollTo(0,0);
+  }
+  if(bridge)void resumeCampaign();
+  else draw();
 })();
