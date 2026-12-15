@@ -1370,6 +1370,11 @@ async function cross(p,history,firstSkiff=false,rescued=true){
     assert.match(await p.locator('[data-voyage="special"]').textContent(),new RegExp(boat));
     assert.equal(await p.locator('[data-voyage="special"]').getAttribute('data-seats'),String(seats));
     assert.equal(await shore.textContent(),String(safe),'Unlocking a boat does not magically move passengers.');
+    if(history==='canal'){
+      assert.equal(await canalTrips.count(),1,'Preparing the launch preserves the comparison until spending.');
+      assert.match(await canalTrips.textContent(),/en ambos|en lancha.*en bote/);
+      await aboveFold(p,'[data-kit-trips]');
+    }
     await aboveFold(p,'[data-voyage="special"]');
     if(process.env.QA_OUT) await p.screenshot({path:path.join(process.env.QA_OUT,'estuary-ready-'+history+'.png')});
     while(safe<total){

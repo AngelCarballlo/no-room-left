@@ -193,8 +193,8 @@
     const trip=departure.crossing, {source,total,safe,ready,last,tarp}=trip;
     const boat=ferry[source], done=safe===total, kit=keepsCanalKit(trip);
     const ordinaryTrips=Math.ceil((total-safe)/skiff.seats), launchTrips=Math.ceil((total-safe)/boat.seats);
-    const kitHint=launchTrips===ordinaryTrips?
-      (ordinaryTrips===1?'El mismo viaje':'Los mismos '+ordinaryTrips+' viajes')+' · en lancha gastas botiquín':
+    const sameTrips=launchTrips===ordinaryTrips;
+    const kitTrips=sameTrips?(ordinaryTrips===1?'El mismo viaje':'Los mismos '+ordinaryTrips+' viajes'):
       launchTrips+(launchTrips===1?' viaje':' viajes')+' en lancha · '+ordinaryTrips+' en bote';
     const voyage=(id,craft)=>'<button data-voyage="'+id+'" data-seats="'+craft.seats+'"><b>'+craft.name+'</b><small>'+craft.seats+
       (id==='cargo'?' plaza · cubre una espera en Patio o a dos en Costa':kit&&id==='skiff'?' plazas · guardas botiquín':kit&&id==='special'?' plazas · gastas botiquín':' plazas ↗')+'</small></button>';
@@ -206,8 +206,8 @@
       '</div></div><article>'+header(done?'CAPÍTULO 01 / A SALVO':'ÚLTIMO ATRAQUE',done?'La otra orilla':'El estuario')+
       '<p class="cross-status" role="status">'+safe+' de '+total+' a salvo</p>'+
       (done?'<p class="chapter-note" data-chapter-end>En el libro del refugio está su firma: tu hermana volvió por los rezagados.</p>'+refugeEntrance+chapterReturn:
-        (ready?'<p class="ferry-clue">'+(kit?'Hay que vendar al barquero para usarla.':boat.clue)+'</p>':'<button class="quiet cross-use" data-use-crossing="1">'+boat.action+
-          (kit?'<small data-kit-trips>'+kitHint+'</small>':'')+'</button>')+
+        (ready?'<p class="ferry-clue"'+(kit?' data-kit-trips':'')+'>'+(kit?kitTrips+(sameTrips?' en ambos':''):boat.clue)+'</p>':'<button class="quiet cross-use" data-use-crossing="1">'+boat.action+
+          (kit?'<small data-kit-trips>'+kitTrips+(sameTrips?' · en lancha gastas botiquín':'')+'</small>':'')+'</button>')+
         '<div class="cross-boats" role="group" aria-label="Llevar pasajeros a la otra orilla">'+voyage('skiff',skiff)+(ready?voyage('special',boat):'')+(safe===0?voyage('cargo',tarpBoat):'')+'</div>')+
       '</article></section>';
   }
