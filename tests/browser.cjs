@@ -1754,8 +1754,8 @@ async function ending(p,expected,route,rescued=false,pierPlan='protect',exit=res
     await aboveFold(p,'[data-go="restart"]');
     if(process.env.QA_OUT) await p.screenshot({path:path.join(process.env.QA_OUT,route+'-'+(rescued?'rescue':'empty')+'.png')});
   }else assert.equal(await p.locator('[data-destination]').count(),0);
-  await touch(p,'[data-go="restart"]');
-  if(route){
+  await touch(p,route?'[data-go="restart"]':'#game-home');
+  {
     const confirm=p.getByRole('dialog',{name:'¿Volver a la estación?'});
     assert.equal(await confirm.count(),1,'One tap on an advanced run must ask before going to intro.');
     assert.equal(await p.locator('[data-go="yard"]').count(),0);
@@ -1908,10 +1908,20 @@ async function stationRematch(p,route,key){
   assert.equal(await p.locator(retry).count(),1,'A first loss allows a local rematch rather than going through the title and repeating the approach.');
   await aboveFold(p,retry);
   assert.equal(await p.locator(retry).evaluate(el=>el===document.activeElement),true);
-  assert.equal(await p.locator('[data-go="restart"]').count(),1,'The player may instead return to the title.');
-  await aboveFold(p,'[data-go="restart"]');
+  const change='[data-go="yard-return"]';
+  assert.match(await p.locator(change).innerText(),/Cambiar de entrada/);
+  assert.equal(await p.locator('[data-go="restart"]').count(),0,'The mast still returns to title without a duplicate button.');
+  await aboveFold(p,change);
+  await aboveFold(p,'#game-home');
   if(process.env.QA_OUT) await p.screenshot({path:path.join(process.env.QA_OUT,'station-defeat-'+route+'.png')});
-  if(key) await p.keyboard.press('Enter'); else await touch(p,retry);
+  if(key)await p.keyboard.press('Enter');
+  else {
+    await touch(p,change);
+    assert.equal(await p.locator('[data-clue]').getAttribute('aria-pressed'),'true');
+    assert.equal(await p.locator('[data-commit]').count(),0);
+    assert.ok(await p.locator('[data-route="'+route+'"]').evaluate(el=>el===document.activeElement));
+    await touch(p,'[data-route="'+route+'"]');
+  }
   const chain=p.locator('[data-chain-state]'), hp=p.locator('[data-unit="captive"] .meter');
   assert.equal(await chain.getAttribute('data-chain-state'),'taut');
   assert.equal(await hp.getAttribute('value'),route==='drain'?'27':'34');
@@ -1921,11 +1931,6 @@ async function stationRematch(p,route,key){
   assert.equal(await p.locator('[data-turn-review]').count(),0);
   assert.equal(await p.locator('[data-go="yard-return"]').count(),1);
   if(key) assert.equal(await p.locator('[data-skill="cut"]').evaluate(el=>el===document.activeElement),true);
-  if(!key){
-    await touch(p,'[data-go="yard-return"]');
-    assert.equal(await p.locator('[data-clue]').getAttribute('aria-pressed'),'true');
-    await touch(p,'[data-route="'+route+'"]');
-  }
   await order(p,'cut',route==='drain'?1:0); if(route==='drain')await order(p,'anchor',0); else await order(p,'ground');
   await commit(p);
   assert.equal(await chain.getAttribute('data-chain-state'),'loose');

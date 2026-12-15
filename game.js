@@ -120,7 +120,8 @@
       const ending=E.defeat;
       host.innerHTML='<section class="story epilogue"><div class="hero-scene">'+svg(ending.art,'hero-ending')+'<span class="plate">ESTACIÓN 07 / EPÍLOGO</span></div><article>'+
         header(ending.label,ending.head)+'<p class="lede">'+ending.body+'</p>'+
-        '<button class="primary" data-go="station-retry">Reintentar combate <span>↺</span></button>'+chapterReturn+'</article></section>';
+        '<button class="primary" data-go="station-retry">Reintentar combate <span>↺</span></button>'+
+        '<button class="quiet chapter-return" data-go="yard-return">Cambiar de entrada</button></article></section>';
     }
   }
   function epilogue(){
@@ -787,7 +788,7 @@
     if(d.go==='practice'&&phase==='intro'||d.go==='practice-retry'&&game?.practice&&G.result(game)) startStation('drain',keyboard,true);
     else if(d.go==='practice-begin'&&game?.practice&&G.result(game)==='practice-clear'){restartRun('yard');note(196);}
     else if(d.go==='yard') { phase='yard'; note(196); drawKeyboardFocus('[data-clue]',keyboard); }
-    else if(d.go==='yard-return'&&beforeFirstTurn()){
+    else if(d.go==='yard-return'&&(beforeFirstTurn()||phase==='epilogue'&&game&&!game.stage&&G.result(game)==='defeat')){
       const from=selectedRoute;
       phase='yard'; selectedRoute=''; game=null; plan=[]; pending='';
       redrawFocus('[data-route="'+from+'"]',keyboard,true);
