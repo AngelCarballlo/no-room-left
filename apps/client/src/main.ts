@@ -1,4 +1,7 @@
 import "./style.css";
+import "./match-report.css";
+import { matchReportMarkup } from "./match-report";
+import type { PlayerFrame } from "../../../packages/sim/src/match-report";
 import { openAccounts, playAccess } from "./accounts";
 import {
   inviteSpectatorDialog,
@@ -82,7 +85,8 @@ const music = createMenuScore({
   source: import.meta.env.BASE_URL + "art/arena-theme.ogg",
   update: paintMusic,
 });
-const musicButton = '<button type="button" class="link music-toggle" data-menu-music aria-label="Música de menú" aria-pressed="false">♫ Música</button>';
+const musicButton =
+  '<button type="button" class="link music-toggle" data-menu-music aria-label="Música de menú" aria-pressed="false">♫ Música</button>';
 function paintMusic() {
   const button = app.querySelector<HTMLButtonElement>("[data-menu-music]");
   if (button) button.setAttribute("aria-pressed", String(music.playing()));
@@ -343,7 +347,7 @@ function attach(r: Room) {
     if (l.phase === "lobby") showLobby();
     else if (stage !== "end" && stage !== "game") void startGame();
   });
-  r.onMessage("snapshot", (s: Snapshot) => {
+  r.onMessage("snapshot", (s: PlayerFrame) => {
     if (room !== r) return;
     snapshot = s;
     if (!lobby) return;
@@ -457,7 +461,8 @@ function showLobby() {
           "</small></span></button>",
       )
       .join("") +
-    '</div><div class="ready"><span class="menu-music-control">' + musicButton +
+    '</div><div class="ready"><span class="menu-music-control">' +
+    musicButton +
     '<input type="range" min="0" max="100" step="1" data-menu-volume aria-label="Volumen de la música"></span><button class="link" id="leave">Salir</button><button id="ready">' +
     (me.ready ? "Cancelar listo" : "Marcar listo") +
     "</button>" +
@@ -769,32 +774,41 @@ function hud(s: Snapshot) {
     ctx.fillRect(x - r, y - r, 2 * r, 2 * r);
   }
 }
-function finish(s: Snapshot) {
+function finish(s: PlayerFrame) {
+  if (s.winner === null) return;
   closeSpectatorInvitation();
   stage = "end";
   music.stop();
   disposeView();
   saveToken(null);
   const me = s.units.find((u) => u.id === room?.sessionId);
+  const owner = s.report?.find((row) => row.you);
   const won = s.winner === team;
   const gesture = won ? resultGesture(me, s.winner) : undefined;
   app.className = "portal";
   app.innerHTML =
     brand() +
-    (gesture ? '<section class="result result-victory">' : '<section class="result">') +
+    (gesture
+      ? '<section class="result result-victory">'
+      : '<section class="result">') +
     (gesture ? gestureMarkup(gesture, import.meta.env.BASE_URL) : seal()) +
     label("ACTA DEL ENCUENTRO") +
     "<h1>" +
     (won ? "Victoria" : "Derrota") +
     "</h1><p>El bando " +
-    TEAM[s.winner as 0 | 1] +
+    TEAM[s.winner] +
     ' controla el crisol.</p><div class="boxstats"><span>Duración <b>' +
     clockText(s.tick) +
     "</b></span><span>Bajas <b>" +
-    (me?.kills || 0) +
+    (owner?.kills ?? me?.kills ?? "—") +
     "</b></span><span>Muertes <b>" +
-    (me?.deaths || 0) +
-    '</b></span></div><button id="leave" class="primary">Volver al vestíbulo →</button></section>';
+    (owner?.deaths ?? me?.deaths ?? "—") +
+    "</b></span></div>" +
+    matchReportMarkup(s.report, team, s.winner) +
+    '<button id="leave" class="primary">Volver al vestíbulo →</button></section>';
+  const title = app.querySelector<HTMLElement>(".result h1")!;
+  title.tabIndex = -1;
+  title.focus({ preventScroll: true });
   document.querySelector<HTMLButtonElement>("#leave")!.onclick = exit;
 }
 home();
