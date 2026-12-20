@@ -164,7 +164,7 @@ function home(message = "") {
           "</span></button>",
       )
       .join("") +
-    '</div></fieldset><button class="primary" data-create>Crear sala <span>→</span></button><button class="queue" data-queue>Buscar rivales <span>↗</span></button><div class="divider">O ENTRA CON CÓDIGO</div><form id="join"><label class="sr" for="code">Código de invitación</label><input id="code" maxlength="16" placeholder="CÓDIGO" autocomplete="off" autocapitalize="characters" spellcheck="false" required><button>Entrar ↗</button></form><button class="link reconnect" ' +
+    '</div></fieldset><button class="primary" data-create>Crear sala <span>→</span></button><button class="queue" data-queue>Buscar rivales <span>↗</span></button><div class="divider">O ENTRA CON CÓDIGO</div><form id="join"><label class="sr" for="code">Código de invitación</label><input id="code" maxlength="16" placeholder="CÓDIGO DE SALA" autocomplete="off" autocapitalize="characters" spellcheck="false" required><button>Entrar ↗</button></form><button class="link reconnect" ' +
     (getToken() ? "" : "hidden") +
     ' data-reconnect>Reconectar con mi partida →</button><p class="notice" id="notice" role="status"></p></article></section><footer>GHERKIN GAMES <span>CUADERNO DEL CRISOL &nbsp; / &nbsp; I</span></footer>';
   const mast = app.querySelector(".mast")!;
@@ -263,7 +263,18 @@ async function connect(
       home(message);
       if (method === "join")
         document.querySelector<HTMLInputElement>("#code")!.value = code;
-      openAccounts(message, access, clearResume, showWatch);
+      openAccounts(
+        message,
+        access,
+        clearResume,
+        showWatch,
+        method === "join"
+          ? () => {
+              // Only resume this explicit join, never create, start, or use another code.
+              if (stage === "home") void connect("join", code);
+            }
+          : undefined,
+      );
       return;
     }
     home(
@@ -273,6 +284,13 @@ async function connect(
           ? "No se pudo entrar. Comprueba el código y si quedan plazas."
           : "No se pudo crear la sala. Comprueba la conexión con el servidor.",
     );
+    if (method === "join") {
+      const field = document.querySelector<HTMLInputElement>("#code");
+      if (field) {
+        field.value = code;
+        field.focus();
+      }
+    }
   } finally {
     busy = false;
   }

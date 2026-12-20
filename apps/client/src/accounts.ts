@@ -39,9 +39,10 @@ export function openAccounts(
   knownAccess: Access | null = null,
   onSessionEnd = () => {},
   onSpectator?: (venue: SpectatorInvite) => void,
+  resumeJoin?: () => void,
 ) {
   // Guests never need to open this dialog or request private account data.
-  if (document.querySelector(".account-panel")) return;
+  if (document.querySelector(".account-panel[open]")) return;
   const element = document.createElement("dialog");
   element.className = "account-panel";
   element.setAttribute("aria-labelledby", "account-title");
@@ -108,7 +109,8 @@ export function openAccounts(
     return whenResolved(
       promise,
       ++ticket,
-      () => (alive ? ticket : -1),
+      // Native close removes the open state immediately; the close event is queued.
+      () => (alive && element.open ? ticket : -1),
       render,
       failed,
     );
@@ -165,7 +167,11 @@ export function openAccounts(
     content.innerHTML =
       '<div class="account-auth"><aside><h3>' +
       (register ? "Tu alias en la arena" : "Vuelve a la arena") +
-      '</h3><p>Elige un alias para jugar. No uses tu nombre real ni compartas tu contraseña con nadie.</p><p>Tu historial se vincula a la cuenta cuando entras en una sala después de iniciar sesión.</p></aside><div><div class="account-tabs"><button id="account-login-tab" type="button" aria-pressed="' +
+      "</h3><p>Elige un alias para jugar. No uses tu nombre real ni compartas tu contraseña con nadie.</p>" +
+      (resumeJoin
+        ? "<p>La sala está guardada. Entrarás en ella al iniciar sesión.</p>"
+        : "<p>Tu historial se vincula a la cuenta cuando entras en una sala después de iniciar sesión.</p>") +
+      '</aside><div><div class="account-tabs"><button id="account-login-tab" type="button" aria-pressed="' +
       !register +
       '">Entrar</button><button id="account-join-tab" type="button" aria-pressed="' +
       register +
@@ -178,7 +184,7 @@ export function openAccounts(
         ? '<label for="account-repeat">Repite la contraseña</label><input id="account-repeat" name="repeat" type="password" minlength="12" maxlength="128" autocomplete="new-password" required><small>Entre 3 y 24 caracteres. Empieza por una letra sin tilde o un número; puedes usar guiones.</small>'
         : "") +
       (register && (access?.requireInvite || access === null)
-        ? '<label for="account-invite">Código de invitación</label><input id="account-invite" name="invite" type="password" maxlength="512" autocomplete="off" ' +
+        ? '<label for="account-invite">Código de acceso a la versión privada</label><input id="account-invite" name="invite" type="password" maxlength="512" autocomplete="off" ' +
           (access?.requireInvite ? "required" : "") +
           ">"
         : "") +
@@ -222,6 +228,11 @@ export function openAccounts(
           ? api.register(alias, password, inviteCode)
           : api.login(alias, password),
         (value) => {
+          if (resumeJoin) {
+            close();
+            resumeJoin();
+            return;
+          }
           profile = value.profile;
           authenticated("history", "", "#account-section");
         },
@@ -239,7 +250,7 @@ export function openAccounts(
       return;
     }
     const viewTicket = ++ticket;
-    const active = () => alive && viewTicket === ticket;
+    const active = () => alive && element.open && viewTicket === ticket;
     tab = section;
     const me = profile;
     const alias = escape(me.alias);

@@ -13,3 +13,7 @@ All six models, portraits, synthetic sound effects and the menu score were made 
 From the same match camera: twin tusk curves signal Colmillo's bite during its existing channel; the jaw opens, holds and releases. Actual HP loss or a reported projectile impact gets a separate short stamped mark. No wind-up, stun, range or damage was added. Rodel keeps the closed shell through the existing charge; a reported collision or wave releases it. The shell's high-contrast rivets and paneled face read while it spins.
 
 Ranged cues use dart (Zarza), shard (Fragua) and bolt silhouettes, with a short direction trace at most 3.35 visual units. They do not predict trajectories, detection or hits. Aimed movement, bites and charge do not throw a fake projectile. Under reduced motion the same cues remain as static stamps. At most 32 marks remain live; their materials are reused and cleaned up with the scene.
+
+## Audible combat
+
+Rodel, Colmillo, Zarza and Fragua have different primary cast signatures. Impacts, rolling collisions/waves and orbital interceptions use separate cues from the existing team-filtered snapshot. A confirmed loss of the local player's HP has its own thump. An anonymous projectile impact is not attributed to a shooter. The mix cannot reveal units or actions that were not already sent to that player. Spectator playback is silent and muting the player also cuts the current effects.
