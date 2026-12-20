@@ -1,0 +1,11 @@
+{
+  "name": "@gherkin/stripe-sandbox-experiment",
+  "version": "0.1.0",
+  "type": "module",
+  "private": true,
+  "description": "Unwired Stripe Sandbox diagnostics; no production integration or fulfillment.",
+  "engines": {"node": ">=24 <25"},
+  "scripts": {"test": "node --test test/*.test.mjs", "typecheck": "tsc -p tsconfig.json"},
+  "dependencies": {"stripe": "23.4.0"},
+  "devDependencies": {"@types/node": "24.10.1", "typescript": "5.9.3"}
+}
