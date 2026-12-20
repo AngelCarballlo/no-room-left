@@ -1,0 +1,53 @@
+name: Validate and release exact main revision
+on:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run check
+      - run: npx playwright-core install --with-deps chromium
+      - run: npm run smoke:browser
+      - run: bash scripts/package-release.sh
+      - name: Publish immutable, source-tagged pair
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag="arena-$GITHUB_SHA"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            git fetch --no-tags origin "refs/tags/$tag"; test "$(git rev-parse 'FETCH_HEAD^{commit}')" = "$GITHUB_SHA"
+            dir=$(mktemp -d); gh release download "$tag" --dir "$dir"; (cd "$dir" && sha256sum -c SHA256SUMS)
+            test "$(jq -r .source "$dir/version.json")" = "$GITHUB_SHA"
+          else
+            gh release create "$tag" release/* --target "$GITHUB_SHA" --title "La Liza · ${GITHUB_SHA:0:8}" --notes "Client and authoritative server; protocol 1. See docs/operations.md."
+          fi
+  deploy:
+    needs: release
+    if: vars.ARENA_DEPLOY_ENABLED == 'true'
+    runs-on: [self-hosted, linux, arena-production]
+    environment: arena-production
+    concurrency:
+      group: arena-production
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+      - name: Only advance the live service to the current main
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          current=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)
+          if [ "$current" = "$GITHUB_SHA" ]; then bash scripts/deploy.sh "$GITHUB_SHA"; fi
