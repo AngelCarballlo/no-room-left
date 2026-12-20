@@ -21,3 +21,5 @@ Rodel, Colmillo, Zarza and Fragua have different primary cast signatures. Impact
 ## Victory act
 
 The six victory gestures are rendered from the existing game GLBs, using one short pose sequence per character. The local winner's result card fetches one ~70–95 KB animated WebP and plays it once. Reduced motion selects the final still. No canvas is created; defeats and the separate spectator result keep their existing art. See the two commands in `make_result_gestures.py` to regenerate the art.
+
+The original 12.72-second menu loop is unchanged. The separate menu controls remember their own volume and mute, never start before a gesture, and pause on entering a match, the spectator screen, the result, or leaving the page.

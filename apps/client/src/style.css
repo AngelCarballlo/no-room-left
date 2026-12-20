@@ -488,6 +488,26 @@ legend,
 .ready .link {
   margin-right: auto;
 }
+.mast .music-toggle {
+  margin-right: 10px;
+  font-size: 12px;
+}
+.menu-music-control {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin-right: auto;
+}
+.ready .menu-music-control .music-toggle {
+  margin-right: 0;
+}
+.music-toggle[aria-pressed="true"] {
+  color: #ffda95;
+}
+.menu-music-control input {
+  width: 82px;
+  accent-color: var(--gold);
+}
 .ready label {
   font-size: 12px;
 }

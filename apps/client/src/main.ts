@@ -8,6 +8,7 @@ import {
 import type { SpectatorInvite } from "./spectator-api";
 import type { Access } from "./account-api";
 import { unlockArtAudio } from "./art/sound";
+import { createMenuScore } from "./menu-score";
 import { gestureMarkup, resultGesture } from "./result-gesture";
 import { Client, type Room } from "colyseus.js";
 import {
@@ -77,18 +78,25 @@ let stage: "home" | "lobby" | "game" | "end" | "spectator" = "home",
   armed: Slot | undefined;
 let reconnecting = false,
   manualLeave = false;
-let music: HTMLAudioElement | undefined;
-function menuMusic(on: boolean) {
-  if (!on) {
-    music?.pause();
-    return;
-  }
-  if (!volume) return;
-  music ??= new Audio(import.meta.env.BASE_URL + "art/arena-theme.ogg");
-  music.loop = true;
-  music.volume = 0.16;
-  void music.play().catch(() => {});
+const music = createMenuScore({
+  source: import.meta.env.BASE_URL + "art/arena-theme.ogg",
+  update: paintMusic,
+});
+const musicButton = '<button type="button" class="link music-toggle" data-menu-music aria-label="Música de menú" aria-pressed="false">♫ Música</button>';
+function paintMusic() {
+  const button = app.querySelector<HTMLButtonElement>("[data-menu-music]");
+  if (button) button.setAttribute("aria-pressed", String(music.playing()));
+  const slider = app.querySelector<HTMLInputElement>("[data-menu-volume]");
+  if (slider) slider.value = String(Math.round(music.gain() * 100));
 }
+function setupMusic() {
+  const button = app.querySelector<HTMLButtonElement>("[data-menu-music]");
+  if (button) button.onclick = () => music.toggle();
+  const slider = app.querySelector<HTMLInputElement>("[data-menu-volume]");
+  if (slider) slider.oninput = () => music.setGain(Number(slider.value) / 100);
+  paintMusic();
+}
+window.addEventListener("pagehide", music.stop);
 
 const tokenKey = "gherkin-liza/reconnect-v1";
 function getToken() {
@@ -133,6 +141,7 @@ let stopWatching: (() => void) | undefined;
 function showWatch(venue: SpectatorInvite) {
   if (stage !== "home") return;
   stage = "spectator";
+  music.stop();
   stopWatching = mountSpectator(app, venue, home);
 }
 function home(message = "") {
@@ -140,7 +149,7 @@ function home(message = "") {
   stopWatching = undefined;
   closeSpectatorInvitation();
   stage = "home";
-  menuMusic(false);
+  music.stop();
   app.className = "portal";
   app.innerHTML =
     brand() +
@@ -186,7 +195,9 @@ function home(message = "") {
     if (value) access = value;
     if (detail.isConnected) renderAccess();
   });
+  mast.insertAdjacentHTML("beforeend", musicButton);
   mast.append(accountButton);
+  setupMusic();
   feedback(
     message ||
       (!endpoint ? "Este cliente aún no tiene un servidor configurado." : ""),
@@ -206,33 +217,34 @@ function home(message = "") {
       }),
   );
   document.querySelector<HTMLButtonElement>("[data-create]")!.onclick = () =>
-    connect("create");
+    connect("create", "", true);
   document.querySelector<HTMLButtonElement>("[data-queue]")!.onclick = () =>
-    connect("queue");
+    connect("queue", "", true);
   document.querySelector<HTMLButtonElement>("[data-reconnect]")!.onclick = () =>
-    connect("resume");
+    connect("resume", "", true);
   document.querySelector<HTMLFormElement>("#join")!.onsubmit = (e) => {
     e.preventDefault();
     const code = roomCode(
       document.querySelector<HTMLInputElement>("#code")!.value,
     );
     if (!code) return feedback("Comprueba el código de la sala.");
-    void connect("join", code);
+    void connect("join", code, true);
   };
 }
 async function connect(
   method: "join" | "create" | "resume" | "queue",
   code = "",
+  fromGesture = false,
 ) {
   if (busy) return;
   if (!client)
     return feedback("No hay servidor configurado para esta versión.");
   busy = true;
   manualLeave = false;
-  menuMusic(true);
+  if (fromGesture) music.startFromGesture();
   void unlockArtAudio().catch(() => {});
   document
-    .querySelectorAll<HTMLButtonElement>("button")
+    .querySelectorAll<HTMLButtonElement>("button:not([data-menu-music])")
     .forEach((b) => (b.disabled = true));
   feedback(
     method === "resume" ? "Reconectando…" : "Conectando con el servidor…",
@@ -445,7 +457,8 @@ function showLobby() {
           "</small></span></button>",
       )
       .join("") +
-    '</div><div class="ready"><button id="music" class="link" aria-label="Activar o pausar música">♫ Música</button><button class="link" id="leave">Salir</button><button id="ready">' +
+    '</div><div class="ready"><span class="menu-music-control">' + musicButton +
+    '<input type="range" min="0" max="100" step="1" data-menu-volume aria-label="Volumen de la música"></span><button class="link" id="leave">Salir</button><button id="ready">' +
     (me.ready ? "Cancelar listo" : "Marcar listo") +
     "</button>" +
     (host
@@ -469,8 +482,7 @@ function showLobby() {
     );
   document.querySelector<HTMLButtonElement>("#ready")!.onclick = () =>
     select(hero, team, !me.ready);
-  document.querySelector<HTMLButtonElement>("#music")!.onclick = () =>
-    menuMusic(!music || music.paused);
+  setupMusic();
   document.querySelector<HTMLButtonElement>("#copy")!.onclick = async () => {
     try {
       await navigator.clipboard.writeText(l.code);
@@ -520,7 +532,7 @@ function disposeView() {
 function exit() {
   closeSpectatorInvitation();
   manualLeave = true;
-  menuMusic(false);
+  music.stop();
   const r = room;
   room = null;
   if (r) void r.leave().catch(() => {});
@@ -537,7 +549,7 @@ function send(cmd: Command) {
 async function startGame() {
   if (!room || !lobby || stage === "game") return;
   stage = "game";
-  menuMusic(false);
+  music.stop();
   const serial = ++inGameLoad;
   app.className = "match";
   app.innerHTML =
@@ -760,6 +772,7 @@ function hud(s: Snapshot) {
 function finish(s: Snapshot) {
   closeSpectatorInvitation();
   stage = "end";
+  music.stop();
   disposeView();
   saveToken(null);
   const me = s.units.find((u) => u.id === room?.sessionId);
