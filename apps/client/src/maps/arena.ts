@@ -1,44 +1,52 @@
 import {TransformNode} from '@babylonjs/core/Meshes/transformNode';
 import type {Scene} from '@babylonjs/core/scene';
+import {RawTexture} from '@babylonjs/core/Materials/Textures/rawTexture';
+import {Texture} from '@babylonjs/core/Materials/Textures/texture';
+import {VertexBuffer} from '@babylonjs/core/Buffers/buffer';
 import {clearance,getArena, type Mode} from '../../../../packages/maps/index.mjs';
 import {Sculpt,paint,rgb,mix,random,type V,type C} from './mesh';
 import {createVision,type Sight} from './vision';
 import {tideworks} from './tideworks';
+import {bank,coastalGround,grainPixels,noise,river,smooth} from './coast';
+import {stonework} from './stonework';
 export {createWorldEntity} from './entities';
 
 const grass=rgb(0x50724c),sage=rgb(0x749168),moss=rgb(0x344c45),slate=rgb(0x526561),cliff=rgb(0x3c5454);
 const bronze=rgb(0xba864f),brass=rgb(0xe7bd78),wood=rgb(0x755941),salt=rgb(0xcdcab0);
 const teamMark=[rgb(0x57dbcc),rgb(0xea8b7b)];
-const smooth=(t:number)=>{const a=Math.max(0,Math.min(1,t));return a*a*(3-2*a);};
 export function buildArena(scene:Scene,mode:Mode){
  const a=getArena(mode),compact=mode==='2v2',root=new TransformNode(a.label,scene),mat=paint(scene,'map-ink');
  const terrain=new Sculpt(),props=new Sculpt(),lights=new Sculpt(),shadows=new Sculpt(),rng=random(compact?8311:60319);
- const river=(z:number)=>.9*Math.sin(z*.145)+.35*Math.sin(z*.32);
- const wav=(x:number,z:number)=>.5+.25*Math.sin(x*.45+z*.3)+.25*Math.cos(z*.7-x*.16);
- const bank=(x:number,z:number)=>Math.abs(x-river(z));
- const height=(x:number,z:number,c=clearance(a,x,z))=>{
-  const d=bank(x,z);if(c>=0)return -.025;if(d<2.8)return -1.35+1.33*smooth((d-1.6)/1.2);
-  return -.025+smooth((-c-.1)/2.2)*(.6+1.6*wav(x*.4,z*.43)+.28*wav(x,z));
- };
+ const groundMat=paint(scene,'weathered-bank');
+ const grain=RawTexture.CreateRGBATexture(grainPixels(128),128,128,scene,true,false,Texture.LINEAR_LINEAR_MIPNEAREST);
+ grain.coordinatesIndex=1;grain.wrapU=grain.wrapV=Texture.WRAP_ADDRESSMODE;
+ groundMat.ambientTexture=grain;
+ const wav=(x:number,z:number)=>noise(x*.29,z*.38)*.7+noise(x*.095,z*.10)*.30;
+ const {height}=coastalGround(a);
  // Sample continuous road shoulders and tonal slopes at vertices, not one flat colour per triangle.
  const step=.72,nx=Math.ceil((a.bounds.x+4)*2/step),nz=Math.ceil((a.bounds.z+4)*2/step);
- const cap=(n:number)=>Math.max(0,Math.min(1,n));
+ const uvs:number[]=[];
  for(let iz=0;iz<=nz;iz++)for(let ix=0;ix<=nx;ix++){
   const x=(ix-nx/2)*step,z=(iz-nz/2)*step,c=clearance(a,x,z),d=bank(x,z),y=height(x,z,c);
-  const j=wav(x,z)*.62+wav(x*.23,z*.23)*.38;
-  const turf=mix(compact?rgb(0x304d44):rgb(0x345557),compact?rgb(0x829569):rgb(0x88936e),j*.83);
-  const heath=mix(turf,mix(grass,sage,j),smooth((c+3)/3)*.65);
-  const side=mix(z>0?rgb(0x91a178):rgb(0x86926d),z>0?rgb(0xb9c59e):rgb(0xb8a886),j*.69);
-  const main=compact?1-smooth((Math.abs(z)-3)/1.7):smooth((Math.abs(z)-9)/4);
-  const mud=mix(side,mix(rgb(0xb7a388),rgb(0xdbccab),j),main);
-  let u=mix(heath,mud,smooth((c+.48)/1.28));
-  if(d<3.05&&c<0)u=mix(u,mix(rgb(0x276269),rgb(0x678e81),j),smooth((3.05-d)/.85)*smooth(-c));
+  const j=wav(x,z),sand=noise(x*.64,z*.54),fold=noise(x*.18+z*.10,z*.27);
+  const turf=mix(compact?rgb(0x466653):rgb(0x35585a),compact?rgb(0x98a37b):rgb(0x859780),j*.94);
   const gx=(height(x+.21,z)-height(x-.21,z))/.42,gz=(height(x,z+.21)-height(x,z-.21))/.42;
-  const diffuse=(.86+.18*cap((1-.57*gx+.42*gz)/Math.hypot(gx,1,gz)));
-  terrain.p.push(x,y,z);terrain.c.push(u[0]*diffuse,u[1]*diffuse,u[2]*diffuse,1);
+  const slope=Math.hypot(gx,gz);
+  const stratum=smooth((Math.sin(y*17+fold*2.7+x*.16)*.5+.5)*1.4);
+  const ledge=mix(rgb(0x54645d),compact?rgb(0xbabd9f):rgb(0x9fb2a7),.24+stratum*.58);
+  const heath=mix(turf,ledge,smooth((slope-.12)*1.24)*(.38+fold*.61));
+  const shore=mix(rgb(0x6f7a68),rgb(0xc5bb91),.22+.65*sand);
+  const side=mix(z>0?rgb(0xa3b193):rgb(0x9d986e),z>0?rgb(0xc3c8a9):rgb(0xcbba96),j*.77);
+  const main=compact?1-smooth((Math.abs(z)-3)/1.7):smooth((Math.abs(z)-9)/4);
+  const road=mix(side,mix(rgb(0xb4a38d),rgb(0xe2cdb1),.29+j*.53),main);
+  let u=mix(heath,shore,smooth((c+1.00)/.96)*.86);u=mix(u,road,smooth((c+.38)/1.03));
+  if(d<3.12&&c<0)u=mix(u,mix(rgb(0x2a6670),rgb(0x6b8982),j),smooth((3.12-d)/.85)*smooth(-c));
+  const light=(1-.64*gx+.51*gz)/Math.hypot(gx,1,gz);
+  const diffuse=(.69+.36*Math.max(0,Math.min(1,light)));
+  terrain.p.push(x,y,z);terrain.c.push(u[0]*diffuse,u[1]*diffuse,u[2]*diffuse,1);uvs.push(x/8.2,z/8.2);
  }
  for(let z=0;z<nz;z++)for(let x=0;x<nx;x++){const i=z*(nx+1)+x,down=i+nx+1;terrain.i.push(i,down+1,i+1,i,down,down+1);}
- const floor=terrain.build(scene,'pickable-terrain',root,mat);floor.isPickable=true;floor.metadata={arenaGround:true};
+ const floor=terrain.build(scene,'pickable-terrain',root,groundMat);floor.setVerticesData(VertexBuffer.UV2Kind,uvs,false);floor.isPickable=true;floor.metadata={arenaGround:true};
  // Meandering cut, coloured water and long foam threads. Raise only the three actual crossings.
  const water=new Sculpt();
  for(let z=-a.bounds.z-4;z<a.bounds.z+4;z+=.75){
@@ -67,6 +75,7 @@ export function buildArena(scene:Scene,mode:Mode){
  props.rings(deckX,deckZ,[[.040,.95,.95],[.047,.95,.95],[.054,.76,.76],[.057,.65,.65]],[brass,brass,slate],14);
  for(let k=0;k<4;k++){const a=k*Math.PI/2+.24,at=(n:number,v:number):V=>[deckX+Math.cos(a)*n-Math.sin(a)*v,.066,deckZ+Math.sin(a)*n+Math.cos(a)*v];
   props.tri(at(.70,0),at(.16,.11),at(.16,-.11),brass,false);}
+ stonework(props,a,height);
  // Weather-worn paving follows each route; paired fragments make a broken course rather than confetti.
  for(const road of a.routes){if(road.radius<2.1)continue;
   const isStone=road.id==='procession'||road.id.endsWith('quay');
@@ -140,7 +149,7 @@ export function buildArena(scene:Scene,mode:Mode){
  for(let i=0;i<42;i++){const z=(rng()*2-1)*a.bounds.z,x=river(z)+(rng()*2-1)*2.8,y=.5+rng()*1.25;
   lights.tri([x-.045,y,z],[x+.045,y,z],[x,y+.12,z],rgb(0xf8df93),false);}
  const motes=lights.build(scene,'brine-motes',root,mat);let time=0;
- const vision=createVision(scene,root,a,mat);
+ const vision=createVision(scene,root,a,mat,groundMat);
  const sub=scene.onBeforeRenderObservable.add(()=>{time=Math.min(time+Math.min(70,scene.getEngine().getDeltaTime())*.001,1e8);if(wheel)wheel.rotation.x=time*.29;motes.position.y=Math.sin(time*1.25)*.21;motes.position.x=Math.sin(time*.41)*.19;});
- return {setVision(sources:readonly Sight[]|null){vision.update(sources);},dispose(){vision.dispose();scene.onBeforeRenderObservable.remove(sub);root.dispose();mat.dispose();smat.dispose();}};
+ return {setVision(sources:readonly Sight[]|null){vision.update(sources);},dispose(){vision.dispose();scene.onBeforeRenderObservable.remove(sub);root.dispose();mat.dispose();smat.dispose();groundMat.dispose();grain.dispose();}};
 }

@@ -8,18 +8,18 @@ import {Texture} from '@babylonjs/core/Materials/Textures/texture';
 import type {Arena} from '../../../../packages/maps/index.mjs';
 export type Sight={x:number,z:number,radius:number};
 /** Continuous world-space visibility ink on the terrain, quays and scenery. Server filters enemy state independently. */
-export function createVision(scene:Scene,parent:TransformNode,arena:Arena,mat:StandardMaterial){
+export function createVision(scene:Scene,parent:TransformNode,arena:Arena,mat:StandardMaterial,groundMat:StandardMaterial){
  const w=2*(arena.bounds.x+5),h=2*(arena.bounds.z+5),nx=Math.ceil(w),nz=Math.ceil(h),n=nx*nz;
  const pixels=new Uint8Array(n*4).fill(255),seen=new Uint8Array(n),reveal=new Float32Array(n);
  const ink=RawTexture.CreateRGBATexture(pixels,nx,nz,scene,false,false,Texture.BILINEAR_SAMPLINGMODE);ink.wrapU=ink.wrapV=Texture.CLAMP_ADDRESSMODE;
  for(const mesh of parent.getChildMeshes()){
-  if(!(mesh instanceof Mesh)||mesh.material!==mat)continue;
+  if(!(mesh instanceof Mesh)||(mesh.material!==mat&&mesh.material!==groundMat))continue;
   const pos=mesh.getVerticesData(VertexBuffer.PositionKind);if(!pos)continue;
   const uv=new Float32Array(pos.length/3*2);
   for(let i=0,k=0;i<pos.length;i+=3){uv[k++]=.5+(pos[i]+mesh.position.x)/w;uv[k++]=.5+(pos[i+2]+mesh.position.z)/h;}
   mesh.setVerticesData(VertexBuffer.UVKind,uv,false);
  }
- mat.diffuseTexture=ink;
+ mat.diffuseTexture=groundMat.diffuseTexture=ink;
  let last=-Infinity,active=false;
  return {update(sources:readonly Sight[]|null){
   if(sources===null){if(active){pixels.fill(255);ink.update(pixels);active=false;}last=-Infinity;return;}
@@ -34,5 +34,5 @@ export function createVision(scene:Scene,parent:TransformNode,arena:Arena,mat:St
   for(let i=0;i<n;i++){const f=reveal[i],v=seen[i]?128:90;
    pixels[4*i]=v+(255-v)*f;pixels[4*i+1]=v+13+(242-v)*f;pixels[4*i+2]=v+30+(225-v)*f;}
   ink.update(pixels);
- },dispose(){mat.diffuseTexture=null;ink.dispose();}};
+ },dispose(){mat.diffuseTexture=groundMat.diffuseTexture=null;ink.dispose();}};
 }

@@ -25,7 +25,8 @@ try {
  await a.waitForFunction(({x,y})=>document.elementFromPoint(x,y)?.id==='field',point);
  await a.mouse.click(point.x,point.y,{button:'right'});await a.keyboard.press('q');
  await a.waitForFunction(()=>Number(document.querySelector('[data-key="Q"] b')?.textContent)>0);
- await a.locator('#store').click();await a.locator('[data-item]').first().waitFor();await a.locator('[aria-label="Cerrar armería"]').click();
+ await a.keyboard.press('b');await a.locator('#shop [data-item]').first().waitFor({state:'visible'});
+ await a.keyboard.press('b');await a.locator('#shop').waitFor({state:'hidden'});
  if(shotDir) await a.screenshot({path:`${shotDir}/03-match.png`});
  assert.deepEqual(errors,[],'Uncaught browser errors');assert.deepEqual(net,[],'HTTP errors');console.log('Two isolated browser sessions joined through the shipped UI, readied, entered the same match and rendered their own HUD/3D views. Right-click and shop exercised; authoritative Q cooldown confirmed.');
 } finally {clearTimeout(deadline);await browser?.close();server.kill('SIGTERM');}
