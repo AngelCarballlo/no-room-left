@@ -126,6 +126,12 @@ export class Accounts {
   ]);
   return {matches:matches.rows,stats:stats.rows[0]};
  }
+ async acceptedFriend(id:string,other:string){
+  if(id===other)return false;
+  const r=await this.pool.query(`SELECT 1 FROM arena_friendships WHERE lo=least($1::uuid,$2::uuid)
+   AND hi=greatest($1::uuid,$2::uuid) AND accepted`,[id,other]);
+  return !!r.rowCount;
+ }
  async friends(id:string){
   const r=await this.pool.query<Profile&{accepted:boolean,requester:string}>(`SELECT a.id,a.alias,f.accepted,f.requester
   FROM arena_friendships f JOIN arena_accounts a

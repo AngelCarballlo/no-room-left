@@ -60,6 +60,7 @@ export class ArenaView {
   private inks = new Map<string, StandardMaterial>();
   private snap: Snapshot | null = null;
   private self: string;
+  private watching?: 0 | 1;
   private send: (cmd: Command) => void;
   private take: () => Slot | undefined;
   private note: (s: string) => void;
@@ -83,10 +84,13 @@ export class ArenaView {
     take: () => Slot | undefined,
     note: (s: string) => void,
     ping: (x: number, z: number) => void,
+    watching?: 0 | 1,
   ) {
     this.canvas = canvas;
     this.mode = mode;
     this.self = self;
+    this.watching = watching;
+    if (watching !== undefined) this.loud = 0;
     this.send = send;
     this.take = take;
     this.note = note;
@@ -112,7 +116,7 @@ export class ArenaView {
       "strategy",
       -Math.PI * 0.57,
       0.66,
-      34,
+      watching === undefined ? 34 : 49,
       v(0, 0, 0),
       this.scene,
     );
@@ -133,18 +137,20 @@ export class ArenaView {
     this.labels = document.createElement("div");
     this.labels.className = "unit-labels";
     canvas.after(this.labels);
-    canvas.addEventListener("contextmenu", this.context);
-    canvas.addEventListener("pointermove", this.point);
-    canvas.addEventListener("pointerleave", this.leave);
-    canvas.addEventListener("pointerdown", this.press);
-    canvas.addEventListener("wheel", this.zoom, { passive: false });
-    window.addEventListener("keydown", this.key);
-    window.addEventListener("keyup", this.keyUp);
-    window.addEventListener("blur", this.blur);
+    if (watching === undefined) {
+      canvas.addEventListener("contextmenu", this.context);
+      canvas.addEventListener("pointermove", this.point);
+      canvas.addEventListener("pointerleave", this.leave);
+      canvas.addEventListener("pointerdown", this.press);
+      canvas.addEventListener("wheel", this.zoom, { passive: false });
+      window.addEventListener("keydown", this.key);
+      window.addEventListener("keyup", this.keyUp);
+      window.addEventListener("blur", this.blur);
+    }
     this.resize = new ResizeObserver(() => this.engine.resize());
     this.resize.observe(canvas);
     this.engine.runRenderLoop(() => this.frame());
-    canvas.focus();
+    if (watching === undefined) canvas.focus();
   }
   ping(x: number, z: number, kind: string) {
     this.ring(x, z, 3.8, kind === "danger" ? "#ff8368" : "#ddce73", 1200);
@@ -361,13 +367,17 @@ export class ArenaView {
     if (this.dead) return;
     const time = performance.now();
     const me = s.units.find((u) => u.id === this.self);
-    if (me && (!this.snap || s.tick % 4 === 0)) {
+    const visionTeam = this.watching ?? me?.team;
+    if (
+      visionTeam !== undefined &&
+      (this.watching !== undefined || !this.snap || s.tick % 4 === 0)
+    ) {
       const fog = this.surface as typeof this.surface & {
         setVision?: (a: { x: number; z: number; radius: number }[]) => void;
       };
       fog.setVision?.(
         s.units
-          .filter((u) => u.team === me.team && u.hp > 0)
+          .filter((u) => u.team === visionTeam && u.hp > 0)
           .map((u) => ({
             x: u.x,
             z: u.z,
@@ -384,7 +394,11 @@ export class ArenaView {
       a.tag?.remove();
       this.actors.delete(id);
     }
-    const landed = new Set(s.effects.filter(fx=>fx.type==="impact"&&!this.seenFx.has(fx.id)).map(fx=>fx.actor));
+    const landed = new Set(
+      s.effects
+        .filter((fx) => fx.type === "impact" && !this.seenFx.has(fx.id))
+        .map((fx) => fx.actor),
+    );
     for (const u of s.units) {
       const a = this.actors.get(u.id) ?? this.add(u, time),
         prev = a.unit;
@@ -394,7 +408,12 @@ export class ArenaView {
         if (a.hold < time) this.setClip(a, "hit", 150);
         // Consequence (e.g. Colmillo's release) derives from confirmed HP, not aiming or a timer.
         if (u.hero && !landed.has(u.id) && time >= a.hitMarkAt) {
-          this.battleInk.emit({type:"hero-hit",x:u.x,z:u.z},false,time,u.team);
+          this.battleInk.emit(
+            { type: "hero-hit", x: u.x, z: u.z },
+            false,
+            time,
+            u.team,
+          );
           a.hitMarkAt = time + 160;
         }
       }
@@ -430,8 +449,14 @@ export class ArenaView {
         clip = sk?.[2].toLowerCase() as "q" | "w" | "e" | "r" | undefined;
       if (a?.unit.hero && (sk?.[1] === a.unit.hero || fx.type === "basic")) {
         const c = clip || "attack";
-        const hold = fx.type === "rollerQ" || fx.type === "boarR" ? 1050
-          : fx.type === "rollerR" ? 1450 : c === "r" ? 700 : 345;
+        const hold =
+          fx.type === "rollerQ" || fx.type === "boarR"
+            ? 1050
+            : fx.type === "rollerR"
+              ? 1450
+              : c === "r"
+                ? 700
+                : 345;
         this.setClip(a, c, hold);
         if (fx.toX !== undefined)
           a.root.rotation.y = Math.atan2(fx.toX - fx.x, fx.toZ! - fx.z);
@@ -442,12 +467,18 @@ export class ArenaView {
             /* muted audio on restricted devices */
           }
       }
-      if (a?.unit.hero === "roller" && (fx.type === "roll-impact" || fx.type === "roll-wave")) {
+      if (
+        a?.unit.hero === "roller" &&
+        (fx.type === "roll-impact" || fx.type === "roll-wave")
+      ) {
         // The authoritative collision/end may arrive before the full animation.
-        a.hold = time; this.setClip(a,"idle");
+        a.hold = time;
+        this.setClip(a, "idle");
       }
-      const remote = a?.unit.hero !== undefined ? HEROES[a.unit.hero].range >= 5
-        : Math.hypot((fx.toX ?? fx.x) - fx.x, (fx.toZ ?? fx.z) - fx.z) > 3.2;
+      const remote =
+        a?.unit.hero !== undefined
+          ? HEROES[a.unit.hero].range >= 5
+          : Math.hypot((fx.toX ?? fx.x) - fx.x, (fx.toZ ?? fx.z) - fx.z) > 3.2;
       if (this.battleInk.emit(fx, remote, time, a?.unit.team)) continue;
       const color =
         sk?.[1] === "smith" || fx.type.includes("forge")
@@ -491,9 +522,25 @@ export class ArenaView {
     if (this.dead) return;
     const now = performance.now(),
       dt = Math.min(0.06, this.engine.getDeltaTime() * 0.001),
-      actor = this.actors.get(this.self);
+      actor =
+        this.watching === undefined
+          ? this.actors.get(this.self)
+          : ([...this.actors.values()]
+              .filter(
+                (a) =>
+                  a.unit.team === this.watching &&
+                  a.unit.kind === "hero" &&
+                  a.unit.hp > 0,
+              )
+              .reduce<
+                Actor | undefined
+              >((best, a) => (!best || Math.hypot(a.unit.x, a.unit.z) < Math.hypot(best.unit.x, best.unit.z) ? a : best), undefined) ??
+            this.actors.get("core" + this.watching));
     for (const a of this.actors.values()) {
-      const q = Math.min(1, (now - a.received) / 95);
+      const q = Math.min(
+        1,
+        (now - a.received) / (this.watching === undefined ? 95 : 680),
+      );
       a.root.position.x = a.fromX + (a.unit.x - a.fromX) * q;
       a.root.position.z = a.fromZ + (a.unit.z - a.fromZ) * q;
     }
@@ -565,6 +612,9 @@ export class ArenaView {
             Math.round(p.y) +
             "px) translate(-50%,-100%)";
       }
+  }
+  ready() {
+    return !this.dead && this.scene.isReady();
   }
   dispose() {
     this.dead = true;

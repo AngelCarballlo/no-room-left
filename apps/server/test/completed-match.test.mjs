@@ -7,12 +7,13 @@ import {setTimeout as delay} from 'node:timers/promises';
 import {Client} from 'colyseus.js';
 import pg from 'pg';
 
-function startServer(t,database,invite,accelerate=false){
+function startServer(t,database,invite,accelerate=false,watch=false){
   const preload=new URL('./fixtures/fast-first-room.mjs',import.meta.url);
+  const watchClock=new URL('./fixtures/fast-spectator-clock.mjs',import.meta.url);
   const processEnv={...process.env,DATABASE_URL:database.href,ARENA_PREVIEW_INVITE:invite,
     ALLOW_GUEST_PLAY:'0',PUBLIC_ORIGIN:'',NODE_ENV:'test',HOST:'127.0.0.1',PORT:'0'};
   const child=fork(new URL('../src/index.ts',import.meta.url),[],{
-    execArgv:accelerate?['--import',preload.href]:[],
+    execArgv:[...(accelerate?['--import',preload.href]:[]),...(watch?['--import',watchClock.href]:[])],
     stdio:['ignore','pipe','inherit','ipc'],env:processEnv,
   });
   const exit=once(child,'exit');
@@ -206,4 +207,49 @@ test('two active opponents get their win/loss coins only from an actual terminal
   host.room.send('sync');other.room.send('sync');
   assert.equal((await request(server.origin,'/shop',a.cookie)).data.ledger.length,1);
   await host.room.leave();await other.room.leave();
+});
+
+
+test('the spectator sees the real terminal after all players exit, without reopening the room',{
+  timeout:30000,skip:!process.env.TEST_DATABASE_URL,
+},async t=>{
+  const database=await localDatabase(t),invite=randomUUID(),server=await startServer(t,database,invite,true,true);
+  async function signUp(alias){
+    const registered=await request(server.origin,'/register',undefined,{alias,password:'Faro sintético 2026',inviteCode:invite});
+    assert.equal(registered.status,201);assert.ok(registered.cookie);
+    return {id:registered.data.profile.id,cookie:registered.cookie,client:new Client(server.origin,{headers:{cookie:registered.cookie}})};
+  }
+  const [a,b,watcher]=await Promise.all([signUp('Timel'),signUp('Salina'),signUp('Vigia')]);
+  const host=monitor(await a.client.create('arena',{mode:'2v2',hero:'smith'}));
+  const foe=monitor(await b.client.joinById(host.room.roomId,{hero:'scout'}));
+  host.room.send('select',{team:1,ready:true});foe.room.send('select',{team:1,ready:true});
+  await host.until('lobby',l=>l.players.length===2&&l.players.every(p=>p.team===1&&p.ready));
+  const post=async(path,cookie,body)=>{
+    const r=await fetch(server.origin+'/api/v1/account'+path,{method:'POST',
+     headers:{cookie,'content-type':'application/json'},body:JSON.stringify(body),signal:AbortSignal.timeout(6000)});
+    return r.status;
+  };
+  assert.equal(await post('/friends/request',a.cookie,{alias:'Vigia'}),204);
+  assert.equal(await post('/friends/accept',watcher.cookie,{id:a.id}),204);
+  const grant={code:host.room.roomId,friendId:watcher.id};
+  assert.equal(await post('/spectate/invite',a.cookie,grant),204);
+  const invites=await request(server.origin,'/spectate',watcher.cookie);
+  const watchPath='/spectate/'+invites.data.invites[0].code;
+  host.room.send('start',{fillBots:true});
+  const terminal=await host.until('snapshot',s=>s.winner!==null,14000);
+  assert.equal(terminal.units.find(u=>u.id==='core1').hp,0);
+  await host.room.leave();await foe.room.leave();
+  await assert.rejects(()=>a.client.joinById(grant.code));
+  assert.equal((await request(server.origin,watchPath,watcher.cookie)).data.phase,'waiting');
+  const stop=Date.now()+5500;
+  let outcome;
+  while(Date.now()<stop){
+    const r=await request(server.origin,watchPath,watcher.cookie);
+    assert.equal(r.status,200);if(r.data.phase==='ended'){outcome=r.data;break}
+    await delay(50);
+  }
+  assert.equal(outcome?.snapshot.winner,terminal.winner);
+  assert.equal(outcome?.snapshot.tick,terminal.tick);
+  assert.equal(await post('/spectate/revoke',a.cookie,grant),204);
+  assert.equal((await request(server.origin,watchPath,watcher.cookie)).status,404);
 });

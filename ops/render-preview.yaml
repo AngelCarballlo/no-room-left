@@ -1,0 +1,27 @@
+# Explicit import only; do not connect this Blueprint to main or to existing resources.
+previews:
+  generation: 'off'
+services:
+  - name: la-liza-friends-preview
+    type: web
+    runtime: docker
+    region: frankfurt
+    plan: free
+    autoDeployTrigger: 'off'
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    dockerCommand: node ops/render-preview.mjs
+    healthCheckPath: /readyz
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: la-liza-ephemeral-preview-db
+          property: connectionString
+      - key: ARENA_PREVIEW_INVITE
+        generateValue: true
+databases:
+  - name: la-liza-ephemeral-preview-db
+    plan: free
+    region: frankfurt
+    postgresMajorVersion: '17'
+    ipAllowList: []
