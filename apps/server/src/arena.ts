@@ -6,6 +6,7 @@ import type { Command, HeroId, Match, Team } from '../../../packages/sim/src/ind
 import {resultRecord, type Accounts} from './accounts.ts';
 import {MatchParticipation} from './participation.ts';
 import {SpectatorFeed} from './spectator.ts';
+import {matchReport,playerFrame} from '../../../packages/sim/src/match-report.ts';
 
 type Seat = {id:string,team:Team,hero:HeroId,ready:boolean,bot:boolean,connected:boolean};
 const roster = Object.keys(HEROES) as HeroId[];
@@ -164,7 +165,7 @@ export class Arena extends Room {
  }
  lobby(){return {code:this.roomId,host:this.host,mode:this.mode,queued:this.queued,phase:this.phase,players:[...this.seats.values()]}}
  publish(){this.broadcast('lobby',this.lobby())}
- sync(c:Client){const s=this.seats.get(c.sessionId);if(!s)return;c.send('lobby',this.lobby());if(this.game)c.send('snapshot',snapshot(this.game,s.team))}
+ sync(c:Client){const s=this.seats.get(c.sessionId);if(!s)return;c.send('lobby',this.lobby());if(this.game)c.send('snapshot',playerFrame(snapshot(this.game,s.team),matchReport(this.game),c.sessionId))}
  frames(){if(!this.game)return;
   const views=new Map<Team,ReturnType<typeof snapshot>>();
   const game=this.game, spectators=this.spectators;
@@ -174,8 +175,9 @@ export class Arena extends Room {
    views.set(team,view);
    return view;
   },game.winner!==null);
+  const report=matchReport(game);
   for(const c of this.clients){const t=this.seats.get(c.sessionId)?.team;if(t===undefined)continue;
-   if(!views.has(t))views.set(t,snapshot(this.game,t));c.send('snapshot',views.get(t))}
+   if(!views.has(t))views.set(t,snapshot(game,t));c.send('snapshot',playerFrame(views.get(t)!,report,c.sessionId))}
  }
  async onLeave(c:Client,consented:boolean){
   const p=this.seats.get(c.sessionId);if(!p)return;

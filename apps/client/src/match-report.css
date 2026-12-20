@@ -1,0 +1,132 @@
+.result:has(.match-report) {
+  max-width: 920px;
+  padding-left: clamp(12px, 4vw, 36px);
+  padding-right: clamp(12px, 4vw, 36px);
+}
+.result:has(.match-report) h1 {
+  font-size: clamp(54px, 13vw, 82px);
+}
+.match-report {
+  display: block;
+  text-align: left;
+  margin: 1.55rem 0 1.25rem;
+}
+.report-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.45rem;
+  margin: 0 0 0.45rem;
+}
+.result .report-heading h2 {
+  color: #f3e5bf;
+  font:
+    normal clamp(22px, 6vw, 32px) / 1.08 Georgia,
+    serif;
+  margin: 0;
+  letter-spacing: -0.03em;
+}
+.report-heading > span {
+  font:
+    650 9px ui-monospace,
+    monospace;
+  letter-spacing: 0.13em;
+  color: #aab8a0;
+  text-align: right;
+}
+.report-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.65rem;
+}
+.report-team {
+  width: 100%;
+  border-spacing: 0;
+  border: 1px solid #536652;
+  border-top: 0;
+  background: #1f2c23;
+  border-radius: 0 0 5px 5px;
+  line-height: 1.2;
+  font-size: 12px;
+}
+.report-team caption {
+  text-align: left;
+  padding: 0.6rem 0.58rem;
+  color: #c1e3d6;
+  background: #253d36;
+  border: 1px solid #5b8679;
+  border-radius: 5px 5px 0 0;
+  border-bottom: 0;
+}
+.report-team-1 caption {
+  color: #f4c9ad;
+  background: #42352c;
+  border-color: #96745a;
+}
+.report-team caption b {
+  font:
+    normal 19px/1 Georgia,
+    serif;
+  display: inline;
+  margin-right: 0.45rem;
+}
+.report-team caption span {
+  color: #c6ccb8;
+  font-size: 10px;
+}
+.report-team th,
+.report-team td {
+  padding: 0.49rem 0.36rem;
+  border-top: 1px solid #394d3e;
+  text-align: right;
+}
+.report-team th:first-child {
+  text-align: left;
+}
+.report-team thead {
+  color: #acb59e;
+}
+.report-team thead th {
+  font-weight: 600;
+  white-space: nowrap;
+  font-size: 10px;
+}
+.report-team tbody td {
+  font-variant-numeric: tabular-nums;
+  color: #f0dfb9;
+}
+.report-team tbody th {
+  color: #e6dec4;
+  font-weight: 650;
+}
+.match-report-you {
+  background: #324133;
+}
+.report-you-tag {
+  color: #dfc28a;
+  font-size: 9px;
+  font-weight: 600;
+}
+.result .report-detail,
+.result .match-report-missing {
+  font: normal 11px/1.35 system-ui;
+  color: #b1bea6;
+  margin: 0.5rem 0 0;
+}
+.result .match-report-missing {
+  margin: 0 0 0.8rem;
+}
+@media (max-width: 680px) {
+  .report-grid {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 355px) {
+  .report-heading > span {
+    display: none;
+  }
+  .report-team th,
+  .report-team td {
+    padding: 0.41rem 0.23rem;
+  }
+}
