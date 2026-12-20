@@ -308,3 +308,9 @@ test("team HUD sees immutable item slots and current attack range, never enemy c
  const s=fresh(),p=by(s,"hero0");sim.command(s,p.id,{type:"buy",item:"blade"});const q=sim.snapshot(s,0).units.find(u=>u.id===p.id);assert.deepEqual(q.items,["blade"]);assert.equal(q.range,p.range);q.items.pop();assert.deepEqual(sim.snapshot(s,0).units.find(u=>u.id===p.id).items,["blade"])
 });
 
+
+test("landed knockback never strands the target on a narrower strip than walking clearance",()=>{
+ const s=fresh(),p=by(s,"hero0"),v=by(s,"hero1");p.x=v.x=-16;p.z=0;v.z=3.12;
+ assert.ok(cast(s,p,"E",p));const z=v.z;assert.ok(sim.command(s,v.id,{type:"move",x:-16,z:0}));ticks(s,20);assert.ok(v.z<z-.25);
+});
+

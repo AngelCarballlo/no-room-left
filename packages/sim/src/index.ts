@@ -118,6 +118,7 @@ export type Snapshot = {
   units: ViewUnit[];
   effects: Effect[];
 };
+const UNIT_CLEARANCE = 0.4;
 const slots: Slot[] = ["Q", "W", "E", "R"];
 const cds = (): CDs => ({ Q: 0, W: 0, E: 0, R: 0 });
 const clamp = (v: number, lo: number, hi: number) =>
@@ -444,7 +445,7 @@ function displaced(b: Unit, p: Point) {
       x: start.x + ((p.x - start.x) * i) / 12,
       z: start.z + ((p.z - start.z) * i) / 12,
     };
-    if (!canTraverse(arena, b, q, 0.35)) break;
+    if (!canTraverse(arena, b, q, UNIT_CLEARANCE)) break;
     Object.assign(b, q);
   }
 }
@@ -546,7 +547,7 @@ function cast(s: Match, a: Unit, c: Extract<Command, { type: "cast" }>) {
   const key = hero + k;
   if (
     (key === "scoutW" || key === "rollerE" || key === "sparkW") &&
-    !isWalkable(arena, p.x, p.z, 0.4)
+    !isWalkable(arena, p.x, p.z, UNIT_CLEARANCE)
   )
     return false;
   if (
@@ -745,7 +746,7 @@ export function command(s: Match, id: string, c: Command): boolean {
   if (c.type !== "cast" && c.type !== "move") return false;
   if (!Number.isFinite(c.x) || !Number.isFinite(c.z)) return false;
   if (c.type === "move") {
-    if (!isWalkable(getArena(s.mode), c.x, c.z, 0.4)) return false;
+    if (!isWalkable(getArena(s.mode), c.x, c.z, UNIT_CLEARANCE)) return false;
     a.goal = bounded(c);
     a.target = undefined;
     if (a.channel && dist(a, c) > 0.01) a.aim = vec(a, c);
@@ -832,7 +833,7 @@ function channel(s: Match, a: Unit) {
   }
   if (c.kind.startsWith("roller")) {
     const next = forward(a, a.aim, c.kind === "rollerR" ? 0.68 : 0.57);
-    if (!canTraverse(getArena(s.mode), a, next, 0.4)) {
+    if (!canTraverse(getArena(s.mode), a, next, UNIT_CLEARANCE)) {
       a.aim = { x: -a.aim.x, z: -a.aim.z };
     } else Object.assign(a, next);
     const hit = nearby(s, a, a, 1.8)[0];
@@ -882,15 +883,15 @@ function walk(s: Match, a: Unit, p: Point) {
   const walker = a as Unit & { route?: Point[]; routeEnd?: Point };
   if (
     (a.kind === "hero" || a.kind === "minion") &&
-    !canTraverse(arena, a, p, 0.4)
+    !canTraverse(arena, a, p, UNIT_CLEARANCE)
   ) {
     if (
       !walker.route?.length ||
       !walker.routeEnd ||
       dist(walker.routeEnd, p) > 1 ||
-      !canTraverse(arena, a, walker.route[0], 0.4)
+      !canTraverse(arena, a, walker.route[0], UNIT_CLEARANCE)
     ) {
-      walker.route = routePath(arena, a, p, 0.4);
+      walker.route = routePath(arena, a, p, UNIT_CLEARANCE);
       walker.routeEnd = { ...p };
     }
     while (walker.route.length && dist(a, walker.route[0]) < 0.08)
@@ -899,7 +900,7 @@ function walk(s: Match, a: Unit, p: Point) {
     waypoint = walker.route[0];
   }
   const goal = forward(a, vec(a, waypoint), Math.min(step, dist(a, waypoint)));
-  if (!canTraverse(arena, a, goal, 0.4)) return false;
+  if (!canTraverse(arena, a, goal, UNIT_CLEARANCE)) return false;
   Object.assign(a, goal);
   if (a.hero === "roller") a.inertia = Math.min(50, a.inertia + 0.24);
   return true;
@@ -1010,7 +1011,7 @@ function update(s: Match, a: Unit) {
     t &&
     a.kind === "minion" &&
     dist(a, t) > a.range &&
-    !canTraverse(getArena(s.mode), a, t, 0.4)
+    !canTraverse(getArena(s.mode), a, t, UNIT_CLEARANCE)
   ) {
     t = undefined;
     a.target = undefined;
