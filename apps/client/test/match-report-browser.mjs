@@ -5,6 +5,8 @@ import { fork } from "node:child_process";
 import { once } from "node:events";
 import { mkdir } from "node:fs/promises";
 import { chromium, webkit } from "playwright-core";
+import { Client } from "colyseus.js";
+import { setTimeout as delay } from "node:timers/promises";
 
 const baseline = process.env.BASELINE_MATCH_REPORT === "1";
 const proof = process.env.ARENA_MATCH_REPORT_PROOF;
@@ -55,42 +57,98 @@ try {
         ],
       });
   const errors = [];
-  async function page() {
-    const p = await (
-      await browser.newContext({
-        viewport: { width: 1110, height: 800 },
-        reducedMotion: "reduce",
-        locale: "es-ES",
-      })
-    ).newPage();
+  // The SDK drives actual legal movement/attack/cast inputs in an ordinary room.
+  // Leaving both test humans idle can deadlock the bots for over an hour of sim time.
+  const network = new Client(origin);
+  const aRoom = await network.create("arena", { mode: "2v2", hero: "smith" });
+  const bRoom = await network.joinById(aRoom.roomId, { hero: "scout" });
+  let lobby, terminal;
+  aRoom.onMessage("lobby", (data) => (lobby = data));
+  for (const [seat, team] of [
+    [aRoom, 0],
+    [bRoom, 1],
+  ]) {
+    let last = -160,
+      count = 0;
+    seat.onMessage("snapshot", (s) => {
+      if (s.winner !== null) {
+        if (team === 0) terminal = s;
+        return;
+      }
+      assert.ok(!("report" in s), "No scorecard in live snapshots");
+      if (s.tick - last < 160) return;
+      last = s.tick;
+      count++;
+      const hero = s.units.find((u) => u.id === seat.sessionId);
+      if (!hero || hero.hp <= 0) return;
+      const send = (input) => seat.send("input", input);
+      if (team === 1 || s.tick < 3400) {
+        send({
+          type: "move",
+          x: team === 1 ? 44 : -40,
+          z: count % 2 ? 1.5 : -1.5,
+        });
+        return;
+      }
+      const distance = (u) => Math.hypot(u.x - hero.x, u.z - hero.z);
+      const target =
+        s.units
+          .filter((u) => u.team === 1 && u.hp > 0 && u.kind !== "core")
+          .sort((x, y) => distance(x) - distance(y))[0] ??
+        s.units.find((u) => u.id === "core1");
+      if (target && distance(target) < 15) {
+        send({ type: "attack", target: target.id });
+        send({
+          type: "cast",
+          slot: count % 3 ? "Q" : "R",
+          x: target.x,
+          z: target.z,
+          target: target.id,
+        });
+      } else send({ type: "move", x: Math.min(38, hero.x + 8), z: 0 });
+    });
+    seat.send("select", { team, ready: true });
+  }
+  async function until(fn, ms = 5500) {
+    const end = Date.now() + ms;
+    while (Date.now() < end) {
+      const result = fn();
+      if (result) return result;
+      await delay(20);
+    }
+    throw Error("Real match did not reach the expected state");
+  }
+  await until(
+    () => lobby?.players?.length === 2 && lobby.players.every((p) => p.ready),
+  );
+  aRoom.send("start", { fillBots: true });
+  await until(() => terminal, 23000);
+  assert.equal(terminal.winner, 0);
+  if (!baseline) assert.equal(terminal.report.length, 4);
+
+  async function page(seat) {
+    const ctx = await browser.newContext({
+      viewport: { width: 1110, height: 800 },
+      reducedMotion: "reduce",
+      locale: "es-ES",
+    });
+    const p = await ctx.newPage();
     p.setDefaultTimeout(13000);
     p.on("pageerror", (error) => errors.push(error.message));
+    await p.addInitScript(
+      (token) => sessionStorage.setItem("gherkin-liza/reconnect-v1", token),
+      seat.reconnectionToken,
+    );
+    const disconnected = new Promise((resolve) => seat.onLeave(resolve));
+    seat.connection.close(4001);
+    await disconnected;
+    await delay(80);
     await p.goto(origin);
+    await p.locator("[data-reconnect]").click();
+    await p.locator(".result h1").waitFor();
     return p;
   }
-  const a = await page(),
-    b = await page();
-  await a.locator("[data-create]").click();
-  const code = (await a.locator("#copy b").textContent()).trim();
-  await b.locator("#code").fill(code);
-  await b.locator("#join button").click();
-  for (const [p, hero] of [
-    [a, "roller"],
-    [b, "scout"],
-  ]) {
-    const card = p.locator('[data-hero="' + hero + '"]');
-    await card.click();
-    await p.locator('[data-hero="' + hero + '"][aria-pressed=true]').waitFor();
-    await p.locator("#ready").click();
-    await p
-      .getByRole("button", { name: "Cancelar listo", exact: true })
-      .waitFor();
-    assert.equal(await p.locator(".match-report").count(), 0);
-  }
-  await a.locator("#start").click();
-  await Promise.all(
-    [a, b].map((p) => p.locator(".result h1").waitFor({ timeout: 65000 })),
-  );
+  const [a, b] = await Promise.all([page(aRoom), page(bRoom)]);
   const at = await a.locator(".result h1").textContent(),
     bt = await b.locator(".result h1").textContent();
   assert.deepEqual([at, bt].sort(), ["Derrota", "Victoria"]);
