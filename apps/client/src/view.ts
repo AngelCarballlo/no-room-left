@@ -13,6 +13,8 @@ import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import { StandardMaterial } from "@babylonjs/core/Materials/standardMaterial";
 import "@babylonjs/core/Culling/ray";
 import { createHeroArt, playCue } from "./art";
+import { BattleInk } from "./art/battle-ink";
+import { HEROES } from "../../../packages/sim/src/balance";
 import { buildArena, createWorldEntity } from "./maps/arena";
 import { actionAt } from "./controls";
 import { fighter } from "./identity";
@@ -34,6 +36,7 @@ type Actor = {
   tag?: HTMLElement;
   clip?: Clip;
   hold: number;
+  hitMarkAt: number;
 };
 const identity = Matrix.Identity();
 const v = (x: number, y: number, z: number) => new Vector3(x, y, z);
@@ -42,6 +45,7 @@ const tint = (team: number) =>
 export class ArenaView {
   private engine: Engine;
   private scene: Scene;
+  private battleInk: BattleInk;
   private camera: ArcRotateCamera;
   private surface: ReturnType<typeof buildArena>;
   private actors = new Map<string, Actor>();
@@ -101,6 +105,7 @@ export class ArenaView {
       1 / Math.min(window.devicePixelRatio || 1, 1.5),
     );
     this.scene = new Scene(this.engine);
+    this.battleInk = new BattleInk(this.scene);
     this.scene.clearColor = new Color4(0.088, 0.144, 0.158, 1);
     this.scene.skipPointerMovePicking = true;
     this.camera = new ArcRotateCamera(
@@ -292,6 +297,7 @@ export class ArenaView {
       fromZ: u.z,
       received: time,
       hold: 0,
+      hitMarkAt: 0,
     };
     this.actors.set(u.id, a);
     if (u.hero) {
@@ -378,13 +384,20 @@ export class ArenaView {
       a.tag?.remove();
       this.actors.delete(id);
     }
+    const landed = new Set(s.effects.filter(fx=>fx.type==="impact"&&!this.seenFx.has(fx.id)).map(fx=>fx.actor));
     for (const u of s.units) {
       const a = this.actors.get(u.id) ?? this.add(u, time),
         prev = a.unit;
       if (u.hero && prev.hp > 0 && u.hp <= 0) this.setClip(a, "death", 950);
       if (prev.hp <= 0 && u.hp > 0) this.setClip(a, "respawn", 660);
-      if (u.hp < prev.hp && u.hp > 0 && a.hold < time)
-        this.setClip(a, "hit", 150);
+      if (u.hp < prev.hp && u.hp > 0) {
+        if (a.hold < time) this.setClip(a, "hit", 150);
+        // Consequence (e.g. Colmillo's release) derives from confirmed HP, not aiming or a timer.
+        if (u.hero && !landed.has(u.id) && time >= a.hitMarkAt) {
+          this.battleInk.emit({type:"hero-hit",x:u.x,z:u.z},false,time,u.team);
+          a.hitMarkAt = time + 160;
+        }
+      }
       a.fromX = a.root.position.x;
       a.fromZ = a.root.position.z;
       a.unit = u;
@@ -417,7 +430,9 @@ export class ArenaView {
         clip = sk?.[2].toLowerCase() as "q" | "w" | "e" | "r" | undefined;
       if (a?.unit.hero && (sk?.[1] === a.unit.hero || fx.type === "basic")) {
         const c = clip || "attack";
-        this.setClip(a, c, c === "r" ? 700 : 345);
+        const hold = fx.type === "rollerQ" || fx.type === "boarR" ? 1050
+          : fx.type === "rollerR" ? 1450 : c === "r" ? 700 : 345;
+        this.setClip(a, c, hold);
         if (fx.toX !== undefined)
           a.root.rotation.y = Math.atan2(fx.toX - fx.x, fx.toZ! - fx.z);
         if (this.loud)
@@ -427,6 +442,13 @@ export class ArenaView {
             /* muted audio on restricted devices */
           }
       }
+      if (a?.unit.hero === "roller" && (fx.type === "roll-impact" || fx.type === "roll-wave")) {
+        // The authoritative collision/end may arrive before the full animation.
+        a.hold = time; this.setClip(a,"idle");
+      }
+      const remote = a?.unit.hero !== undefined ? HEROES[a.unit.hero].range >= 5
+        : Math.hypot((fx.toX ?? fx.x) - fx.x, (fx.toZ ?? fx.z) - fx.z) > 3.2;
+      if (this.battleInk.emit(fx, remote, time, a?.unit.team)) continue;
       const color =
         sk?.[1] === "smith" || fx.type.includes("forge")
           ? "#ffc784"
@@ -437,10 +459,10 @@ export class ArenaView {
               : fx.type === "basic"
                 ? "#f9d79a"
                 : "#a3d8d1";
-      if (fx.toX !== undefined && fx.toZ !== undefined) {
+      if (fx.type === "mend" && fx.toX !== undefined && fx.toZ !== undefined) {
         const mesh = CreateIcoSphere(
           "missive",
-          { radius: fx.type === "basic" ? 0.13 : 0.24, subdivisions: 1 },
+          { radius: 0.24, subdivisions: 1 },
           this.scene,
         );
         mesh.material = this.ink(color);
@@ -512,6 +534,7 @@ export class ArenaView {
       else m.mesh.scaling.setAll(0.65 + t * 0.9);
       return true;
     });
+    this.battleInk.frame(now);
     this.scene.render();
     const cw = this.canvas.clientWidth,
       ch = this.canvas.clientHeight,
@@ -557,6 +580,7 @@ export class ArenaView {
     this.engine.stopRenderLoop();
     this.actors.forEach((a) => a.art?.dispose());
     this.labels.remove();
+    this.battleInk.dispose();
     this.surface.dispose();
     this.scene.dispose();
     this.engine.dispose();

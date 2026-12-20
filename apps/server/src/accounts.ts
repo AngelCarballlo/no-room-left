@@ -5,11 +5,12 @@ import bcrypt from 'bcryptjs';
 import pg from 'pg';
 import type {HeroId, Match, Team} from '../../../packages/sim/src/index.ts';
 import {HZ} from '../../../packages/sim/src/index.ts';
+import {CosmeticShop} from './shop.ts';
 
 export type Profile = {id:string, alias:string};
 export type Stats = {played:number,wins:number,kills:number,deaths:number};
 type Result = {id:string,team:Team,hero:HeroId,kills:number,deaths:number};
-type MatchRecord = {id:string,mode:'2v2'|'3v3',winner:Team,endedAt:string,seconds:number,players:Result[]};
+export type MatchRecord = {id:string,mode:'2v2'|'3v3',winner:Team,endedAt:string,seconds:number,players:Result[],eligible?:string[]};
 export const sessionSeconds=7*24*60*60;
 const sessionToken=/^[A-Za-z0-9_-]{43}$/;
 const cost=12;
@@ -36,18 +37,21 @@ export class Accounts {
  private dummy?:Promise<string>;
  private nextSweep=0;
  private pending=new Set<Promise<void>>();
- constructor(url:string){
+ readonly shop:CosmeticShop;
+ constructor(url:string,availableCosmetics:Iterable<string>=[]){
   this.pool=new pg.Pool({connectionString:url,max:8,connectionTimeoutMillis:4000,statement_timeout:5000});
   this.pool.on('error',()=>console.error('Account database: idle connection lost'));
+  this.shop=new CosmeticShop(this.pool,availableCosmetics);
  }
  async migrate(){
-  const sql=await readFile(new URL('../migrations/001_accounts.sql',import.meta.url),'utf8');
+  const migrations=await Promise.all(['001_accounts.sql','002_cosmetics.sql'].map(file=>
+   readFile(new URL('../migrations/'+file,import.meta.url),'utf8')));
   const db=await this.pool.connect();
   try{
    await db.query('BEGIN');
    // Serialize dev/CI/startup migration, without changing PostgreSQL process configuration.
    await db.query('SELECT pg_advisory_xact_lock(711995502)');
-   await db.query(sql);
+   for(const sql of migrations)await db.query(sql);
    await db.query('COMMIT');
   }catch(e){await db.query('ROLLBACK').catch(()=>{});throw e}finally{db.release()}
  }
@@ -95,8 +99,10 @@ export class Accounts {
    await db.query('BEGIN');
    const r=await db.query(`INSERT INTO arena_matches VALUES ($1,$2,$3,$4,$5)
     ON CONFLICT (id) DO NOTHING RETURNING id`,[match.id,match.mode,match.winner,match.endedAt,match.seconds]);
-   if(r.rowCount)for(const p of match.players)
-    await db.query('INSERT INTO arena_match_players VALUES ($1,$2,$3,$4,$5,$6)',[match.id,p.id,p.team,p.hero,p.kills,p.deaths]);
+   if(r.rowCount){
+    for(const p of match.players)await db.query('INSERT INTO arena_match_players VALUES ($1,$2,$3,$4,$5,$6)',[match.id,p.id,p.team,p.hero,p.kills,p.deaths]);
+    await this.shop.award(db,match);
+   }
    await db.query('COMMIT');
   }catch(e){await db.query('ROLLBACK').catch(()=>{});throw e}finally{db.release()}
  }

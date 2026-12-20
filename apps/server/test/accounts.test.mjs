@@ -51,6 +51,18 @@ test('PostgreSQL account lifecycle, friends, and exactly-once history',{timeout:
  const registered=await a('/register',account('Bruma'));assert.equal(registered.status,201);
  assert.match(registered.cookie,/HttpOnly/i);assert.match(registered.cookie,/SameSite=Strict/i);
  const me=registered.data.profile;assert.deepEqual((await a()).data,{profile:me});
+ const catalog=await a('/shop');
+ assert.equal(catalog.status,200);assert.equal(catalog.data.balance,0);
+ const unshipped=catalog.data.catalog.find(item=>!item.available);assert.ok(unshipped);
+ if(process.env.ARENA_EXPECT_SEALS==='1'){
+  assert.deepEqual(catalog.data.catalog.filter(item=>item.available).map(item=>item.id).sort(),['seal-campanero','seal-saltwheel']);
+  assert.equal((await a('/shop/purchase',{sku:'seal-saltwheel'},{'Idempotency-Key':randomUUID()})).data.error,'insufficient-funds');
+ }
+ assert.equal((await guest('/shop')).status,401);
+ assert.equal((await a('/shop/purchase',{sku:'seal-saltwheel'})).status,400);
+ assert.equal((await a('/shop/purchase',{sku:unshipped.id},{'Idempotency-Key':randomUUID()})).data.error,'unavailable');
+ assert.equal((await a('/shop/equip',{kind:'icon',sku:'seal-saltwheel'})).status,403);
+ assert.equal((await a('/shop/equip',{kind:'icon',sku:null})).status,204);
  assert.equal((await guest('/register',account('BRUMA'))).status,409);
  assert.equal((await guest('/login',{alias:'Bruma',password:'Contraseña que falla'})).status,401);
  const reserved=await matchmake('create','arena',jar.cookie);

@@ -4,6 +4,7 @@ import { HEROES, HZ, createMatch, command, snapshot, step } from '../../../packa
 import type { Command, HeroId, Match, Team } from '../../../packages/sim/src/index.ts';
 
 import {resultRecord, type Accounts} from './accounts.ts';
+import {MatchParticipation} from './participation.ts';
 
 type Seat = {id:string,team:Team,hero:HeroId,ready:boolean,bot:boolean,connected:boolean};
 const roster = Object.keys(HEROES) as HeroId[];
@@ -42,6 +43,7 @@ export class Arena extends Room {
  }
 
  private matchId=randomUUID();
+ private activity=new MatchParticipation();
  queued=false;
  mode:'2v2'|'3v3'='2v2';
  phase:'lobby'|'playing'|'ended'='lobby';
@@ -73,6 +75,10 @@ export class Arena extends Room {
   this.onMessage('input',(c,o)=>{
    if(this.phase==='playing'&&this.game&&this.allow(c)&&input(o)){
     const applied=command(this.game,c.sessionId,o);
+    if(applied&&this.seatAccounts.has(c.sessionId)&&o.type!=='buy'){
+     const unit=this.game.units.find(x=>x.id===c.sessionId);
+     if(unit&&(o.type!=='move'||Math.hypot(unit.x-o.x,unit.z-o.z)>=1))this.activity.accepted(c.sessionId,this.game.tick);
+    }
     if(!applied&&o.type==='buy')this.notice(c,'No se ha aplicado la compra. Comprueba el oro, el espacio y la distancia a tu base; el tónico requiere vida o maná perdidos.');
    }
   });
@@ -123,7 +129,14 @@ export class Arena extends Room {
    remainder+=Math.min(elapsed,250);while(remainder>=dt&&this.game.winner===null){step(this.game);remainder-=dt}
    if(this.game.winner!==null){
     const record=resultRecord(this.game,this.matchId,this.seatAccounts);
-    if(record)Arena.accounts?.saveCompleted(record);
+    if(record){
+     const endTick=this.game.tick;
+     record.eligible=[...this.seatAccounts].filter(([seat])=>{
+      const player=this.seats.get(seat);
+      return this.activity.activeAtEnd(seat,endTick,!!player?.connected&&!player.bot);
+     }).map(([,account])=>account);
+     Arena.accounts?.saveCompleted(record);
+    }
     this.phase='ended';this.publish();this.frames();this.setSimulationInterval();return}
    this.frames();
   },dt);

@@ -1,3 +1,5 @@
+import { parseReceipt, parseShop } from "./cosmetic-api.ts";
+import type { CosmeticKind } from "../../../packages/cosmetics/src/index";
 export type Access = {
   enabled: boolean;
   requireAccount: boolean;
@@ -63,7 +65,11 @@ const isList = <T>(v: unknown, f: (entry: unknown) => entry is T): v is T[] =>
   Array.isArray(v) && v.every(f);
 const badFormat = () => new AccountError(502, "Formato de cuentas inesperado");
 export function accountApi(fetcher: Fetch = fetch) {
-  async function call(path = "", body?: Record<string, string>) {
+  async function call(
+    path = "",
+    body?: Record<string, string | null>,
+    orderKey?: string,
+  ) {
     let r: Response;
     try {
       r = await fetcher(prefix + path, {
@@ -73,7 +79,10 @@ export function accountApi(fetcher: Fetch = fetch) {
         signal: AbortSignal.timeout(10000),
         ...(body
           ? {
-              headers: { "Content-Type": "application/json" },
+              headers: {
+                "Content-Type": "application/json",
+                ...(orderKey ? { "Idempotency-Key": orderKey } : {}),
+              },
               body: JSON.stringify(body),
             }
           : {}),
@@ -101,6 +110,36 @@ export function accountApi(fetcher: Fetch = fetch) {
     return { profile: x.profile };
   }
   return {
+    async shop() {
+      const state = parseShop(await call("/shop"));
+      if (!state) throw badFormat();
+      return state;
+    },
+    async buyCosmetic(
+      sku: string,
+      orderKey: string,
+      buyerId: string,
+      recipientId?: string,
+    ) {
+      const receipt = parseReceipt(
+        await call(
+          "/shop/purchase",
+          { sku, ...(recipientId ? { recipientId } : {}) },
+          orderKey,
+        ),
+      );
+      if (
+        !receipt ||
+        receipt.sku !== sku ||
+        receipt.recipientId !== (recipientId ?? buyerId) ||
+        receipt.kind !== (recipientId ? "gift" : "purchase")
+      )
+        throw badFormat();
+      return receipt;
+    },
+    async equipCosmetic(kind: CosmeticKind, sku: string | null) {
+      await call("/shop/equip", { kind, sku });
+    },
     async access(): Promise<Access> {
       const x = await call("/access");
       if (
@@ -187,6 +226,10 @@ export function validateRegistration(password: string, repeat: string) {
     return "La contraseña es demasiado larga. Usa un máximo de 72 bytes.";
   return password !== repeat ? "Las contraseñas no coinciden." : null;
 }
+export const accountProblem = (e: unknown) =>
+  e instanceof AccountError
+    ? { code: e.code, status: e.status }
+    : { code: undefined, status: 503 };
 export const isExpiredAccount = (e: unknown) =>
   e instanceof AccountError && e.status === 401;
 export function accountError(

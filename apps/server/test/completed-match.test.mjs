@@ -65,16 +65,21 @@ async function history(origin,cookie,predicate){
   throw Error('History did not settle: '+JSON.stringify(last));
 }
 
-test('real room victory persists one history result; restart preserves it but not a live arena',{
-  timeout:30000,skip:!process.env.TEST_DATABASE_URL,
-},async t=>{
+async function localDatabase(t){
   const database=new URL(process.env.TEST_DATABASE_URL);
   assert.ok(['127.0.0.1','localhost','[::1]'].includes(database.hostname),'Use a dedicated local test PostgreSQL');
   const pool=new pg.Pool({connectionString:database.href});
-  const schema='liza_terminal_'+randomUUID().replaceAll('-','');
+  const schema='liza_match_'+randomUUID().replaceAll('-','');
   await pool.query('CREATE SCHEMA '+schema);
   t.after(async()=>{try{await pool.query('DROP SCHEMA '+schema+' CASCADE')}finally{await pool.end()}});
   database.searchParams.set('options','-c search_path='+schema);
+  return database;
+}
+
+test('real room victory persists one history result; restart preserves it but not a live arena',{
+  timeout:30000,skip:!process.env.TEST_DATABASE_URL,
+},async t=>{
+  const database=await localDatabase(t);
   const invite=randomUUID();
   const first=await startServer(t,database,invite,true);
   async function register(alias){
@@ -110,6 +115,7 @@ test('real room victory persists one history result; restart preserves it but no
     assert.deepEqual(h.stats,{played:1,wins:0,kills:player.kills,deaths:player.deaths});
   }
   assert.deepEqual((await request(first.origin,'/matches',a.cookie)).data,aRecord);
+  for(const p of [a,b])assert.equal((await request(first.origin,'/shop',p.cookie)).data.balance,0);
 
   await host.room.leave();await guest.room.leave();
   const inFlight=monitor(await a.client.create('arena',{mode:'2v2',hero:'smith'}));
@@ -146,4 +152,58 @@ test('real room victory persists one history result; restart preserves it but no
       if(process.env.ARENA_HISTORY_SCREENSHOT)await page.screenshot({path:process.env.ARENA_HISTORY_SCREENSHOT});
     }finally{await browser.close()}
   });
+});
+
+test('two active opponents get their win/loss coins only from an actual terminal Arena', {
+  timeout:30000,skip:!process.env.TEST_DATABASE_URL,
+},async t=>{
+  const database=await localDatabase(t),invite=randomUUID();
+  const server=await startServer(t,database,invite,true);
+  async function signUp(alias){
+    const registered=await request(server.origin,'/register',undefined,{alias,password:'Faro sintético 2026',inviteCode:invite});
+    assert.equal(registered.status,201);assert.ok(registered.cookie);
+    return {cookie:registered.cookie,client:new Client(server.origin,{headers:{cookie:registered.cookie}})};
+  }
+  const [a,b]=await Promise.all([signUp('Forja'),signUp('Faro')]);
+  const host=monitor(await a.client.create('arena',{mode:'2v2',hero:'smith'}));
+  const other=monitor(await b.client.joinById(host.room.roomId,{hero:'scout'}));
+  host.room.send('select',{team:0,ready:true});other.room.send('select',{team:1,ready:true});
+  await host.until('lobby',l=>l.players.length===2&&l.players.every(p=>p.ready));
+  // Normal move and skill inputs only. The first side stays in base for ~3 game
+  // minutes, then accompanies the bot push; the other defends from inside base.
+  for(const [client,team] of [[host,0],[other,1]]){
+    let last=-160, count=0;
+    client.room.onMessage('snapshot',s=>{
+      if(s.winner!==null||s.tick-last<160)return;
+      last=s.tick;count++;
+      const hero=s.units.find(u=>u.id===client.room.sessionId);
+      if(!hero||hero.hp<=0)return;
+      const send=input=>client.room.send('input',input);
+      if(team===1||s.tick<3400){send({type:'move',x:team===1?44:-40,z:count%2?1.5:-1.5});return}
+      const distance=u=>Math.hypot(u.x-hero.x,u.z-hero.z);
+      const target=s.units.filter(u=>u.team===1&&u.hp>0&&u.kind!=='core').sort((x,y)=>distance(x)-distance(y))[0]
+        ??s.units.find(u=>u.id==='core1');
+      if(target&&distance(target)<15){
+        send({type:'attack',target:target.id});
+        send({type:'cast',slot:count%3?'Q':'R',x:target.x,z:target.z,target:target.id});
+      }else send({type:'move',x:Math.min(38,hero.x+8),z:0});
+    });
+  }
+  host.room.send('start',{fillBots:true});
+  const terminal=await host.until('snapshot',s=>s.winner!==null,23000);
+  assert.equal(terminal.winner,0);
+  const aHistory=await history(server.origin,a.cookie,h=>h.matches.length===1);
+  const bHistory=await history(server.origin,b.cookie,h=>h.matches.length===1);
+  assert.equal(aHistory.matches[0].id,bHistory.matches[0].id);
+  assert.ok(aHistory.matches[0].seconds>=180);
+  const [won,lost]=await Promise.all([request(server.origin,'/shop',a.cookie),request(server.origin,'/shop',b.cookie)]);
+  assert.equal(won.data.balance,28);assert.equal(lost.data.balance,20);
+  for(const [r,coins] of [[won,28],[lost,20]]){
+    assert.equal(r.data.ledger.length,1);
+    assert.deepEqual({kind:r.data.ledger[0].kind,coins:r.data.ledger[0].coins,matchId:r.data.ledger[0].matchId},
+      {kind:'match-reward',coins,matchId:aHistory.matches[0].id});
+  }
+  host.room.send('sync');other.room.send('sync');
+  assert.equal((await request(server.origin,'/shop',a.cookie)).data.ledger.length,1);
+  await host.room.leave();await other.room.leave();
 });

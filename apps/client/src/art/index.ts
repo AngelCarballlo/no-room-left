@@ -61,7 +61,9 @@ export async function createHeroArt(scene:Scene,heroId:ArtHero,assetBase?:string
   if(active){active.stop();active=undefined;}
   for(const {n,p,q,s} of rest){n.position.copyFrom(p);n.scaling.copyFrom(s);if(q)n.rotationQuaternion?.copyFrom(q);}
   current=clip;active=g;g.start(looping.has(clip),1,g.from,g.to);
-  if(['q','w','e','r'].includes(clip)) bloom(scene,root,heroId,clip==='r');
+  const battlefieldCue = (heroId==='boar'&&['q','e','r'].includes(clip))
+    || (heroId==='roller'&&['q','r'].includes(clip)) || (heroId==='scout'&&clip==='q');
+  if(!battlefieldCue&&['q','w','e','r'].includes(clip)) bloom(scene,root,heroId,clip==='r');
  };
  for(const g of clips.values())g.stop();
  play('idle');

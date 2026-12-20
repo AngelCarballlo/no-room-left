@@ -132,3 +132,17 @@ test("private mode and unknown mode never promise that guest play works", async 
       !accountError(error, "load", null).includes("invitado"),
   );
 });
+test("purchase cannot accept the wrong SKU, recipient or kind under a valid-looking receipt", async () => {
+  const api = accountApi(async () =>
+    Response.json({
+      sku: "different",
+      kind: "gift",
+      recipientId: "wrong",
+      balance: 12,
+    }),
+  );
+  await assert.rejects(
+    api.buyCosmetic("seal-saltwheel", "order-key", "owner", "friend"),
+    (e) => accountError(e).includes("no están disponibles"),
+  );
+});

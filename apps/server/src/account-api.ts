@@ -83,6 +83,19 @@ export function accountApi(store:Accounts|undefined,{publicOrigin,secure,allowGu
   res.clearCookie(cookieName,cookie).status(204).end();
  }));
  router.get('/matches',authorized(async(_req,res,p)=>res.json(await db.history(p.id))));
+ router.get('/shop',authorized(async(_req,res,p)=>res.json(await db.shop.view(p.id))));
+ router.post('/shop/purchase',authorized(async(req,res,p)=>{
+  const result=await db.shop.purchase(p.id,req.get('Idempotency-Key'),req.body);
+  if(!('error' in result))return res.json(result);
+  const statuses:Record<string,number>={
+   'invalid-request':400,'unknown-sku':404,'friendship-required':403,'gift-limit':429,
+  };
+  return err(res,statuses[result.error]??409,result.error);
+ }));
+ router.post('/shop/equip',authorized(async(req,res,p)=>{
+  const error=await db.shop.equip(p.id,req.body);
+  return error?err(res,error==='invalid-request'?400:error==='not-owned'?403:409,error):res.status(204).end();
+ }));
  router.get('/friends',authorized(async(_req,res,p)=>res.json(await db.friends(p.id))));
  router.get('/leaderboard',authorized(async(_req,res,p)=>res.json(await db.leaderboard(p.id))));
  router.post('/friends/request',authorized(async(req,res,p)=>{

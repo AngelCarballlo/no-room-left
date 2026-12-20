@@ -1,4 +1,6 @@
 import "./accounts.css";
+import { equippedIcon, showCosmetics } from "./cosmetics";
+import type { ShopState } from "./cosmetic-api";
 import {
   accountApi,
   accountError,
@@ -12,11 +14,12 @@ import {
 import { arenaDisplay, clockText } from "./controls";
 import { escapeText as escape, fighter } from "./identity";
 
-type Section = "history" | "friends" | "ranking";
+type Section = "history" | "friends" | "ranking" | "cosmetics";
 const sections: Record<Section, string> = {
   history: "Historial",
   friends: "Amigos",
   ranking: "Clasificación",
+  cosmetics: "Cosméticos",
 };
 const date = (s: string) => {
   const t = Date.parse(s);
@@ -49,6 +52,33 @@ export function openAccounts(
   let tab: Section = "history";
   let ticket = 0;
   let alive = true;
+  let iconVersion = 0;
+  let iconOwner = "";
+  let icon: string | null = null;
+  function paintIcon() {
+    const node = content.querySelector<HTMLElement>(".account-monogram");
+    if (!node || !profile || !icon || iconOwner !== profile.id) return;
+    const image = document.createElement("img");
+    image.alt = "";
+    image.src = icon;
+    image.onerror = () => {
+      if (node.isConnected && profile)
+        node.textContent = profile.alias.slice(0, 2).toUpperCase();
+    };
+    node.replaceChildren(image);
+  }
+  function updateIcon(state: ShopState, owner: string) {
+    if (!alive || profile?.id !== owner) return;
+    iconOwner = owner;
+    icon = equippedIcon(state);
+    if (!icon) {
+      const node = content.querySelector<HTMLElement>(".account-monogram");
+      if (node) node.textContent = profile.alias.slice(0, 2).toUpperCase();
+      return;
+    }
+    paintIcon();
+  }
+
   function tell(s: string) {
     notice.textContent = s;
     notice.hidden = !s;
@@ -84,6 +114,9 @@ export function openAccounts(
   function recoverSession(e: unknown) {
     if (!isExpiredAccount(e)) return false;
     profile = null;
+    ++iconVersion;
+    iconOwner = "";
+    icon = null;
     onSessionEnd();
     auth(false, "La sesión ha caducado. Vuelve a entrar.", "alias");
     return true;
@@ -202,6 +235,8 @@ export function openAccounts(
       auth(false, "Vuelve a iniciar sesión.", "alias");
       return;
     }
+    const viewTicket = ++ticket;
+    const active = () => alive && viewTicket === ticket;
     tab = section;
     const me = profile;
     const alias = escape(me.alias);
@@ -244,6 +279,7 @@ export function openAccounts(
       );
     element.querySelector<HTMLButtonElement>("#account-logout")!.onclick =
       () => {
+        ++iconVersion;
         screen.innerHTML = '<p class="account-loading">Cerrando sesión…</p>';
         element
           .querySelectorAll<HTMLButtonElement>("button:not(.close-account)")
@@ -252,6 +288,8 @@ export function openAccounts(
           api.logout(),
           () => {
             profile = null;
+            iconOwner = "";
+            icon = null;
             onSessionEnd();
             auth(
               false,
@@ -279,6 +317,29 @@ export function openAccounts(
         authenticated(tab, "", "#account-section");
       error(e);
     };
+    paintIcon();
+    if (iconOwner !== me.id && section !== "cosmetics") {
+      const loadingIcon = ++iconVersion;
+      void api
+        .shop()
+        .then((state) => {
+          if (loadingIcon === iconVersion) updateIcon(state, me.id);
+        })
+        .catch(() => {});
+    }
+    if (section === "cosmetics") {
+      ++iconVersion;
+      void showCosmetics(screen, {
+        profile: me,
+        api,
+        guestPolicy,
+        active,
+        onExpired: recoverSession,
+        onIcon: (state) => updateIcon(state, me.id),
+        notify: tell,
+      });
+      return;
+    }
     if (section === "history")
       void task(
         api.history(),

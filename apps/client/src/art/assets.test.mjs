@@ -13,7 +13,7 @@ for(const id of ['roller','boar','scout','smith','tide','spark']){
   for(const view of gl.bufferViews){assert.equal(view.byteOffset%4,0);assert.ok(view.byteOffset+view.byteLength<=body.length);}
   assert.deepEqual(gl.animations.map(a=>a.name).sort(),clipNames);
   assert.equal(gl.meshes.length,1);assert.equal(gl.meshes[0].primitives.length,1);assert.equal(gl.materials.length,1);
-  assert.equal(gl.skins.length,1);assert.equal(gl.skins[0].joints.length,id==='roller'?9:7);
+  assert.equal(gl.skins.length,1);assert.equal(gl.skins[0].joints.length,id==='roller'?9:id==='boar'?8:7);
   const primitive=gl.meshes[0].primitives[0], attr=primitive.attributes;
   const count=gl.accessors[attr.POSITION].count;
   assert.ok(count>1300&&count<6500);assert.ok(gl.accessors[primitive.indices].count/3<11000);

@@ -1,0 +1,164 @@
+.cosmetic-overview {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  margin-bottom: 12px;
+}
+.cosmetic-overview h4 {
+  margin: 0 0 4px;
+  font:
+    normal 24px Georgia,
+    serif;
+}
+.cosmetic-overview p,
+.cosmetic-item p,
+.cosmetic-confirm p {
+  font-size: 12px;
+  color: #bdc8b3;
+}
+.cosmetic-wallet {
+  background: #332f20;
+  min-width: 105px;
+  border: 1px solid #736143;
+  padding: 7px 10px;
+  border-radius: 4px;
+  text-align: center;
+  color: #e3c28a;
+  display: grid;
+  gap: 1px;
+}
+.cosmetic-wallet span {
+  font-size: 10px;
+  white-space: nowrap;
+}
+.cosmetic-wallet b {
+  font:
+    normal 29px Georgia,
+    serif;
+}
+.cosmetic-tiles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+}
+.cosmetic-item {
+  border: 1px solid #4a5945;
+  border-radius: 4px;
+  background: #1f2c23;
+  padding: 10px;
+  min-width: 0;
+}
+.cosmetic-art {
+  display: flex;
+  gap: 9px;
+  min-height: 77px;
+  align-items: flex-start;
+}
+.cosmetic-art img {
+  flex: none;
+}
+.cosmetic-art > div {
+  min-width: 0;
+}
+.cosmetic-art h5,
+.cosmetic-confirm h5 {
+  font-size: 13px;
+  font-weight: 700;
+  color: #ead6a7;
+  margin: 0 0 3px;
+}
+.cosmetic-art span,
+.cosmetic-art small {
+  display: block;
+  color: #e6c286;
+  font-size: 11px;
+  margin-top: 3px;
+}
+.cosmetic-actions {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-top: 8px;
+}
+.cosmetic-actions button,
+.cosmetic-confirm button {
+  font-size: 12px;
+  padding: 5px 8px;
+}
+.cosmetic-confirm {
+  border: 1px solid #847451;
+  background: #30382b;
+  margin: 9px 0;
+  padding: 10px;
+}
+.cosmetic-confirm p {
+  margin: 6px 0;
+}
+.cosmetic-confirm .primary {
+  display: inline-flex;
+  margin-right: 6px;
+}
+.cosmetic-confirm select {
+  display: block;
+  width: 100%;
+  margin: 4px 0 8px;
+  background: #20291f;
+  border: 1px solid #62715e;
+  color: var(--paper);
+  padding: 5px;
+}
+.cosmetic-confirm label {
+  font-size: 12px;
+}
+.cosmetic-ledger {
+  margin-top: 12px;
+  font-size: 12px;
+  color: #c3ccba;
+}
+.cosmetic-ledger summary {
+  cursor: pointer;
+}
+.cosmetic-ledger ul {
+  padding: 0;
+  list-style: none;
+}
+.cosmetic-ledger li {
+  display: flex;
+  gap: 5px;
+  padding: 5px 0;
+  border-bottom: 1px solid #42533f;
+  flex-wrap: wrap;
+}
+.cosmetic-ledger time {
+  margin-left: auto;
+  color: #aab8a4;
+}
+.cosmetic-ledger li b {
+  min-width: 28px;
+  text-align: right;
+  color: #eccc96;
+}
+.account-monogram img {
+  width: 37px;
+  height: 37px;
+  object-fit: contain;
+}
+@media (max-width: 450px) {
+  .cosmetic-tiles {
+    grid-template-columns: 1fr;
+  }
+  .cosmetic-item {
+    padding: 8px;
+  }
+  .cosmetic-art {
+    min-height: 0;
+  }
+  .cosmetic-art img {
+    width: 42px;
+    height: 42px;
+  }
+  .cosmetic-actions {
+    margin-top: 5px;
+  }
+}
