@@ -1,0 +1,18 @@
+# Marcas de Marea: base de cosméticos de La Liza
+
+Paquete TS sin dependencias ni almacenamiento. Devuelve decisiones deterministas para una tienda permanente con fichas virtuales ganadas jugando, sin pagos, recarga, reventa ni transferencia de saldo. No es una tienda disponible en la interfaz.
+
+- **Catálogo:** 12 referencias originales de skin, gesto, baile, icono o efecto de victoria. Las fichas no compran nada en partida. Cada SKU es una licencia permanente única, nunca una cantidad, un consumible ni una ventaja. Los estilos no cambian silueta, hitbox, señales, sonido de aviso ni color del equipo en combate; emotes/baile/efectos de este catálogo se renderizan exclusivamente fuera del combate. Las referencias de arte no implican que exista el recurso. No anunciar ni cobrar fichas por un SKU hasta registrar y probar su arte original.
+- **Regalo:** compra directa para una amistad mutuamente aceptada. No transfiere un objeto ya poseído ni revela inventario a extraños. Máximo cinco regalos enviados por cuenta y día UTC.
+- **Recompensas:** una victoria válida propone 28 marcas, una derrota 20. Hasta diez premios al día UTC; no para abandonos o partidas sin resultado definitivo, espectador, cuentas ajenas al encuentro, juego solo contra bots u otras partidas con menos de dos humanos o sin al menos un rival humano. Umbrales de 180 s (2v2) y 240 s (3v3), tope de saldo de un millón. Las cifras son una primera política editable; no sustituyen detección de colusión o actividad.
+
+## Integración futura en el backend
+
+Importar desde `src/index.ts`. Consumir `decidePurchase(body, facts)` desde una transacción SQL. El cuerpo admite solo `sku`, `recipientId` para regalo y `quantity` si es 1. La cuenta autenticada, el destinatario concreto, saldo, propiedad, amistad aceptada, límite diario y arte habilitado proceden del servidor. El identificador de idempotencia se maneja aparte de ese cuerpo. La lectura del catálogo no concede inventario.
+
+1. Revalidar la sesión y comprobar el identificador de operación por actor; ante réplica de la misma solicitud devolver el resultado previo sin mutar, y rechazar la misma clave con otro destinatario/SKU. Serializar la operación y el contador diario con la fila de cartera bloqueada. Para implicados múltiples, bloquear carriles de cuenta en orden consistente, y usar una lectura/lock de la amistad que el cambio de amistad respete.
+2. Insertar el derecho único `(account_id, sku)`, debitar solo por el precio obtenido del catálogo mediante un UPDATE con saldo suficiente, y registrar libro mayor/contadores en la misma transacción. Si otro comprador ya regaló ese SKU en paralelo y falló el derecho único, revertir toda la compra. Usar constraints de saldo no negativo y no superior al tope.
+3. Recibir resultados solo del servidor autoritativo. `participated` requiere un asiento real y señal de presencia/juego registrada por el servidor (no basta que el asiento tenga AccountId; si pasó la partida al mando de un bot tras desconectarse, no cuenta). No tomarlo de espectador ni token del cliente. `humanPlayers` y `opposingHumans` cuentan humanos acreditados realmente inscritos, sin bots. Usar hechos conocidos del resultado y el saldo bloqueado para `decideMatchReward`. La identidad única `(account_id, rewardKey)` impide cobrar dos veces; incrementar saldo y contador diario atómicamente. No ejecutar efectos externos mientras la transacción está abierta.
+4. Si el mismo juego produce dos veces una decisión válida, eso es esperado: la biblioteca es pura; solo el primer asiento persistido puede cambiar saldo. Inventario e historial quedan en PostgreSQL, no en memoria ni en almacenamiento del navegador.
+
+Pruebas: `node --test packages/cosmetics/test/shop.test.mjs`.

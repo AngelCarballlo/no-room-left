@@ -1,0 +1,21 @@
+{
+  "name": "@gherkin/server",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node src/index.ts",
+    "test": "node --test test/*.test.mjs"
+  },
+  "dependencies": {
+    "@colyseus/core": "0.16.26",
+    "@colyseus/schema": "^3.0.0",
+    "@colyseus/ws-transport": "0.16.5",
+    "bcryptjs": "3.0.3",
+    "express": "^4.21.2",
+    "pg": "8.23.1"
+  },
+  "devDependencies": {
+    "colyseus.js": "0.16.22"
+  }
+}

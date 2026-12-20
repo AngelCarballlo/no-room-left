@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96">
+  <title>Sello del Campanero</title>
+  <path d="M37 5h22l22 10 10 22v22L81 81 59 91H37L15 81 5 59V37l10-22z" fill="#2a2542" stroke="#bca8d9" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M37 12h22l17 8 8 17v22l-8 17-17 8H37l-17-8-8-17V37l8-17z" fill="#403557"/>
+  <path d="M16 62c19-7 32-6 46 0 7 3 12 4 18 2l-4 12-17 8H37l-17-8z" fill="#302946"/>
+  <path d="m33 55-12 8-4 10m19-12-7 8v7m34-21 12 8 4 10m-19-12 7 8v7" fill="none" stroke="#e3af67" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M31 55c-10-1-15-6-15-13 0-5 3-9 7-11l1 7 6-1c4 4 4 9 2 13l4 4zm34 0c10-1 15-6 15-13 0-5-3-9-7-11l-1 7-6-1c-4 4-4 9-2 13l-4 4z" fill="#e4995f" stroke="#49283a" stroke-width="2" stroke-linejoin="round"/>
+  <path d="M45 24c-1-4 1-6 3-6s4 2 3 6m-15 24-2 10c6 8 22 8 28 0l-2-10" fill="#ad624d" stroke="#e3af67" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M28 48c6-4 6-13 9-17 3-5 7-8 11-8s8 3 11 8c3 4 3 13 9 17l-2 6H30z" fill="#d58a57" stroke="#4b2d42" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M28 48h40l-2 6H30z" fill="#f3ce88"/>
+  <path d="M44 32c-3 2-4 5-5 10" fill="none" stroke="#fce2a4" stroke-width="3" stroke-linecap="round"/>
+  <circle cx="42" cy="58.5" r="2" fill="#f5d6a0"/>
+  <circle cx="54" cy="58.5" r="2" fill="#f5d6a0"/>
+</svg>

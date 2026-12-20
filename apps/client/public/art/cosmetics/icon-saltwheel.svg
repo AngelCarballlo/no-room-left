@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96">
+  <title>Sello de la Rueda</title>
+  <path d="M37 5h22l22 10 10 22v22L81 81 59 91H37L15 81 5 59V37l10-22z" fill="#172f34" stroke="#cfac6c" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M37 12h22l17 8 8 17v22l-8 17-17 8H37l-17-8-8-17V37l8-17z" fill="#235755"/>
+  <path d="M12 59c17-8 26-9 37-3 15 8 24 6 35 1v2l-8 17-17 8H37l-17-8z" fill="#16383e"/>
+  <path d="M18 68c11-5 20-6 28-2 12 6 20 7 32 2" fill="none" stroke="#68b8a8" stroke-linecap="round" stroke-width="3"/>
+  <path d="M48 20v56M20 48h56M28 28l40 40m0-40L28 68" fill="none" stroke="#eac67e" stroke-width="6" stroke-linecap="round"/>
+  <circle cx="48" cy="48" r="21.5" fill="none" stroke="#f8dfa3" stroke-width="7"/>
+  <path d="M48 38l10 10-10 10-10-10z" fill="#9e6843" stroke="#fff0b5" stroke-width="3" stroke-linejoin="round"/>
+</svg>
