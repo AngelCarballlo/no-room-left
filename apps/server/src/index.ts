@@ -4,6 +4,7 @@ import express from 'express';
 import { Server, ErrorCode, matchMaker } from '@colyseus/core';
 import { WebSocketTransport } from '@colyseus/ws-transport';
 import { Accounts } from './accounts.ts';
+import { shippedCosmetics } from './cosmetic-assets.ts';
 import { accountApi, readSession } from './account-api.ts';
 import { Arena, QueueArena } from './arena.ts';
 const host=process.env.HOST??'0.0.0.0';
@@ -17,7 +18,8 @@ const app=express();app.disable('x-powered-by');
 const publicOrigin=process.env.PUBLIC_ORIGIN?new URL(process.env.PUBLIC_ORIGIN).origin:undefined;
 const proxyHops=Number(process.env.ACCOUNT_TRUST_PROXY_HOPS??0);
 if(Number.isInteger(proxyHops)&&proxyHops>0)app.set('trust proxy',proxyHops);
-const accounts=process.env.DATABASE_URL?new Accounts(process.env.DATABASE_URL):undefined;
+const dist=new URL('../../client/dist/',import.meta.url);
+const accounts=process.env.DATABASE_URL?new Accounts(process.env.DATABASE_URL,await shippedCosmetics(dist)):undefined;
 if(accounts){
  if(process.env.NODE_ENV==='production'&&!publicOrigin?.startsWith('https://')){
   throw Error('Accounts in production require an HTTPS PUBLIC_ORIGIN.');
@@ -37,7 +39,7 @@ app.get('/readyz',async(_req,res)=>{
  const ok=await readiness;
  res.set('Cache-Control','no-store').status(ok?200:503).json({ok,protocol:1});
 });
-app.use(express.static(fileURLToPath(new URL('../../client/dist/',import.meta.url))));
+app.use(express.static(fileURLToPath(dist)));
 const http=createServer(app);
 async function accountId(req:IncomingMessage){
  const token=readSession(req.headers.cookie);

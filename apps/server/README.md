@@ -45,3 +45,11 @@ TEST_DATABASE_URL=postgresql://… ARENA_HISTORY_BROWSER=/ruta/a/chromium \
   node --test apps/server/test/completed-match.test.mjs
 ```
 Opcionalmente, `ARENA_HISTORY_SCREENSHOT` guarda una captura con cuentas sintéticas. La prueba utiliza solo la instancia PostgreSQL local y su propio esquema temporal.
+
+## Cosméticos sin pagos
+
+`GET /api/v1/account/shop` devuelve el saldo, catálogo, inventario propio, objetos equipados y las 50 últimas operaciones visibles para esa cuenta. `POST /shop/purchase` recibe `{sku, recipientId?}` bajo el mismo prefijo y una cabecera `Idempotency-Key` con un UUID nuevo por intención de compra. Repetir una compra aplicada devuelve su recibo anterior sin volver a cobrar. Usar esa clave para otro artículo o destinatario devuelve un conflicto. Un regalo es una compra directa, solo para una amistad ya aceptada; queda en los historiales de ambos. `POST /shop/equip` recibe `{kind,sku}` (o `sku:null` para quitarlo); todos los cambios son de presentación y no modifican el simulador ni sus estadísticas.
+
+Las Marcas de Marea solo se obtienen por resultados elegibles: victoria 28, derrota 20, máximo diez premios por día UTC. La sala autoritativa exige una cuenta activa a cada lado, umbral de duración, órdenes aceptadas en tres periodos distintos y actividad reciente y conexión humana al terminar. Las partidas de práctica, abandonos y victorias contra bots sin rivales humanos no producen fichas. Resultado, premio y asiento del libro mayor se escriben en la misma transacción; las compras y regalos comprueban saldo, amistad, propiedad y topes dentro del bloqueo de las cuentas. No hay dinero real, pagos, proveedor externo ni transferencia de saldo.
+
+Solo se habilita un icono si consta en `apps/client/dist/art/cosmetics/available.json` (versión 1) y su SVG verificado está en la misma build. Sin build o recurso, no se puede comprar. La publicación del catálogo y los archivos visuales debe probarse junta antes de activar esas referencias en una versión.

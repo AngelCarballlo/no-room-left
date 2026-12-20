@@ -60,6 +60,7 @@ def make(id):
  s.bone('tail',(0,hip,-.18),'body')
  def pair():
   for j,i in [('L',-1),('R',1)]:yield j,i,'arm'+j,'leg'+j
+ if id=='boar':s.bone('jaw',(0,1.825,.323),'head')
  coat={'roller':'deep','boar':'plum','scout':'leaf','smith':'soot','tide':'deep','spark':'navy'}[id]
  trim={'roller':'gold','boar':'steel','scout':'light','smith':'copper','tide':'mint','spark':'gold'}[id]
  flesh={'roller':'skin','boar':'rose','scout':'brown','smith':'skin','tide':'sea','spark':'hide'}[id]
@@ -96,13 +97,13 @@ def make(id):
   L('body','brown',[(0,.71,0,.405,.32),(0,.87,0,.435,.352)],14);E('body','gold',(0,.8,.344),(.13,.10,.045))
   S('body','hide',[(-.18,.75,.32),(.19,.75,.32),(.135,.46,.32),(-.07,.38,.32),(-.16,.54,.32)],.04)
   T('body','hide',[(-.48,1.61,.14),(-.32,1.49,.29),(0,1.26,.375),(.32,1.02,.25)],[.10,.10,.092,.075],8)
-  E('head','rose',(0,1.91,.115),(.38,.337,.33));E('head','plum',(0,1.78,.336),(.31,.145,.20))
+  E('head','rose',(0,1.91,.115),(.38,.337,.33));E('jaw','plum',(0,1.76,.352),(.320,.122,.195));E('jaw','ink',(0,1.826,.420),(.214,.045,.112));E('jaw','rose',(0,1.726,.41),(.188,.054,.096))
   E('head','pink',(0,1.89,.433),(.211,.143,.129))
   for i in [-1,1]:
    E('head','plum',(i*.086,1.905,.553),(.043,.051,.011));eye(i,.178,2.035,.379,.059);brow(i,.18,2.08,.354,'plum')
    S('head','rose',[(i*.205,2.10,.07),(i*.44,2.23,.035),(i*.397,2.02,.098),(i*.286,1.99,.125)],.065)
    S('head','plum',[(i*.264,2.092,.116),(i*.39,2.17,.102),(i*.363,2.047,.139)],.012)
-   T('head','bone',[(i*.255,1.744,.39),(i*.304,1.774,.477),(i*.328,1.85,.515),(i*.314,1.964,.503)],[.080,.072,.052,.006],10)
+   T('jaw','bone',[(i*.260,1.733,.38),(i*.304,1.774,.477),(i*.328,1.85,.515),(i*.314,1.964,.503)],[.080,.072,.052,.006],10)
   for k in range(5):T('head','plum',[(0,2.17-k*.011,.17-k*.077),(0,2.31-k*.015,.105-k*.09),(0,2.34-k*.018,.028-k*.09)],[.094,.055,.006])
   for j,i,a,l in pair():
    T(a,'rose',[(i*.45,1.52,0),(i*.64,1.36,-.005),(i*.71,1.16,.096),(i*.68,1.00,.20)],[.21,.246,.16,.122])
@@ -159,6 +160,11 @@ def make(id):
    for k in range(3):E('arm'+('L' if i<0 else 'R'),'pink',(i*(.595+.071*k),.924,.33),(.04,.052,.041),9)
   for k in range(4):T('body','bone',[(.26+.034*k,1.41-.041*k,.343),(.35+.03*k,1.42-.042*k,.321)],[.017,.005],7)
  if id=='scout':
+  # Wider crest and pale tool tip survive downsampling at match scale.
+  for i in [-1,1]:
+   T('head','lime',[(i*.115,2.053,-.119),(i*.242,2.195,-.167),(i*.255,2.259,-.215)],[.05,.072,.004],8)
+  T('armR','cream',[(.42,1.365,.824),(.42,1.383,.883),(.42,1.393,.913)],[.062,.065,.044],9)
+  E('armR','deep',(.42,1.394,.911),(.031,.029,.010),9)
   T('body','brown',[(-.20,1.51,.115),(-.12,1.40,.17),(.03,1.24,.185),(.178,1.09,.106)],[.049,.055,.051,.035])
   E('body','gold',(-.08,1.36,.196),(.046,.044,.022));E('body','hide',(.214,1.033,.09),(.084,.09,.07))
   for i in [-1,1]:
@@ -222,7 +228,12 @@ def make(id):
     rr=.63*(1-(dy/.66)**2)**.5+.005
     pts.append((rr*cos(angle),.675+dy,rr*sin(angle)))
    T('shell','deep',pts,[.038,.052,.054,.054,.052,.038],7)
-  E('shell','gold',(0,1.316,0),(.173,.045,.174),12);E('shell','gold',(0,.038,0),(.17,.04,.17),12)
+  E('shell','gold',(0,1.316,0),(.188,.052,.188),12);E('shell','gold',(0,.038,0),(.17,.04,.17),12)
+  for i in [-1,1]:
+   S('shell','light',[(-.123,.677,.633*i),(0,.814,.628*i),(.123,.677,.633*i),(0,.54,.633*i)],.036)
+  for k in range(8):
+   angle=k*pi/4;rr=.548
+   E('shell','mint',(rr*cos(angle),1.019,rr*sin(angle)),(.045,.037,.045),8)
  return s
 def quat(x,y,z):
  a,b,c=x/2,y/2,z/2
@@ -244,6 +255,8 @@ def export(s):
  inverse=arr([(1,0,0,0,0,1,0,0,0,0,1,0,-x,-y,-z,1) for x,y,z in s.pos],'f','MAT4',5126)
  body=s.pos[0][1]
  durations=dict(idle=2.3,walk=.84,run=.56,attack=.43,q=.70,w=.78,e=.86,r=1.15,hit=.26,stun=.77,death=.85,respawn=.89,celebrate=1.3,dance=1.1,taunt=1.1)
+ if s.id=='roller':durations.update(q=1.05,r=1.45)
+ if s.id=='boar':durations.update(r=1.05)
  for clip,duration in durations.items():
   K=13;times=[i/(K-1) for i in range(K)];input_=arr([(t*duration,) for t in times],'f','SCALAR',5126,bounds=True);sam=[];ch=[]
   def channel(j,path,rows):
@@ -276,14 +289,23 @@ def export(s):
    elif s.id=='scout' and clip in ['w','r']:
     Y=(.56 if clip=='w' else .38)*b;R['body'][1]=(1.85*a if clip=='w' else .5*a);R['armL'][2]=-2.2*b;R['armR'][0]=-1.12*b;R['legL'][0]=-.82*b;R['tail'][2]=.52*a
    elif s.id=='boar' and clip in ['q','e','r']:
-    jaw={'q':.45,'e':.8,'r':1.05}[clip];R['body'][0]=-.16*b+.48*strike;R['head'][0]=-jaw*b+.74*strike;R['armL'][2]=-.69*b+.46*strike;R['armR'][2]=.69*b-.46*strike;Z=.24*strike
+    jaw={'q':.45,'e':.8,'r':1.05}[clip]
+    if clip=='r':
+     intake=max(0,1-abs(t-.18)/.18);chew=max(0,sin(pi*min(1,max(0,(t-.23)/.61))));spit=max(0,1-abs(t-.88)/.12)
+     R['jaw'][0]=.78*intake+.25*chew*(.55+.45*sin(20*pi*t))+.58*spit
+     R['body'][0]=-.30*intake+.34*spit;R['head'][0]=-.52*intake-.17*chew+.43*spit
+     R['armL'][2]=-.43*intake-.32*chew+.45*spit;R['armR'][2]=.43*intake+.32*chew-.45*spit
+     Z=-.16*intake+.23*spit
+    else:
+     R['jaw'][0]=.34*b+.35*strike
+     R['body'][0]=-.16*b+.48*strike;R['head'][0]=-jaw*b+.74*strike;R['armL'][2]=-.69*b+.46*strike;R['armR'][2]=.69*b-.46*strike;Z=.24*strike
    elif s.id=='smith' and clip in ['w','e','r']:
     R['body'][2]=-.20*a;R['armL'][2]=-1.7*b;R['armR'][2]=2.1*b;R['head'][1]=.42*a;Y=.17*b if clip=='r' else 0
    else:
     mult={'attack':1,'q':1.25,'w':.68,'e':1.04,'r':1.45}[clip];R['armR'][0]=(-1.25*b+.95*strike)*mult;R['armL'][0]=-.47*b;R['body'][1]=(.39*a-.16*b)*mult;R['head'][0]=-.14*b;Z=.11*strike
    for j,name in enumerate(s.j):rot[j].append(quat(*R[name]))
    move.append((0,body+Y+(sz-1)*body,Z));scale.append((sz,sz,sz))
-   morph=min(1.,t/.19,(1-t)/.16) if clip in ('q','r') and s.id=='roller' else 0
+   morph=min(1.,t/.105,(1-t)/.115) if clip in ('q','r') and s.id=='roller' else 0
    closed.append((.001+.999*morph,)*3);standing.append((1-.999*morph,)*3)
   for j,rows in enumerate(rot):channel(j,'rotation',rows)
   channel(0,'translation',move);channel(0,'scale',scale)
