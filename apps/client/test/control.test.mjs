@@ -6,6 +6,7 @@ import {
   clockText,
   connectionUrl,
   arenaDisplay,
+  expiredRoom,
 } from "../src/controls.ts";
 test("enemy click attacks; allies and floor issue movement; corpses never directed", () => {
   const me = { team: 0, hp: 10 };
@@ -80,4 +81,14 @@ test("deployment never misdirects browsers to localhost", () => {
 test("shows the authoritative mode’s original arena name", () => {
   assert.equal(arenaDisplay("2v2"), "Salinas de Lúa");
   assert.equal(arenaDisplay("3v3"), "El Estuario de Bronce");
+});
+test("only definitive missing or expired room codes clear a reconnection token", () => {
+  for (const code of [4212, 4214]) assert.ok(expiredRoom({ code }));
+  for (const error of [
+    new TypeError("fetch failed"),
+    { code: 4213 },
+    { code: 4215 },
+    { code: 500 },
+  ])
+    assert.ok(!expiredRoom(error));
 });

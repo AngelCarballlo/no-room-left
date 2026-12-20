@@ -55,3 +55,10 @@ export function connectionUrl(
 }
 export const arenaDisplay = (mode: "2v2" | "3v3") =>
   mode === "2v2" ? "Salinas de Lúa" : "El Estuario de Bronce";
+
+// Colyseus 0.16 codes: the server positively identified a disposed room or expired reservation.
+export const expiredRoom = (error: unknown) =>
+  typeof error === "object" &&
+  error !== null &&
+  "code" in error &&
+  (error.code === 4212 || error.code === 4214);
