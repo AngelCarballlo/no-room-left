@@ -10,6 +10,20 @@ jobs:
     timeout-minutes: 18
     permissions:
       contents: write
+    env:
+      TEST_DATABASE_URL: postgresql://arena_ci@127.0.0.1:5432/arena_ci
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: arena_ci
+          POSTGRES_DB: arena_ci
+          # Disposable runner only; PostgreSQL is published on loopback.
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports: ['127.0.0.1:5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U arena_ci -d arena_ci"
+          --health-interval 5s --health-timeout 4s --health-retries 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -20,6 +34,7 @@ jobs:
       - run: npm run check
       - run: npx playwright-core install --with-deps chromium
       - run: npm run smoke:browser
+      - run: npm run smoke:browser -- --authenticated
       - run: bash scripts/package-release.sh
       - name: Publish immutable, source-tagged pair
         env:
@@ -47,6 +62,10 @@ jobs:
       - name: Only advance the live service to the current main
         env:
           GH_TOKEN: ${{ github.token }}
+          DATABASE_URL: ${{ secrets.ARENA_DATABASE_URL }}
+          PUBLIC_ORIGIN: ${{ vars.ARENA_PUBLIC_ORIGIN }}
+          ARENA_PREVIEW_INVITE: ${{ secrets.ARENA_PREVIEW_INVITE }}
+          ACCOUNT_TRUST_PROXY_HOPS: ${{ vars.ARENA_ACCOUNT_TRUST_PROXY_HOPS }}
         run: |
           set -eu
           current=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)

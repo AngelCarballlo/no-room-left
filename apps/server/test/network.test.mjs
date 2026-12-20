@@ -19,7 +19,7 @@ function peer(t,url) {
   }};
 }
 async function server(t){
-  const srv=fork(new URL('../src/index.ts',import.meta.url),[],{...childOptions,env:{...process.env,PORT:'0',HOST:'127.0.0.1'}});
+  const srv=fork(new URL('../src/index.ts',import.meta.url),[],{...childOptions,env:{...process.env,PORT:'0',HOST:'127.0.0.1',ALLOW_GUEST_PLAY:'1',NODE_ENV:'test',DATABASE_URL:''}});
   t.after(()=>srv.kill());
   return await new Promise((resolve,reject)=>{
     srv.once('exit',n=>reject(Error('server exited '+n)));

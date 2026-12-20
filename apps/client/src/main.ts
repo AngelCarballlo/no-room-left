@@ -1,4 +1,6 @@
 import "./style.css";
+import { openAccounts, playAccess } from "./accounts";
+import type { Access } from "./account-api";
 import { unlockArtAudio } from "./art/sound";
 import { Client, type Room } from "colyseus.js";
 import {
@@ -8,7 +10,13 @@ import {
   type Item,
 } from "../../../packages/sim/src/balance";
 import type { Snapshot, Command } from "../../../packages/sim/src/index";
-import { arenaDisplay, roomCode, connectionUrl, clockText } from "./controls";
+import {
+  arenaDisplay,
+  roomCode,
+  connectionUrl,
+  clockText,
+  expiredRoom,
+} from "./controls";
 import {
   FIGHTERS,
   IDS,
@@ -91,6 +99,11 @@ function saveToken(value: string | null) {
     /* private mode */
   }
 }
+function clearResume() {
+  saveToken(null);
+  const button = app.querySelector<HTMLButtonElement>("[data-reconnect]");
+  if (button) button.hidden = true;
+}
 function feedback(message: string) {
   const el = document.querySelector<HTMLElement>("#notice");
   if (el) el.textContent = message;
@@ -108,6 +121,7 @@ function seal() {
 function label(t: string) {
   return '<span class="eyebrow">' + t + "</span>";
 }
+let access: Access | null = null;
 function home(message = "") {
   stage = "home";
   menuMusic(false);
@@ -138,6 +152,24 @@ function home(message = "") {
     '</div></fieldset><button class="primary" data-create>Crear sala <span>→</span></button><button class="queue" data-queue>Buscar rivales <span>↗</span></button><div class="divider">O ENTRA CON CÓDIGO</div><form id="join"><label class="sr" for="code">Código de invitación</label><input id="code" maxlength="16" placeholder="CÓDIGO" autocomplete="off" autocapitalize="characters" spellcheck="false" required><button>Entrar ↗</button></form><button class="link reconnect" ' +
     (getToken() ? "" : "hidden") +
     ' data-reconnect>Reconectar con mi partida →</button><p class="notice" id="notice" role="status"></p></article></section><footer>GHERKIN GAMES <span>CUADERNO DEL CRISOL &nbsp; / &nbsp; I</span></footer>';
+  const mast = app.querySelector(".mast")!;
+  const accountButton = document.createElement("button");
+  accountButton.type = "button";
+  accountButton.className = "account-open";
+  accountButton.textContent = "Mi cuenta";
+  accountButton.onclick = () => openAccounts("", access, clearResume);
+  const detail = app.querySelector(".brief .intro")!;
+  function renderAccess() {
+    if (access?.requireAccount)
+      detail.textContent =
+        "Versión privada. Entra con una cuenta autorizada para jugar.";
+  }
+  renderAccess();
+  void playAccess().then((value) => {
+    if (value) access = value;
+    if (detail.isConnected) renderAccess();
+  });
+  mast.append(accountButton);
   feedback(
     message ||
       (!endpoint ? "Este cliente aún no tiene un servidor configurado." : ""),
@@ -198,7 +230,26 @@ async function connect(
             ? await client.reconnect(getToken() || "")
             : await client.create("arena", { mode, hero });
     attach(r);
-  } catch {
+  } catch (error) {
+    if (method === "resume" && expiredRoom(error)) {
+      saveToken(null);
+      home("La sala anterior ya se cerró o tu plaza caducó.");
+      return;
+    }
+    if (
+      typeof error === "object" &&
+      error &&
+      "code" in error &&
+      error.code === 4215
+    ) {
+      const message =
+        "Inicia sesión con una cuenta autorizada para jugar en esta versión.";
+      home(message);
+      if (method === "join")
+        document.querySelector<HTMLInputElement>("#code")!.value = code;
+      openAccounts(message, access, clearResume);
+      return;
+    }
     home(
       method === "resume"
         ? "No se pudo reconectar. Si la sala sigue abierta, inténtalo de nuevo."

@@ -1,7 +1,9 @@
-import { randomInt } from 'node:crypto';
-import { Room, type Client } from '@colyseus/core';
+import { randomInt, randomUUID } from 'node:crypto';
+import { Room, ServerError, ErrorCode, type Client, type AuthContext } from '@colyseus/core';
 import { HEROES, HZ, createMatch, command, snapshot, step } from '../../../packages/sim/src/index.ts';
 import type { Command, HeroId, Match, Team } from '../../../packages/sim/src/index.ts';
+
+import {resultRecord, type Accounts} from './accounts.ts';
 
 type Seat = {id:string,team:Team,hero:HeroId,ready:boolean,bot:boolean,connected:boolean};
 const roster = Object.keys(HEROES) as HeroId[];
@@ -20,6 +22,26 @@ function input(m:any):m is Command{
 
 /** Sessions own seats; the wire carries intentions only. Simulation owns gold, health, visibility and movement. */
 export class Arena extends Room {
+ static accounts?:Accounts;
+ static allowGuest=false;
+ static accountCookie?: (header:string|undefined)=>string|undefined;
+ static async onAuth(_token:string,_options:unknown,context:AuthContext) {
+  const token=this.accountCookie?.(context.headers.cookie);
+  const profile=token&&this.accounts?await this.accounts.profile(token).catch(()=>null):null;
+  if(profile)return {accountId:profile.id};
+  if(this.allowGuest)return {};
+  throw new ServerError(ErrorCode.AUTH_FAILED,'Inicia sesión con una cuenta autorizada para jugar.');
+
+ }
+ private seatAccounts=new Map<string,string>();
+ canResume(sessionId:string,accountId?:string){
+  const seat=this.seats.get(sessionId);
+  if(!seat||seat.connected||seat.bot)return false;
+  const owner=this.seatAccounts.get(sessionId);
+  return owner===undefined?Arena.allowGuest:owner===accountId;
+ }
+
+ private matchId=randomUUID();
  queued=false;
  mode:'2v2'|'3v3'='2v2';
  phase:'lobby'|'playing'|'ended'='lobby';
@@ -72,6 +94,11 @@ export class Arena extends Room {
  count(team:Team){return [...this.seats.values()].filter(s=>s.team===team).length}
  onJoin(c:Client,opts:any={}) {
   if(this.phase!=='lobby')throw Error('La partida ya ha empezado.');
+  const account=c.auth?.accountId;
+  if(typeof account==='string'){
+   if([...this.seatAccounts.values()].includes(account))throw Error('Esta cuenta ya ocupa una plaza.');
+   this.seatAccounts.set(c.sessionId,account);
+  }
   const t=this.count(0)<=this.count(1)?0:1;
   this.seats.set(c.sessionId,{id:c.sessionId,team:t,hero:hero(opts.hero)?opts.hero:roster[0],ready:false,bot:false,connected:true});
   if(!this.host)this.host=c.sessionId;
@@ -94,7 +121,10 @@ export class Arena extends Room {
   this.setSimulationInterval((elapsed)=>{
    if(this.phase!=='playing'||!this.game)return;
    remainder+=Math.min(elapsed,250);while(remainder>=dt&&this.game.winner===null){step(this.game);remainder-=dt}
-   if(this.game.winner!==null){this.phase='ended';this.publish();this.frames();this.setSimulationInterval();return}
+   if(this.game.winner!==null){
+    const record=resultRecord(this.game,this.matchId,this.seatAccounts);
+    if(record)Arena.accounts?.saveCompleted(record);
+    this.phase='ended';this.publish();this.frames();this.setSimulationInterval();return}
    this.frames();
   },dt);
  }
@@ -111,7 +141,7 @@ export class Arena extends Room {
   p.connected=false;this.publish();
   if(!consented)try{const next=await this.allowReconnection(c,45);p.connected=true;if(this.phase==='lobby'&&!this.host)this.host=p.id;this.publish();this.sync(next);return}catch{/* seat expired */}
   this.budget.delete(p.id);this.social.delete(p.id);
-  if(this.phase==='lobby'){this.seats.delete(p.id);if(this.host===p.id)this.host=[...this.seats.values()].find(s=>s.connected)?.id??''}
+  if(this.phase==='lobby'){this.seatAccounts.delete(p.id);this.seats.delete(p.id);if(this.host===p.id)this.host=[...this.seats.values()].find(s=>s.connected)?.id??''}
   else if(this.phase==='playing'){p.bot=true;const u=this.game?.units.find(u=>u.id===p.id);if(u)u.bot=true}
   this.publish();
  }
