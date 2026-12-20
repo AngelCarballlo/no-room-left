@@ -1120,3 +1120,38 @@ legend,
 .ready #music {
   margin-right: 0;
 }
+
+
+.life-tag.practice-neutral {
+  min-width: 54px;
+  width: auto;
+  white-space: nowrap;
+}
+#practice-objective {
+  margin: 3px 1px 1px;
+  max-width: clamp(110px, 13vw, 170px);
+  color: #e4dfc6;
+  font-size: 11px;
+  line-height: 1.2;
+}
+#practice-objective b,
+#practice-objective > span {
+  display: block;
+}
+#practice-objective b {
+  color: #ffda84;
+}
+.practice-3v3 .teamchat {
+  bottom: 155px;
+}
+@media (max-width: 890px) {
+  .practice-3v3 .teamchat {
+    top: 184px;
+    bottom: auto;
+  }
+}
+@media (max-width: 640px) {
+  .practice-3v3 .teamchat {
+    top: 166px;
+  }
+}
