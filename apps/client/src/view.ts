@@ -13,6 +13,8 @@ import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import { StandardMaterial } from "@babylonjs/core/Materials/standardMaterial";
 import "@babylonjs/core/Culling/ray";
 import { createHeroArt, playCue } from "./art";
+import { playConfirmedCue, setCombatMuted } from "./art/sound";
+import { confirmedCue, localCueGain } from "./art/combat-confirm";
 import { BattleInk } from "./art/battle-ink";
 import { HEROES } from "../../../packages/sim/src/balance";
 import { buildArena, createWorldEntity } from "./maps/arena";
@@ -69,6 +71,8 @@ export class ArenaView {
   private dead = false;
   private aim: { x: number; y: number } | null = null;
   private loud = 0.35;
+  private impactOn = 0;
+  private hurtOn = 0;
   private resize: ResizeObserver;
   private labels: HTMLDivElement;
   private spectatorOffset = v(0, 0, 0);
@@ -156,7 +160,9 @@ export class ArenaView {
     this.ring(x, z, 3.8, kind === "danger" ? "#ff8368" : "#ddce73", 1200);
   }
   volume(level: number) {
-    this.loud = level;
+    if (this.watching !== undefined) return;
+    this.loud = Number.isFinite(level) ? Math.min(1, Math.max(0, level)) : 0;
+    setCombatMuted(this.loud === 0);
   }
   private context = (e: Event) => e.preventDefault();
   private point = (e: PointerEvent) => {
@@ -404,6 +410,10 @@ export class ArenaView {
         prev = a.unit;
       if (u.hero && prev.hp > 0 && u.hp <= 0) this.setClip(a, "death", 950);
       if (prev.hp <= 0 && u.hp > 0) this.setClip(a, "respawn", 660);
+      if (u.id === this.self && prev.hp > u.hp && this.watching === undefined && this.loud > 0 && time >= this.hurtOn) {
+        this.hurtOn = time + 170;
+        playConfirmedCue("hurt", this.loud);
+      }
       if (u.hp < prev.hp && u.hp > 0) {
         if (a.hold < time) this.setClip(a, "hit", 150);
         // Consequence (e.g. Colmillo's release) derives from confirmed HP, not aiming or a timer.
@@ -443,6 +453,15 @@ export class ArenaView {
     for (const fx of s.effects) {
       if (this.seenFx.has(fx.id)) continue;
       this.seenFx.set(fx.id, fx.until);
+      // Same filtered snapshot as the visuals. Polling/spectator playback is silent.
+      const mark = confirmedCue(fx.type);
+      if (mark && me && this.watching === undefined && this.loud > 0 && time >= this.impactOn) {
+        const gain = localCueGain(this.loud, me, fx);
+        if (gain > 0) {
+          this.impactOn = time + 65;
+          playConfirmedCue(mark, gain);
+        }
+      }
       const actorId = (fx as typeof fx & { actor?: string }).actor;
       const a = actorId ? this.actors.get(actorId) : undefined;
       const sk = /^(roller|boar|scout|smith|tide|spark)([QWER])$/.exec(fx.type),
@@ -618,6 +637,7 @@ export class ArenaView {
   }
   dispose() {
     this.dead = true;
+    if (this.watching === undefined) setCombatMuted(true);
     this.resize.disconnect();
     this.canvas.removeEventListener("contextmenu", this.context);
     this.canvas.removeEventListener("pointermove", this.point);
