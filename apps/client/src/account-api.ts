@@ -1,3 +1,8 @@
+import {
+  parseSpectatorInvites,
+  parseSpectatorFrame,
+  validSpectatorCode,
+} from "./spectator-api.ts";
 import { parseReceipt, parseShop } from "./cosmetic-api.ts";
 import type { CosmeticKind } from "../../../packages/cosmetics/src/index";
 export type Access = {
@@ -69,6 +74,7 @@ export function accountApi(fetcher: Fetch = fetch) {
     path = "",
     body?: Record<string, string | null>,
     orderKey?: string,
+    signal?: AbortSignal,
   ) {
     let r: Response;
     try {
@@ -76,7 +82,9 @@ export function accountApi(fetcher: Fetch = fetch) {
         method: body ? "POST" : "GET",
         credentials: "same-origin",
         cache: "no-store",
-        signal: AbortSignal.timeout(10000),
+        signal: signal
+          ? AbortSignal.any([signal, AbortSignal.timeout(10000)])
+          : AbortSignal.timeout(10000),
         ...(body
           ? {
               headers: {
@@ -139,6 +147,27 @@ export function accountApi(fetcher: Fetch = fetch) {
     },
     async equipCosmetic(kind: CosmeticKind, sku: string | null) {
       await call("/shop/equip", { kind, sku });
+    },
+    async spectatorInvites() {
+      const parsed = parseSpectatorInvites(await call("/spectate"));
+      if (!parsed) throw badFormat();
+      return parsed;
+    },
+    async spectatorFrame(code: string, signal: AbortSignal) {
+      if (!validSpectatorCode(code)) throw badFormat();
+      const parsed = parseSpectatorFrame(
+        await call("/spectate/" + code, undefined, undefined, signal),
+      );
+      if (!parsed || parsed.code !== code) throw badFormat();
+      return parsed;
+    },
+    async inviteSpectator(code: string, friendId: string) {
+      if (!/^[A-Z2-9]{8}$/.test(code)) throw badFormat();
+      await call("/spectate/invite", { code, friendId });
+    },
+    async declineSpectator(code: string) {
+      if (!validSpectatorCode(code)) throw badFormat();
+      await call("/spectate/" + code + "/decline", {});
     },
     async access(): Promise<Access> {
       const x = await call("/access");

@@ -5,6 +5,7 @@ import type { Command, HeroId, Match, Team } from '../../../packages/sim/src/ind
 
 import {resultRecord, type Accounts} from './accounts.ts';
 import {MatchParticipation} from './participation.ts';
+import {SpectatorFeed} from './spectator.ts';
 
 type Seat = {id:string,team:Team,hero:HeroId,ready:boolean,bot:boolean,connected:boolean};
 const roster = Object.keys(HEROES) as HeroId[];
@@ -44,6 +45,24 @@ export class Arena extends Room {
 
  private matchId=randomUUID();
  private activity=new MatchParticipation();
+ private spectators?:SpectatorFeed;
+ canInviteSpectator(actor:string,allowEnded=false){
+  return !this.queued&&(allowEnded||this.phase!=='ended')&&this.seats.get(this.host)?.connected===true&&this.seatAccounts.get(this.host)===actor;
+ }
+ inviteSpectator(actor:string,viewer:string){
+  if(!this.canInviteSpectator(actor))return 'not_found';
+  if([...this.seatAccounts.values()].includes(viewer))return 'already_playing';
+  const team=this.seats.get(this.host)!.team;
+  const feed=this.spectators??=new SpectatorFeed(this.mode,team);
+  return feed.invite(actor,viewer)?null:'spectator_limit';
+ }
+ revokeSpectator(actor:string,viewer:string){
+  if(!this.canInviteSpectator(actor,true))return false;
+  this.spectators?.revoke(viewer);
+  return true;
+ }
+ onDispose(){this.spectators?.retire(this.roomId,this.seatAccounts.get(this.host))}
+
  queued=false;
  mode:'2v2'|'3v3'='2v2';
  phase:'lobby'|'playing'|'ended'='lobby';
@@ -63,6 +82,7 @@ export class Arena extends Room {
    if(team(o.team)&&o.team!==p.team){
     if(this.count(o.team)>=this.maxClients/2){this.notice(c,'Equipo completo.');return}
     p.team=o.team;
+    if(p.id===this.host&&this.spectators)this.spectators.team=o.team;
    }
    if(hero(o.hero))p.hero=o.hero;
    if(typeof o.ready==='boolean')p.ready=o.ready;
@@ -103,6 +123,7 @@ export class Arena extends Room {
   const account=c.auth?.accountId;
   if(typeof account==='string'){
    if([...this.seatAccounts.values()].includes(account))throw Error('Esta cuenta ya ocupa una plaza.');
+   this.spectators?.revoke(account);
    this.seatAccounts.set(c.sessionId,account);
   }
   const t=this.count(0)<=this.count(1)?0:1;
@@ -146,6 +167,13 @@ export class Arena extends Room {
  sync(c:Client){const s=this.seats.get(c.sessionId);if(!s)return;c.send('lobby',this.lobby());if(this.game)c.send('snapshot',snapshot(this.game,s.team))}
  frames(){if(!this.game)return;
   const views=new Map<Team,ReturnType<typeof snapshot>>();
+  const game=this.game, spectators=this.spectators;
+  if(spectators)spectators.capture(()=>{
+   const team=spectators.team;
+   const view=snapshot(game,team);
+   views.set(team,view);
+   return view;
+  },game.winner!==null);
   for(const c of this.clients){const t=this.seats.get(c.sessionId)?.team;if(t===undefined)continue;
    if(!views.has(t))views.set(t,snapshot(this.game,t));c.send('snapshot',views.get(t))}
  }
@@ -154,7 +182,14 @@ export class Arena extends Room {
   p.connected=false;this.publish();
   if(!consented)try{const next=await this.allowReconnection(c,45);p.connected=true;if(this.phase==='lobby'&&!this.host)this.host=p.id;this.publish();this.sync(next);return}catch{/* seat expired */}
   this.budget.delete(p.id);this.social.delete(p.id);
-  if(this.phase==='lobby'){this.seatAccounts.delete(p.id);this.seats.delete(p.id);if(this.host===p.id)this.host=[...this.seats.values()].find(s=>s.connected)?.id??''}
+  if(this.phase==='lobby'){
+   this.seatAccounts.delete(p.id);this.seats.delete(p.id);
+   if(this.host===p.id){
+    this.spectators?.clear();
+    this.spectators=undefined;
+    this.host=[...this.seats.values()].find(s=>s.connected)?.id??'';
+   }
+  }
   else if(this.phase==='playing'){p.bot=true;const u=this.game?.units.find(u=>u.id===p.id);if(u)u.bot=true}
   this.publish();
  }

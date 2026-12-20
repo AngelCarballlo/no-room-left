@@ -1,5 +1,11 @@
 import "./style.css";
 import { openAccounts, playAccess } from "./accounts";
+import {
+  inviteSpectatorDialog,
+  closeSpectatorInvitation,
+  mountSpectator,
+} from "./spectator";
+import type { SpectatorInvite } from "./spectator-api";
 import type { Access } from "./account-api";
 import { unlockArtAudio } from "./art/sound";
 import { Client, type Room } from "colyseus.js";
@@ -61,7 +67,7 @@ let mode: Mode = "2v2",
   lobby: Lobby | null = null,
   snapshot: Snapshot | null = null,
   view: ArenaView | null = null;
-let stage: "home" | "lobby" | "game" | "end" = "home",
+let stage: "home" | "lobby" | "game" | "end" | "spectator" = "home",
   busy = false,
   inGameLoad = 0,
   lastPaint = -1,
@@ -122,7 +128,16 @@ function label(t: string) {
   return '<span class="eyebrow">' + t + "</span>";
 }
 let access: Access | null = null;
+let stopWatching: (() => void) | undefined;
+function showWatch(venue: SpectatorInvite) {
+  if (stage !== "home") return;
+  stage = "spectator";
+  stopWatching = mountSpectator(app, venue, home);
+}
 function home(message = "") {
+  stopWatching?.();
+  stopWatching = undefined;
+  closeSpectatorInvitation();
   stage = "home";
   menuMusic(false);
   app.className = "portal";
@@ -157,7 +172,8 @@ function home(message = "") {
   accountButton.type = "button";
   accountButton.className = "account-open";
   accountButton.textContent = "Mi cuenta";
-  accountButton.onclick = () => openAccounts("", access, clearResume);
+  accountButton.onclick = () =>
+    openAccounts("", access, clearResume, showWatch);
   const detail = app.querySelector(".brief .intro")!;
   function renderAccess() {
     if (access?.requireAccount)
@@ -247,7 +263,7 @@ async function connect(
       home(message);
       if (method === "join")
         document.querySelector<HTMLInputElement>("#code")!.value = code;
-      openAccounts(message, access, clearResume);
+      openAccounts(message, access, clearResume, showWatch);
       return;
     }
     home(
@@ -414,7 +430,7 @@ function showLobby() {
     (me.ready ? "Cancelar listo" : "Marcar listo") +
     "</button>" +
     (host
-      ? '<label><input type="checkbox" id="fill" ' +
+      ? '<button type="button" id="host-spectator">Invitar espectador</button><label><input type="checkbox" id="fill" ' +
         (fillBots ? "checked" : "") +
         '> Completar con bots</label><button class="primary" id="start">Iniciar partida →</button>'
       : "") +
@@ -446,6 +462,8 @@ function showLobby() {
   };
   const start = document.querySelector<HTMLButtonElement>("#start");
   if (start) {
+    document.querySelector<HTMLButtonElement>("#host-spectator")!.onclick =
+      () => inviteSpectatorDialog(l.code);
     document.querySelector<HTMLInputElement>("#fill")!.onchange = (e) =>
       (fillBots = (e.target as HTMLInputElement).checked);
     start.onclick = () => room?.send("start", { fillBots });
@@ -481,6 +499,7 @@ function disposeView() {
   armed = undefined;
 }
 function exit() {
+  closeSpectatorInvitation();
   manualLeave = true;
   menuMusic(false);
   const r = room;
@@ -508,6 +527,16 @@ async function startGame() {
     "<b>" +
     arenaDisplay(mode) +
     '</b></div><time id="clock">00:00</time><button id="sound" aria-label="Silenciar sonido">♫</button></header><aside class="teamchat"><div id="teamlog" role="log" aria-live="polite"></div><form id="say"><label class="sr" for="chat">Mensaje al equipo</label><input id="chat" maxlength="160" placeholder="Chat de equipo" autocomplete="off"><button aria-label="Enviar mensaje al equipo">↵</button></form></aside><aside id="radar"><canvas width="170" height="92" aria-label="Minimapa"></canvas></aside><div class="hint" id="hint">Clic derecho: mover o atacar · Q W E R: lanzar hacia el cursor · Espacio: cámara</div><div class="hud"><div class="vitals" id="vitals"></div><div class="skills" id="skills"></div><button class="market" id="store">Tienda <kbd>B</kbd><b id="gold">0 ◈</b></button></div><aside id="shop" hidden></aside><p class="notice floating" id="notice" role="status">Cargando el campo…</p>';
+  if (!lobby.queued && lobby.host === room.sessionId) {
+    const header = app.querySelector(".matchhead")!;
+    const invite = document.createElement("button");
+    invite.type = "button";
+    invite.id = "match-spectator-invite";
+    invite.textContent = "Invitar espectador";
+    const code = lobby.code;
+    invite.onclick = () => inviteSpectatorDialog(code);
+    header.append(invite);
+  }
   document.querySelector<HTMLFormElement>("#say")!.onsubmit = (e) => {
     e.preventDefault();
     const f = document.querySelector<HTMLInputElement>("#chat")!;
@@ -710,6 +739,7 @@ function hud(s: Snapshot) {
   }
 }
 function finish(s: Snapshot) {
+  closeSpectatorInvitation();
   stage = "end";
   disposeView();
   saveToken(null);

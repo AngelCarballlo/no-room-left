@@ -1,5 +1,6 @@
 import "./accounts.css";
 import { equippedIcon, showCosmetics } from "./cosmetics";
+import type { SpectatorInvite } from "./spectator-api";
 import type { ShopState } from "./cosmetic-api";
 import {
   accountApi,
@@ -12,14 +13,15 @@ import {
   type Access,
 } from "./account-api";
 import { arenaDisplay, clockText } from "./controls";
-import { escapeText as escape, fighter } from "./identity";
+import { escapeText as escape, fighter, TEAM } from "./identity";
 
-type Section = "history" | "friends" | "ranking" | "cosmetics";
+type Section = "history" | "friends" | "ranking" | "cosmetics" | "spectator";
 const sections: Record<Section, string> = {
   history: "Historial",
   friends: "Amigos",
   ranking: "Clasificación",
   cosmetics: "Cosméticos",
+  spectator: "Espectador",
 };
 const date = (s: string) => {
   const t = Date.parse(s);
@@ -36,6 +38,7 @@ export function openAccounts(
   initialNotice = "",
   knownAccess: Access | null = null,
   onSessionEnd = () => {},
+  onSpectator?: (venue: SpectatorInvite) => void,
 ) {
   // Guests never need to open this dialog or request private account data.
   if (document.querySelector(".account-panel")) return;
@@ -247,6 +250,7 @@ export function openAccounts(
       alias +
       '</h3></div><button type="button" id="account-logout" class="link">Cerrar sesión</button></div><nav class="account-tabs" aria-label="Secciones de tu cuenta">' +
       Object.entries(sections)
+        .filter(([k]) => k !== "spectator" || !!onSpectator)
         .map(
           ([k, label]) =>
             '<button type="button" data-account-section="' +
@@ -338,6 +342,87 @@ export function openAccounts(
         onIcon: (state) => updateIcon(state, me.id),
         notify: tell,
       });
+      return;
+    }
+    if (section === "spectator") {
+      void task(
+        api.spectatorInvites(),
+        ({ invites }) => {
+          const caption = document.createElement("p");
+          caption.className = "account-caption";
+          caption.textContent =
+            "Solo invitaciones de amistades. La emisión va con retraso y no puedes intervenir.";
+          screen.replaceChildren(caption);
+          if (!invites.length) {
+            const empty = document.createElement("p");
+            empty.className = "account-empty";
+            empty.textContent =
+              "No tienes invitaciones de espectador ahora mismo.";
+            screen.append(empty);
+          } else {
+            const list = document.createElement("ul");
+            list.className = "watch-invites";
+            for (const invite of invites) {
+              const row = document.createElement("li"),
+                title = document.createElement("div"),
+                meta = document.createElement("small");
+              title.textContent =
+                arenaDisplay(invite.mode) + " · " + invite.mode;
+              meta.textContent =
+                "Bando " +
+                TEAM[invite.team] +
+                " · " +
+                invite.delaySeconds +
+                " s de retraso · Grada " +
+                invite.code.slice(-4);
+              title.append(meta);
+              const watch = document.createElement("button");
+              watch.type = "button";
+              watch.textContent = "Ver partida";
+              watch.onclick = () => {
+                close();
+                onSpectator?.(invite);
+              };
+              const decline = document.createElement("button");
+              decline.type = "button";
+              decline.textContent = "Rechazar";
+              decline.onclick = () => {
+                watch.disabled = decline.disabled = true;
+                void task(
+                  api.declineSpectator(invite.code),
+                  () =>
+                    authenticated(
+                      "spectator",
+                      "Invitación rechazada.",
+                      '[data-account-section="spectator"]',
+                    ),
+                  (e) => {
+                    if (!recoverSession(e)) {
+                      watch.disabled = decline.disabled = false;
+                      error(e);
+                    }
+                  },
+                );
+              };
+              row.append(title, watch, decline);
+              list.append(row);
+            }
+            screen.append(list);
+          }
+          const refresh = document.createElement("button");
+          refresh.type = "button";
+          refresh.className = "link";
+          refresh.textContent = "Buscar invitaciones";
+          refresh.onclick = () =>
+            authenticated(
+              "spectator",
+              "",
+              '[data-account-section="spectator"]',
+            );
+          screen.append(refresh);
+        },
+        failed,
+      );
       return;
     }
     if (section === "history")

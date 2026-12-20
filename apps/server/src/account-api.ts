@@ -1,5 +1,8 @@
 import {createHash,timingSafeEqual} from 'node:crypto';
 import {Router, json} from 'express';
+import {matchMaker} from '@colyseus/core';
+import {Arena} from './arena.ts';
+import {invitationsFor,watchGrant,revokeFriendshipSpectators,revokeEndedSpectator} from './spectator.ts';
 import type {Request,Response,NextFunction} from 'express';
 import {sessionSeconds} from './accounts.ts';
 import type {Accounts,Profile} from './accounts.ts';
@@ -83,6 +86,34 @@ export function accountApi(store:Accounts|undefined,{publicOrigin,secure,allowGu
   res.clearCookie(cookieName,cookie).status(204).end();
  }));
  router.get('/matches',authorized(async(_req,res,p)=>res.json(await db.history(p.id))));
+ router.get('/spectate',authorized(async(_req,res,p)=>{
+  const relations=await db.friends(p.id);
+  return res.json({invites:invitationsFor(p.id,new Set(relations.friends.map(f=>f.id)))});
+ }));
+ for(const op of ['invite','revoke'] as const)router.post('/spectate/'+op,authorized(async(req,res,p)=>{
+  const {code,friendId}=req.body??{};
+  if(typeof code!=='string'||!/^[A-HJ-NP-Z2-9]{8}$/.test(code)||typeof friendId!=='string'||!uuid.test(friendId))
+   return err(res,400,'invalid_request');
+  const room=matchMaker.getLocalRoomById(code), viewer=friendId.toLowerCase();
+  if(op==='revoke'){
+   const allowed=(room instanceof Arena&&room.revokeSpectator(p.id,viewer))||revokeEndedSpectator(code,p.id,viewer);
+   return allowed?res.status(204).end():err(res,404,'not_found');
+  }
+  if(!(room instanceof Arena)||!room.canInviteSpectator(p.id))return err(res,404,'not_found');
+  if(!await db.acceptedFriend(p.id,viewer))return err(res,403,'friendship_required');
+  const result=room.inviteSpectator(p.id,viewer);
+  return result?err(res,result==='not_found'?404:409,result):res.status(204).end();
+ }));
+ router.get('/spectate/:code',authorized(async(req,res,p)=>{
+  const grant=watchGrant(req.params.code,p.id);
+  if(!grant||!await db.acceptedFriend(p.id,grant.host))return err(res,404,'not_found');
+  const view=watchGrant(req.params.code,p.id)===grant?grant.feed.view(p.id):null;
+  return view?res.json(view):err(res,404,'not_found');
+ }));
+ router.post('/spectate/:code/decline',authorized(async(req,res,p)=>{
+  watchGrant(req.params.code,p.id)?.feed.revoke(p.id);
+  return res.status(204).end();
+ }));
  router.get('/shop',authorized(async(_req,res,p)=>res.json(await db.shop.view(p.id))));
  router.post('/shop/purchase',authorized(async(req,res,p)=>{
   const result=await db.shop.purchase(p.id,req.get('Idempotency-Key'),req.body);
@@ -107,7 +138,7 @@ export function accountApi(store:Accounts|undefined,{publicOrigin,secure,allowGu
  for(const op of ['accept','remove'] as const)router.post('/friends/'+op,authorized(async(req,res,p)=>{
   const {id}=req.body??{};
   if(typeof id!=='string'||!uuid.test(id))return err(res,400,'invalid_id');
-  if(op==='remove'){await db.remove(p.id,id);return res.status(204).end()}
+  if(op==='remove'){await db.remove(p.id,id);revokeFriendshipSpectators(p.id,id.toLowerCase());return res.status(204).end()}
   const status=await db.accept(p.id,id);
   return status===204?res.status(status).end():err(res,status,'request_not_found');
  }));
