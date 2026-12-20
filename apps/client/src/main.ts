@@ -21,12 +21,14 @@ import {
   type Item,
 } from "../../../packages/sim/src/balance";
 import type { Snapshot, Command } from "../../../packages/sim/src/index";
+import { getArena } from "../../../packages/maps/index.mjs";
 import {
   arenaDisplay,
   roomCode,
   connectionUrl,
   clockText,
   expiredRoom,
+  solo3v3Practice,
 } from "./controls";
 import {
   FIGHTERS,
@@ -556,13 +558,24 @@ async function startGame() {
   stage = "game";
   music.stop();
   const serial = ++inGameLoad;
-  app.className = "match";
+  const practice = solo3v3Practice(lobby, room.sessionId);
+  app.className = practice ? "match practice-3v3" : "match";
   app.innerHTML =
     '<canvas id="field" aria-label="Campo de batalla en tres dimensiones" tabindex="0"></canvas><header class="matchhead"><div class="matchbrand">' +
     logo +
     "<b>" +
     arenaDisplay(mode) +
     '</b></div><time id="clock">00:00</time><button id="sound" aria-label="Silenciar sonido">♫</button></header><aside class="teamchat"><div id="teamlog" role="log" aria-live="polite"></div><form id="say"><label class="sr" for="chat">Mensaje al equipo</label><input id="chat" maxlength="160" placeholder="Chat de equipo" autocomplete="off"><button aria-label="Enviar mensaje al equipo">↵</button></form></aside><aside id="radar"><canvas width="170" height="92" aria-label="Minimapa"></canvas></aside><div class="hint" id="hint">Clic derecho: mover o atacar · Q W E R: lanzar hacia el cursor · Espacio: cámara</div><div class="hud"><div class="vitals" id="vitals"></div><div class="skills" id="skills"></div><button class="market" id="store">Tienda <kbd>B</kbd><b id="gold">0 ◈</b></button></div><aside id="shop" hidden></aside><p class="notice floating" id="notice" role="status">Cargando el campo…</p>';
+  if (practice) {
+    app.querySelector<HTMLCanvasElement>("#field")!.dataset.practice = "3v3";
+    const radar = app.querySelector("#radar")!;
+    radar.querySelector("canvas")!.setAttribute("aria-describedby", "practice-objective");
+    const objective = document.createElement("p");
+    objective.id = "practice-objective";
+    objective.innerHTML =
+      '<b><span aria-hidden="true">◇</span> Guardián central</b><span>Por el puente central</span>';
+    radar.append(objective);
+  }
   if (!lobby.queued && lobby.host === room.sessionId) {
     const header = app.querySelector(".matchhead")!;
     const invite = document.createElement("button");
@@ -756,6 +769,20 @@ function hud(s: Snapshot) {
     ctx.lineTo(w * 0.25, h / 2 - (lane * h) / (2 * bz));
     ctx.lineTo(w * 0.75, h / 2 - (lane * h) / (2 * bz));
     ctx.lineTo(w - 10, h / 2);
+    ctx.stroke();
+  }
+  if (cv.getAttribute("aria-describedby") === "practice-objective") {
+    // Public terrain landmark; draw it without depending on live enemy vision or HP.
+    const { x, z } = getArena(mode).camps[0];
+    const px = ((x + bx) * w) / (2 * bx), py = ((bz - z) * h) / (2 * bz);
+    ctx.strokeStyle = "#ffda84";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(px, py - 6);
+    ctx.lineTo(px + 6, py);
+    ctx.lineTo(px, py + 6);
+    ctx.lineTo(px - 6, py);
+    ctx.closePath();
     ctx.stroke();
   }
   for (const u of s.units) {

@@ -62,3 +62,26 @@ export const expiredRoom = (error: unknown) =>
   error !== null &&
   "code" in error &&
   (error.code === 4212 || error.code === 4214);
+
+// Filled private seats use bot-<team>-<slot>. Human seats handed to a
+// replacement bot keep their original ID and don't turn a match into practice.
+const filledPracticeSeat = /^bot-([01])-[0-2]$/;
+export function solo3v3Practice(
+  lobby: {
+    mode: "2v2" | "3v3";
+    queued?: boolean;
+    players: readonly { id: string; team: 0 | 1; bot: boolean }[];
+  },
+  self: string,
+) {
+  return (
+    lobby.mode === "3v3" &&
+    lobby.queued === false &&
+    lobby.players.length === 6 &&
+    lobby.players.filter((p) => p.team === 0).length === 3 &&
+    lobby.players.some((p) => p.id === self && !p.bot) &&
+    lobby.players.every(
+      (p) => p.id === self || (p.bot && filledPracticeSeat.exec(p.id)?.[1] === String(p.team)),
+    )
+  );
+}

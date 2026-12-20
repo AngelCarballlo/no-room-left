@@ -354,11 +354,17 @@ export class ArenaView {
       const el = document.createElement("div");
       el.className = "life-tag";
       el.style.setProperty("--team", tint(u.team));
+      const practiceNeutral = u.kind === "neutral" && this.canvas.dataset.practice === "3v3";
+      if (practiceNeutral) el.classList.add("practice-neutral");
       const title = document.createElement("span");
       title.textContent = u.hero
         ? fighter(u.hero).name
         : u.kind === "neutral"
-          ? "Guardián"
+          ? practiceNeutral
+            ? u.id === "neutral"
+              ? "Guardián central"
+              : "Campamento neutral"
+            : "Guardián"
           : u.kind === "tower"
             ? "Atalaya"
             : "Crisol";

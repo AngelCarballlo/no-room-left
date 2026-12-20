@@ -7,6 +7,7 @@ import {
   connectionUrl,
   arenaDisplay,
   expiredRoom,
+  solo3v3Practice,
 } from "../src/controls.ts";
 test("enemy click attacks; allies and floor issue movement; corpses never directed", () => {
   const me = { team: 0, hp: 10 };
@@ -91,4 +92,23 @@ test("only definitive missing or expired room codes clear a reconnection token",
     { code: 500 },
   ])
     assert.ok(!expiredRoom(error));
+});
+
+test("the neutral guide is restricted to private solo 3v3 with five filled seats", () => {
+  const local = { id: "local", team: 0, bot: false };
+  const bot = (team, seat) => ({ id: `bot-${team}-${seat}`, team, bot: true });
+  const players = [local, bot(0, 1), bot(0, 2), bot(1, 0), bot(1, 1), bot(1, 2)];
+  const solo = { mode: "3v3", queued: false, players };
+  assert.equal(solo3v3Practice(solo, local.id), true);
+  assert.equal(solo3v3Practice({ ...solo, mode: "2v2" }, local.id), false);
+  assert.equal(solo3v3Practice({ ...solo, queued: true }, local.id), false);
+  assert.equal(solo3v3Practice({ ...solo, queued: undefined }, local.id), false);
+  assert.equal(solo3v3Practice({ ...solo, players: players.slice(0, 5) }, local.id), false);
+  for (const bot of [false, true]) {
+    const other = { id: "other-player-id", team: 1, bot };
+    assert.equal(solo3v3Practice({ ...solo, players: [...players.slice(0, 5), other] }, local.id), false);
+  }
+  assert.equal(solo3v3Practice(solo, "spectator"), false);
+  const extra = { ...bot(1, 2), id: "bot-1-replaced" };
+  assert.equal(solo3v3Practice({ ...solo, players: [...players.slice(0, 5), extra] }, local.id), false);
 });
