@@ -17,3 +17,7 @@ Ranged cues use dart (Zarza), shard (Fragua) and bolt silhouettes, with a short 
 ## Audible combat
 
 Rodel, Colmillo, Zarza and Fragua have different primary cast signatures. Impacts, rolling collisions/waves and orbital interceptions use separate cues from the existing team-filtered snapshot. A confirmed loss of the local player's HP has its own thump. An anonymous projectile impact is not attributed to a shooter. The mix cannot reveal units or actions that were not already sent to that player. Spectator playback is silent and muting the player also cuts the current effects.
+
+## Victory act
+
+The six victory gestures are rendered from the existing game GLBs, using one short pose sequence per character. The local winner's result card fetches one ~70–95 KB animated WebP and plays it once. Reduced motion selects the final still. No canvas is created; defeats and the separate spectator result keep their existing art. See the two commands in `make_result_gestures.py` to regenerate the art.

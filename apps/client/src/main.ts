@@ -8,6 +8,7 @@ import {
 import type { SpectatorInvite } from "./spectator-api";
 import type { Access } from "./account-api";
 import { unlockArtAudio } from "./art/sound";
+import { gestureMarkup, resultGesture } from "./result-gesture";
 import { Client, type Room } from "colyseus.js";
 import {
   HEROES,
@@ -762,14 +763,16 @@ function finish(s: Snapshot) {
   disposeView();
   saveToken(null);
   const me = s.units.find((u) => u.id === room?.sessionId);
+  const won = s.winner === team;
+  const gesture = won ? resultGesture(me, s.winner) : undefined;
   app.className = "portal";
   app.innerHTML =
     brand() +
-    '<section class="result">' +
-    seal() +
+    (gesture ? '<section class="result result-victory">' : '<section class="result">') +
+    (gesture ? gestureMarkup(gesture, import.meta.env.BASE_URL) : seal()) +
     label("ACTA DEL ENCUENTRO") +
     "<h1>" +
-    (s.winner === team ? "Victoria" : "Derrota") +
+    (won ? "Victoria" : "Derrota") +
     "</h1><p>El bando " +
     TEAM[s.winner as 0 | 1] +
     ' controla el crisol.</p><div class="boxstats"><span>Duración <b>' +
